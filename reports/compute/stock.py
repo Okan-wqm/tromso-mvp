@@ -6,9 +6,11 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.utils.functional import cached_property
+from django.utils.translation import gettext as _
 
 from farm.models import Batch, Site, Species, StockOperation, Tank
 from farm.stock import read
+from farm.stock.dates import shown_date
 from farm.stock.fold import fold
 
 ZERO = Decimal(0)
@@ -20,6 +22,14 @@ def held(unit_stock, batch_ids=None):
     holds, reports all its fish."""
     shares = [share for share in unit_stock.shares if batch_ids is None or share.batch.pk in batch_ids]
     return sum(share.count for share in shares), sum((share.grams for share in shares), ZERO)
+
+
+def uncounted_escapes(units, first, last, warnings):
+    """A warning for each suspected escape of the days whose fish nobody has counted: the report's fish and losses are without it."""
+    for line in read.uncounted_escapes(units, first, last):
+        warnings.append(_('An escape from %(unit)s is suspected on %(date)s and its fish are not counted: no fish of it are in this '
+                          'report. Count them and enter the number before it is filed.') % {
+            'unit': line.unit.code, 'date': shown_date(line.operation.date)})
 
 
 class Units(list):

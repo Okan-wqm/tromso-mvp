@@ -550,11 +550,14 @@ def _unexplained(today, existing, rows, only=None):
     soon as practicable; farm/health/assessment.py): from the day the event says it was assessed again, whatever its kind
     (the paragraph names other signs of disease and a reduced production rate too), and an increased mortality from the end
     of the 14 days the regulation gives for it. Giving the event a diagnosis, or closing it with its outcome, says the cause
-    is clear and ends the duty. Returns the mortalities whose second assessment is still to come, {site id: [event]}: the
+    is clear and ends the duty. And a welfare notice at once for an event serious for the welfare of the fish, whatever its cause
+    and also once it is closed (akvakulturdriftsforskriften § 14; farm/health/notices.py `owes`), unless its disease is one that is
+    notified as such (`_diseases`). Returns the mortalities whose second assessment is still to come, {site id: [event]}: the
     site's line says what is asked of them (`_still_unclear`)."""
-    events = list(HealthEvent.objects.filter(Q(kind=HealthEvent.Kind.MORTALITY) | Q(reassessed_on__isnull=False),
-                                             diagnosis='', closed_on__isnull=True, **({'site': only} if only else {}))
-                  .select_related('site'))
+    unexplained = Q(kind=HealthEvent.Kind.MORTALITY) | Q(reassessed_on__isnull=False)
+    events = list(HealthEvent.objects.filter(unexplained & Q(diagnosis='', closed_on__isnull=True) | Q(serious_welfare=True),
+                                             **({'site': only} if only else {}))
+                  .exclude(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))
     told, assessing = notices.told(events) or {}, {}
     for event in reversed(events):                          # the oldest first
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:

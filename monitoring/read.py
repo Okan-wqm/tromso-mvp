@@ -55,7 +55,7 @@ from core.text import lower as text_lower
 from farm.feeding import read as feeding_read, services as feeding_services
 from farm.handling.withdrawal import harvest_from
 from farm.handling import check
-from farm.health import read as health_read, services as health_services
+from farm.health import followed, read as health_read, services as health_services
 from farm.models import Tank
 from farm.stock import read as stock_read, services as stock_services
 from farm.stock.dates import local_today
@@ -431,7 +431,7 @@ def cards(units, user, choice, occupancy=STOCKED, now=None):
     withdrawals = _required('withdrawal', check.in_force_now, stocked) if STOCK in sections and stocked else {}
     watched = [unit for unit in kept if unit.pk in stock or unit.pk in sealed]
     clocks = _clocks({unit.pk: water.get(unit.pk, ()) for unit in watched}, now) if water and watched else {}
-    events = _required(EVENTS, health_read.open_events, kept) if EVENTS in sections and kept else {}
+    events = _required(EVENTS, followed.at, kept) if EVENTS in sections and kept else {}
     failed = set()
 
     def optional(name, loader, *args):

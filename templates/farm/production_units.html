@@ -77,7 +77,7 @@
             <th scope="col" class="sticky-first">{% trans "Unit" %}</th>
             <th scope="col">{% trans "Batch" %}</th>
             <th scope="col" class="num">{% trans "Fish" %}</th>
-            <th scope="col"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
+            <th scope="col"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: 0 is a day somebody looked and found none, a dash a day with nothing recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
             <th scope="col">{% trans "Density · capacity" %}</th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
             {% if show_feeding %}<th scope="col">{% trans "Last fed" %}</th>{% endif %}
@@ -115,7 +115,7 @@
               <span class="ui-sub">{% named _("Biomass") stock.held_kg|kilos %}</span>
               <span class="ui-sub"><abbr title="{% trans "Of the fish that came into this unit, since they came: dead fish only. Fish taken as samples are left out: they are not counted as deaths" %}">{% trans "Survival here" %}</abbr>: <span class="nowrap">{{ stock.survival|percent:1 }}</span>{% with only=stock.one_batch %}{% if only and only.batch_survival is not None %}, {% blocktrans trimmed with percent=only.batch_survival|percent:1 %}batch {{ percent }}{% endblocktrans %}{% endif %}{% endwith %}</span>{% if stock.stay_seen is False %}<span class="ui-sub">{% trans "part of this stay is in confidential work" %}</span>{% endif %}
               {% else %}–{% endif %}</td>
-            <td>{{ row.dead.0 }}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
+            <td>{% if row.rise %}<span class="ui-chip" data-status="{{ row.rise.level }}">{% if row.rise.critical %}{% include "icons/_icon.html" with name="octagon" %}{% trans "Critical mortality" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% trans "Raised mortality" %}{% endif %}</span> {% endif %}{{ row.dead.0 }}{% if row.rise %}<span class="ui-sub is-words">{{ row.rise.said }}</span>{% endif %}{% for line in row.dead.1 %}<span class="ui-sub is-words">{{ line }}</span>{% endfor %}</td>
             <td>
               {% if stock %}
               <span class="ui-gauge"{% if stock.over_capacity %} data-status="critical"{% endif %}>

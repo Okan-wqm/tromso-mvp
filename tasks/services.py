@@ -9,7 +9,9 @@ Who may do what (owner decision 8: whoever created a task has no rights of their
 - start, complete, tick: a person the task is for, or whoever may edit tasks;
 - cancel, reopen: whoever may edit tasks;
 - add a note: whoever may read tasks (the view checks it);
-- make tasks from another page: whoever may create tasks.
+- make tasks from another page: whoever may create tasks;
+- the task of a health event's recommendation (`make_of_event`, `follow_event`): it follows the event, so it is made, changed and
+  cancelled by whoever may write the event, whose own save asked that (tasks/advice.py).
 
 A refusal raises ValidationError (a dict: 'note', 'reason', 'body' or NON_FIELD_ERRORS) or PermissionDenied;
 nothing is written."""
@@ -154,6 +156,35 @@ def make(user, days, people, **fields):
     return [_made(user, place, people, due_date=day, **fields) for place, day in days]
 
 
+def make_of_event(user, event, place, people, **fields):
+    """The task of what `event` recommends, for those of `people` who see its place. Inside the event's save."""
+    atomic.required('tasks.services.make_of_event')
+    task = _made(user, place, people, health_event=event, **fields)
+    blind = read.reaching([task])[task.pk].blind
+    if blind:
+        task.assignees.remove(*blind)
+    return task
+
+
+def follow_event(user, task, cancelled='', place=None, **fields):
+    """The open task of a health event as the event is now: cancelled with the reason, or with the words and the place it has
+    now. Inside the event's save."""
+    atomic.required('tasks.services.follow_event')
+    task = _locked(task)
+    before = _before(task)
+    if cancelled:
+        task.status, task.cancelled_at, task.cancelled_by, task.cancel_reason = Status.CANCELLED, timezone.now(), user, cancelled
+        task.cancelled_with_event = True
+        return _changed(user, task, before)
+    was = task.place
+    task.set_place(place)
+    for name, value in fields.items():
+        setattr(task, name, value)
+    with audit.source_language():
+        same = was == place and snapshot(task) == before and task.description == fields.get('description', task.description)
+    return task if same else _changed(user, task, before)
+
+
 # ---- a task's status ---------------------------------------------------------------------------------
 class Asks(Exception):
     """One press would have finished a task that asks something first (`asks`): nothing was written, its dialog asks it."""
@@ -248,6 +279,7 @@ def reopen(user, task):
         task.started_at = task.started_by = task.completed_at = task.completed_by = None
         task.cancelled_at = task.cancelled_by = None
         task.completion_note = task.cancel_reason = ''
+        task.cancelled_with_event = False
         return _changed(user, task, before)
 
 

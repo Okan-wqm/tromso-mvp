@@ -146,6 +146,7 @@ class Report(AuditedModel):
         ordering = ['-period_start', '-occurred_on', '-created_at']
         verbose_name = _('regulatory report')
         verbose_name_plural = _('regulatory reports')
+        permissions = [('notify_report', 'Can tell Mattilsynet of a health event')]        # reports/notice.py
         constraints = [
             _check('kind', Q(kind__in=ReportKind.values)),
             _check('scope', Q(kind__in=BY_FACILITY, facility__isnull=False, site__isnull=True)

@@ -23,7 +23,7 @@ from farm.tests.helpers import role
 from .. import compute
 from ..models import Report, ReportSnapshot
 from ..periods import OSLO
-from .helpers import day
+from .helpers import OCTOBER, day
 from .test_pages import FILED_AT, ReportPagesTestCase, report_data
 
 
@@ -366,3 +366,36 @@ class TimesMovedIntoNoticesTests(MigrationTestCase):
         self.Event._base_manager.filter(pk=orphan.pk).update(created_by_id=self.kari.pk)
         self.migrate()
         self.assertEqual(Report.objects.get().submitted_by.username, 'kari')
+
+
+class SuspectedEscapeNoticeTests(NoticeTestCase):
+    """A suspicion nobody has counted (farm/tests/test_suspected_escape.py) is told without an invented number, and the month's report
+    says that its fish are not in it."""
+
+    def setUp(self):
+        super().setUp()
+        self.batch = self.stock(self.m1, 3000, '200', day(9, 25))
+        self.record = services.record_escape(self.user, unit=self.m1, batch=self.batch, day=day(10, 25), count=None, cause='',
+                                             suspected=True).escape_record
+
+    def test_the_notice_says_suspected_and_no_number(self):
+        initial = self.client.get(reverse('reports:report_create'), {'escape': self.record.pk}).context['form'].initial
+        self.assertEqual((initial['what_happened'], initial['fish_involved'], initial['cause']),
+                         ('Escape of Atlantic salmon (SAL) from M-01 is suspected. The number of fish is not known yet; they are being '
+                          'counted.', None, ''))
+        self.client.post(reverse('reports:report_create'), report_data(
+            kind='escape', site=str(self.sea.pk), period_start='', occurred_on='2026-10-25', escape=str(self.record.pk),
+            what_happened=initial['what_happened']))
+        report = Report.objects.get(escape=self.record)
+        result = compute.compute(report)
+        self.assertEqual(result.problems, [])                       # it can be told now
+        self.assertEqual((result.content['escape']['suspected'], result.content['escape']['fish'],
+                          result.content['escape']['avg_weight_g'], result.content['escape']['cause']), (True, None, None, None))
+        self.assertEqual(self.client.get(reverse('reports:report_detail', args=[report.pk])).status_code, 200)
+
+    def test_the_months_biomass_report_counts_none_and_says_so(self):
+        result = compute.compute(self.report('biomass', OCTOBER, site=self.sea))
+        [row] = [row for row in result.content['units'].values() if row['stock']]
+        self.assertEqual((row['losses'], sum(held['fish'] for held in row['stock'])), ([], 5000))
+        self.assertIn('An escape from M-01 is suspected on 25.10.2026 and its fish are not counted: no fish of it are in this report. '
+                      'Count them and enter the number before it is filed.', result.warnings)

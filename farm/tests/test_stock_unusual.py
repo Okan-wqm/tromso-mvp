@@ -8,8 +8,10 @@ from django.urls import reverse
 
 from core.models import AuditLog, PlatformSettings
 
+from ..feeding.services import record_feeding
+from ..models import Feed
 from ..stock import read, services
-from .helpers import make_facility, rows_data
+from .helpers import make_facility, no_rise_judged, role, rows_data
 from .test_stock_at_once import AtOnceCase
 from .test_stock_typed_wrong import MODAL, TypedWrongCase
 
@@ -52,6 +54,10 @@ class UnusualCase(TypedWrongCase):
 
 
 class SampleAndWeightTests(UnusualCase):
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def test_a_sample_of_more_fish_than_the_unit_holds_is_asked_about(self):
         """STK-12: 10,000 fish and 1,000 kg of a unit of 1,000 fish was taken without a word."""
         said, url, data = self.asked('weighing', sample_count='10000', sample_weight_kg='1000')
@@ -66,6 +72,9 @@ class SampleAndWeightTests(UnusualCase):
         self.assertEqual(read.stock_of([self.t1])[self.t1.pk].biomass_kg, Decimal(1100))
 
     def test_the_limit_is_the_farms(self):
+        feed = Feed.objects.create(name='Grower 9', code='GR-9', feed_type='grower', pellet_size_mm=Decimal(9))
+        self.user.groups.add(role('Feeds', 'view_feedingrecord', 'add_feedingrecord', 'view_feed'))
+        record_feeding(self.user, unit=self.t1, day=self.day(4), feed=feed, amount_kg=Decimal(50), ack=True)       # grown on feed
         self.assertSaved('weighing', avg_weight_g='150', date=self.day(3).isoformat())            # 50 %: at the limit
         [said], *_rest = self.asked('weighing', avg_weight_g='74', date=self.day(2).isoformat())  # of 150 g
         self.assertIn('An average of 74.0 g is 51 % below the 150.0 g estimated for', said)
@@ -119,8 +128,12 @@ class SampleAndWeightTests(UnusualCase):
 
 
 class LossTests(UnusualCase):
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def test_a_zero_too_many_is_asked_about_in_every_loss(self):
-        cases = [('mortality', {'cause': 'disease'}), ('cull', {'reason': 'injured'}), ('escape', {'cause': 'A hole'}),
+        cases = [('mortality', {'cause': 'disease'}), ('cull', {'reason': 'injured', 'method': 'blow_bled'}), ('escape', {'cause': 'A hole'}),
                  ('count', {'direction': 'fewer', 'reason': 'Counted'})]
         for number, (kind, fields) in enumerate(cases):
             with self.subTest(kind=kind):
@@ -183,6 +196,10 @@ class YesterdayTests(UnusualCase):
 class RecordedTwiceTests(AtOnceCase, UnusualCase):
     """STK-V4: the same ten dead fish, recorded by the one who counted them and by the one who carried them, were twenty."""
 
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def test_the_second_person_is_told_who_recorded_it_and_when(self):
         services.record_mortality(self.other, unit=self.t1, batch=self.batch, day=self.day(1), count=10, cause='disease')
         [said], url, data = self.asked('mortality', count='10', cause='unknown')
@@ -190,7 +207,7 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
                                r'T-01, by kari .+\. If these are the same fish, do not save this\.$')
         self.assertSaved('mortality', count='11', cause='disease')
         self.assertSaved('mortality', count='10', cause='disease', date=self.day(2).isoformat())
-        self.assertSaved('cull', count='10', reason='injured')
+        self.assertSaved('cull', count='10', reason='injured', method='blow_bled')
         self.assertGoesOn(url, data, 'by kari')
         self.assertEqual(self.fish(self.t1), 1000 - 10 - 11 - 10 - 10 - 10)
 

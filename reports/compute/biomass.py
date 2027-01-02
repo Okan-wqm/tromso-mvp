@@ -9,7 +9,10 @@ From January 2027 the losses are reported per day, unit and cohort in new catego
 
 The biomass at the month's end (D-7): the book (the last measured average) when the unit was weighed in the
 last days before the month's end the platform owner sets (core.platform.report_weighing_days); else the feeding projection when it has no blind day since its
-last measured point; else the book, marked stale. Each batch's basis is filed with its figure."""
+last measured point; else the book, marked stale. Each batch's basis is filed with its figure. The regulation's biomass is what
+lives there at any time (§ 4 no. 8), and it does not say which of the two is to be filed (question T6): where the book is filed and
+the fish were fed since, the report says both, and what the site held is judged against its permits at the estimate, as
+everywhere else (farm/stock/permitted.py)."""
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -28,6 +31,7 @@ from farm.models import (
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import permitted, read
 from farm.stock.dates import shown_date, site_today
+from farm.templatetags.stock import number
 
 from ..kinds import DAILY_LOSSES_FROM
 from ..models import HarvestCondition
@@ -47,6 +51,7 @@ ADJUSTMENT_CAUSE = {
     AdjustmentReason.OTHER: OTHER,
 }
 BOOK, PROJECTED, STALE = 'book', 'projected', 'book_stale'
+ESTIMATE = 'T6'             # the open question: may the estimate be filed between two weighings (reports.OpenQuestion, migration 0015)
 # The condition of the harvest kilos (slaktetilstand): those the farm holds, weighed round at harvest (the harvest line's
 # measured kilos). It is the weights' fact, never a person's answer: a "gutted" answer once put round kilos under a gutted
 # label in a filing (audit F-086). Gutted kilos come with the slaughter result (OUR-18), and with them their condition.
@@ -74,6 +79,7 @@ def compute(site, period, report=None):
                                              found.values() for share in unit_stock.shares})
     lines = [line for line in lines if is_production(batches[line.batch_id])]
     taken_over(lines, {unit.pk: unit for unit in units}, batches, warnings)
+    stock.uncounted_escapes(units, period.start, period.end, warnings)
     others = {unit.pk: unit for unit in Tank.all_objects.filter(
         pk__in={line.other_unit_id for line in lines if line.other_unit_id})
         .select_related('production_department__site')}
@@ -141,7 +147,8 @@ def compute(site, period, report=None):
         'fallow_since': _fallow_since(units, closing, period),
     }
     questions = []
-    totals = {period.end: sum((figure['grams'] for figure in biomass.values()), ZERO)}
+    _since_weighed(biomass.values(), questions, warnings)
+    totals = {period.end: sum((figure['held'] for figure in biomass.values()), ZERO)}
     if period.start >= DAILY_LOSSES_FROM:
         totals = _add_days(content, site, period, in_operation, lines, batches, wasted, questions, problems, warnings)
     _against_the_permits(site, totals, warnings)
@@ -162,7 +169,7 @@ def compute(site, period, report=None):
 def _add_days(content, site, period, units, lines, batches, wasted, questions, problems, warnings):
     """From January 2027 (LAW-1): the fish and the losses of every day (reports.compute.daily), in place of the month's
     losses by the earlier form's causes. A month that is not over has the days up to the site's today and is not ready: the
-    authority takes a figure for every day. Returns {day: the grams the site held}."""
+    authority takes a figure for every day. Returns {day: the grams the site held, at the estimate}."""
     last = min(period.end, site_today(site))
     if last < period.end:
         problems.append(_('The month is not over: the days after %(day)s are not in the report yet.') % {
@@ -178,8 +185,22 @@ def _add_days(content, site, period, units, lines, batches, wasted, questions, p
     totals = {day: ZERO for day in held if day >= period.start}
     for (day, _unit_id, _batch_id), figure in figures.items():
         if day in totals:
-            totals[day] += figure['grams']
+            totals[day] += figure['held']
     return totals
+
+
+def _since_weighed(figures, questions, warnings):
+    """Says what the fish filed at their last weighing (BOOK) weigh at the estimate, when they were fed since: up to a month's growth is not
+    in what is filed."""
+    booked = [figure for figure in figures if figure['basis']['method'] == BOOK]
+    filed, now = (round(sum((figure[key] for figure in booked), ZERO) / 1000, 1) for key in ('grams', 'held'))
+    if now > filed:
+        warnings.append(_('Fish weighed in the %(days)d days before the month’s end are reported at that weighing: %(filed)s kg. With what they '
+                          'have eaten since they weigh about %(now)s kg, which is what density and the permitted biomass read. The regulation asks '
+                          'for the living fish at any time (akvakulturdriftsforskriften § 4 no. 8 and § 44) and does not say which figure '
+                          'to file (question %(question)s): ask Fiskeridirektoratet, or weigh the fish near the month’s end.') % {
+            'days': platform.report_weighing_days(), 'filed': number(filed, 1), 'now': number(now, 1), 'question': ESTIMATE})
+        questions.append(ESTIMATE)
 
 
 def _against_the_permits(site, totals, warnings):
@@ -242,8 +263,8 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
 
 
 def _biomass(units, closing, period, warnings, counted=None, projection=None):
-    """{(unit id, batch id): {'grams', 'basis'}} at the month's end by the D-7 rule (or, with a day as `period.end` and the
-    `projection` of many days, at that day's)."""
+    """{(unit id, batch id): {'grams', 'basis', 'held'}} at the month's end by the D-7 rule (or, with a day as `period.end` and the
+    `projection` of many days, at that day's); 'held' the grams at the estimate every figure of the stock reads."""
     recent = platform.report_weighing_days()
     shares = [(unit.pk, share) for unit in units for share in (closing[unit.pk].shares if unit.pk in closing else [])
               if is_production(share.batch)]
@@ -285,7 +306,8 @@ def _biomass(units, closing, period, warnings, counted=None, projection=None):
                 warnings.append(_('A batch’s biomass is its last measured average from %(date)s: no weighing in the '
                                   '%(days)d days before the month’s end, and the projection has feeding days without a '
                                   'feeding table.') % {'date': shown_date(measured), 'days': recent})
-        found[(unit_id, share.batch.pk)] = figure
+        grown = estimate.capped_factor if estimate is not None else None
+        found[(unit_id, share.batch.pk)] = {**figure, 'held': share.grams * grown if grown is not None else share.grams}
     return found
 
 

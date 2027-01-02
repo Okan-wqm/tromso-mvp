@@ -545,6 +545,7 @@ FEED_PLAN_COVER_DAYS = (1, 365)
 # Feeding: above which share (%) of the fish's estimated biomass a day's feed is asked again (farm/feeding/services.py), and
 # after how many days since the last measured weight the pages say "weigh soon" and "weigh now" (farm/feeding/read.py).
 FEEDING_ACK_PERCENT = (1, 100)
+RATION_ACK_FACTOR = (Decimal('1.1'), Decimal('20.0'))    # ... and above how many times the day's ration, of fish with a feeding table
 # A unit's capacity bar on a card: from which share (%) of its greatest biomass it is marked (farm/stock/read.py nearly_full).
 CAPACITY_HIGH_PERCENT = (1, 100)
 WEIGH_DAYS = (1, 365)
@@ -558,7 +559,13 @@ SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
 UNUSUAL_LOSS_PERCENT = (1, 100)
 UNUSUAL_WEIGHT_PERCENT = (5, 1000)
+# How good a weighed sample is (farm/stock/sampled.py): the fewest fish not asked about, how far the weights of a unit's fish
+# spread (their coefficient of variation), and the least feed (kg) that can give a kilo of growth (farm/stock/unusual.py).
+LEAST_WEIGHED_FISH = (2, 1000)
+WEIGHT_SPREAD_PERCENT = (5, 100)
+LEAST_FEED_PER_GROWTH = (Decimal('0.20'), Decimal('2.00'))
 UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an estimate: never asked under a tenth
+UNUSUAL_BATH_PERCENT = (2, 100)      # ... a bath's water is measured
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
 # the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
@@ -572,6 +579,8 @@ SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
 CALIBRATION_SOON_DAYS = (0, 90)      # 0: from the day itself
+ROUND_BY_HOUR = (0, 23)               # an hour of the day on the site's clock
+ROUND_NAMED_UNTIL_HOUR = (0, 24)      # of the day after; 0: not named on it, 24: all of it
 SERVER_SILENT_MINUTES = (10, 1440)   # two runs of the server's heartbeat at least (it comes every five minutes), a day at most
 SEA_UNIT_MAX_FISH = (1, 10_000_000)
 CAGE_MAX_DENSITY = (1, 300)
@@ -630,6 +639,10 @@ class PlatformSettings(AuditedModel):
       last days (7), the first and the last more than some hours apart (24).
     - Sensors: how many of its expected intervals a device may miss before it is offline (3); and how many days before a
       probe's calibration day it is said (7: a week, so that somebody can be planned and the buffers bought).
+    - The daily round (farm/stock/looked.py): the hour of a site's day by which somebody has looked for dead fish in every unit
+      with fish (12: § 12 and § 16 of akvakulturdriftsforskriften ask it of every day and name no hour; by noon there is half a day
+      left to do it in); and the hour of the next day until which a round nobody recorded is still named (12: the same noon, when
+      the new day's own round is due; 0: not at all).
     - The server (core/server.py): how many minutes after its heartbeat's last word the Server page says that it is silent and
       no longer how it is (20: four runs missed in a row).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
@@ -720,6 +733,10 @@ class PlatformSettings(AuditedModel):
     feeding_ack_percent = models.PositiveSmallIntegerField(
         _('Feeding: a day’s feed above this much of the biomass is asked again (%)'), default=10,
         validators=[MinValueValidator(FEEDING_ACK_PERCENT[0]), MaxValueValidator(FEEDING_ACK_PERCENT[1])])
+    ration_ack_factor = models.DecimalField(
+        _('Feeding: a day’s feed above this many times the ration is asked again'), max_digits=3, decimal_places=1,
+        default=Decimal('2.0'),
+        validators=[MinValueValidator(RATION_ACK_FACTOR[0]), MaxValueValidator(RATION_ACK_FACTOR[1])])
     capacity_high_percent = models.PositiveSmallIntegerField(
         _('A unit is nearly full above this much of its capacity (%)'), default=80,
         validators=[MinValueValidator(CAPACITY_HIGH_PERCENT[0]), MaxValueValidator(CAPACITY_HIGH_PERCENT[1])])
@@ -750,9 +767,21 @@ class PlatformSettings(AuditedModel):
     unusual_weight_percent = models.PositiveSmallIntegerField(
         _('Ask about a weight this far from the estimate (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
+    least_weighed_fish = models.PositiveSmallIntegerField(
+        _('Ask about a weighing of fewer fish than'), default=30,
+        validators=[MinValueValidator(LEAST_WEIGHED_FISH[0]), MaxValueValidator(LEAST_WEIGHED_FISH[1])])
+    weight_spread_percent = models.PositiveSmallIntegerField(
+        _('The weights of a unit’s fish spread by (%)'), default=25,
+        validators=[MinValueValidator(WEIGHT_SPREAD_PERCENT[0]), MaxValueValidator(WEIGHT_SPREAD_PERCENT[1])])
+    least_feed_per_growth = models.DecimalField(
+        _('The least feed that can give a kilo of growth (kg)'), max_digits=3, decimal_places=2, default=Decimal('0.50'),
+        validators=[MinValueValidator(LEAST_FEED_PER_GROWTH[0]), MaxValueValidator(LEAST_FEED_PER_GROWTH[1])])
     unusual_dose_percent = models.PositiveSmallIntegerField(
         _('Ask about an amount of medicine this far from its dose (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_DOSE_PERCENT[0]), MaxValueValidator(UNUSUAL_DOSE_PERCENT[1])])
+    unusual_bath_percent = models.PositiveSmallIntegerField(
+        _('Ask about the medicine of a bath this far above its dose (%)'), default=10,
+        validators=[MinValueValidator(UNUSUAL_BATH_PERCENT[0]), MaxValueValidator(UNUSUAL_BATH_PERCENT[1])])
     report_weighing_days = models.PositiveSmallIntegerField(
         _('Monthly report: a weighing counts for (days)'), default=30,
         validators=[MinValueValidator(REPORT_WEIGHING_DAYS[0]), MaxValueValidator(REPORT_WEIGHING_DAYS[1])])
@@ -780,6 +809,12 @@ class PlatformSettings(AuditedModel):
     calibration_soon_days = models.PositiveSmallIntegerField(
         _('A probe’s calibration is said ahead (days)'), default=7,
         validators=[MinValueValidator(CALIBRATION_SOON_DAYS[0]), MaxValueValidator(CALIBRATION_SOON_DAYS[1])])
+    round_by_hour = models.PositiveSmallIntegerField(
+        _('The daily round is done by (hour of the day)'), default=12,
+        validators=[MinValueValidator(ROUND_BY_HOUR[0]), MaxValueValidator(ROUND_BY_HOUR[1])])
+    round_named_until_hour = models.PositiveSmallIntegerField(
+        _('Yesterday’s forgotten round is named until (hour of the day)'), default=12,
+        validators=[MinValueValidator(ROUND_NAMED_UNTIL_HOUR[0]), MaxValueValidator(ROUND_NAMED_UNTIL_HOUR[1])])
     server_silent_minutes = models.PositiveSmallIntegerField(
         _('The server is silent after (minutes)'), default=20,
         validators=[MinValueValidator(SERVER_SILENT_MINUTES[0]), MaxValueValidator(SERVER_SILENT_MINUTES[1])])
@@ -869,6 +904,7 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
                                         ('feed_plan_cover_days', FEED_PLAN_COVER_DAYS),
                                         ('feeding_ack_percent', FEEDING_ACK_PERCENT), ('weigh_soon_days', WEIGH_DAYS),
+                                        ('ration_ack_factor', RATION_ACK_FACTOR),
                                         ('capacity_high_percent', CAPACITY_HIGH_PERCENT),
                                         ('weigh_now_days', WEIGH_DAYS),
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),
@@ -878,6 +914,10 @@ class PlatformSettings(AuditedModel):
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
                                         ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
                                         ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
+                                        ('unusual_bath_percent', UNUSUAL_BATH_PERCENT),
+                                        ('least_weighed_fish', LEAST_WEIGHED_FISH),
+                                        ('weight_spread_percent', WEIGHT_SPREAD_PERCENT),
+                                        ('least_feed_per_growth', LEAST_FEED_PER_GROWTH),
                                         ('report_weighing_days', REPORT_WEIGHING_DAYS),
                                         ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
                                         ('share_ending_days', SHARE_ENDING_DAYS),
@@ -886,6 +926,7 @@ class PlatformSettings(AuditedModel):
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
                                         ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
                                         ('calibration_soon_days', CALIBRATION_SOON_DAYS),
+                                        ('round_by_hour', ROUND_BY_HOUR), ('round_named_until_hour', ROUND_NAMED_UNTIL_HOUR),
                                         ('server_silent_minutes', SERVER_SILENT_MINUTES),
                                         ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
                                         ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],

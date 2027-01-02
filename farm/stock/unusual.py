@@ -8,7 +8,13 @@ Asked, in this order:
 - a dialog opened on an earlier day and still dated that day: a tablet left open overnight saves yesterday (STK-V7);
 - a loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
   (core.platform.unusual_loss_percent); never one fish, nor exactly all of them: neither is a zero too many (STK-V3);
-- a sample of more fish than the unit holds (STK-12);
+- deaths that take the unit to critical by the farm's mortality limits, or its day past the day's critical one (farm/stock/
+  raised.py, Setup › Reference data › Mortality limits): a count to check, and what is to be done when it is right;
+- a sample of more fish than the unit holds (STK-12), and one of fewer than the farm's least (core.platform.least_weighed_fish)
+  that is not every fish there: with how far its average may be off by chance (farm/stock/sampled.py);
+- a weighing, or a grading's lots together, above what the fish can have grown to: their last measured weight and the feed recorded
+  for them since, at the least feed that can give a kilo of growth (core.platform.least_feed_per_growth), and what chance
+  adds to an average of the farm's least sample (`_too_grown`);
 - a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
   the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the small ones (STK-V2). A
   grading sorts by size, so its large lot is above the mean: its lots are compared together, one alone when lighter, and a
@@ -30,14 +36,14 @@ from statistics import NormalDist
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from core import audit, platform
+from core import audit, platform, sentences
 from core.people import recorder
 from core.templatetags.dates import site_clock
 
 from ..models import StockOperation
 from ..models.stock import AdjustmentReason, MovementKind, OperationKind
-from ..templatetags.stock import number
-from . import read, said
+from ..templatetags.stock import kilos, number
+from . import raised, read, said, sampled
 
 LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
 
@@ -61,10 +67,11 @@ def left_open(day, opened, today):
                       'date if it happened today.') % {'opened': _day(day), 'today': _day(today)}]
 
 
-def questions(kind, day, entries, answer, today, species=None, by=None, place=None):
+def questions(kind, day, entries, answer, today, species=None, by=None, place=None, rise=None):
     """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
     whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
-    stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again."""
+    stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again;
+    `rise`: what the dead of a whole round are judged by (raised.Asked), read once for its rows."""
     found = left_open(day, answer.opened, today)
     book = {}
     for entry in entries:
@@ -77,8 +84,15 @@ def questions(kind, day, entries, answer, today, species=None, by=None, place=No
                 -entry.count_delta * 100 > book[_key(entry)] * limit):
             found.append(_loss(entry, day, book[_key(entry)], limit))
     for entry in entries:
+        if entry.kind == MovementKind.MORTALITY and book[_key(entry)]:
+            rise = rise or raised.Asked([entry.unit], day)
+            over = rise.question(entry, book[_key(entry)])
+            found.append(_critical(entry, over) if over is not None else None)
+    for entry in entries:
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
+        elif entry.sample_count and sampled.too_few(entry.sample_count, book.get(_key(entry), 0)):
+            found.append(_few(entry, day, book[_key(entry)]))
     found.extend(_weights(kind, day, entries, book))
     again = _twice(kind, day, entries, species, by)
     found.extend(_again(operation, entries) for operation in again)
@@ -118,11 +132,32 @@ def _loss(entry, day, book, limit):
         'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code, 'date': _day(day), 'limit': limit}
 
 
+def _critical(entry, over):
+    return lambda: _('With these, %(unit)s is at a critical number of deaths: %(said)s. Check the number and the unit. If it is '
+                     'right: find the cause at once, have a vet or a fish-health biologist look at the fish, and record a rise in '
+                     'mortality as a health event, which asks whether Mattilsynet must be told.') % {
+        'unit': entry.unit.code, 'said': sentences.again(over.said.made_of)}
+
+
 def _sample(entry, day, book):
     return lambda: _('A sample of %(count)s fish is more than the %(book)s fish of %(batch)s in %(unit)s on %(date)s. '
                      'Check the number of fish weighed and the unit.') % {
         'count': number(entry.sample_count), 'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code,
         'date': _day(day)}
+
+
+def _few(entry, day, book):
+    def say():
+        words = {'count': number(entry.sample_count), 'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code,
+                 'date': _day(day), 'spread': platform.weight_spread_percent(), 'least': platform.least_weighed_fish()}
+        off = sampled.off_percent(entry.sample_count, book)
+        if off is None:
+            return _('Only 1 of the %(book)s fish of %(batch)s in %(unit)s was weighed on %(date)s. One fish does not say what they '
+                     'average, and their ration, density and doses of medicine go by it. Weigh at least %(least)s.') % words
+        return _('Only %(count)s of the %(book)s fish of %(batch)s in %(unit)s were weighed on %(date)s. Where weights spread by '
+                 '%(spread)s %%, the average of so few is up to %(percent)s %% off by chance, and their ration, density and doses of '
+                 'medicine go by it. Weigh at least %(least)s.') % {**words, 'percent': number(off)}
+    return say
 
 
 def _entered(entry):
@@ -145,8 +180,8 @@ def _weights(kind, day, entries, book):
     found = []
     for entry in weighed:
         unit_day = days.get((entry.unit.pk, day))
-        expected = next((share.start_g for share in (unit_day.shares if unit_day else [])
-                         if share.batch_id == entry.batch.pk), None)
+        share = next((share for share in (unit_day.shares if unit_day else []) if share.batch_id == entry.batch.pk), None)
+        expected = share.start_g if share is not None else None
         if not expected:
             continue
         if kind == OperationKind.GRADING and entry is weighed[0]:       # one batch out of one unit: one estimate
@@ -155,11 +190,38 @@ def _weights(kind, day, entries, book):
             if abs(percent) > limit:
                 found.append(_weight(entry, day, together, expected, percent, limit, graded=True))
             else:
-                found.extend(_too_large(weighed, day, book[_key(entry)], max(together, expected), expected, limit))
+                found.extend(_too_large(weighed, day, book[_key(entry)], max(together, expected), expected, limit)
+                             or [_too_grown(entry, day, together, share)])
         percent = 100 * (_entered(entry) - expected) / expected
+        if kind == OperationKind.WEIGHING and percent <= limit:         # further from the estimate it is asked about as that
+            found.append(_too_grown(entry, day, _entered(entry), share))
         if (percent > limit and kind != OperationKind.GRADING) or (percent < -limit and entry.kind not in LOSSES):
             found.append(_weight(entry, day, _entered(entry), expected, percent, limit))
     return found
+
+
+def _too_grown(entry, day, grams, share):
+    """The question of an average no feed can have given these fish, or None. Growth is made of feed: their biomass at their last
+    measured weight and the feed recorded for them since (projection.ShareDay.eaten_kg, that day's too), a kilo of growth for
+    every so many kilos of it (the farm's setting, 0.5: the lowest feed conversion a feeding table here takes). What chance adds
+    to an average of the farm's least sample is let through, so that a true weighing soon after another is not asked about."""
+    if not share.measured_g or not share.fish:
+        return None
+    least, feed = platform.least_weighed_fish(), platform.least_feed_per_growth()
+    chance = Decimal(sampled.off_percent(least, max(share.fish, least + 1)))
+    most = (share.measured_g + share.eaten_kg / feed * 1000 / share.fish) * (1 + chance / 100)
+    if grams <= most:
+        return None
+
+    def say():
+        from ..feeding.read import anchor_of
+        return _('%(batch)s in %(unit)s averaged %(from)s g (%(anchor)s). With the %(fed)s recorded as fed to them since, they can '
+                 'average %(most)s g at most on %(date)s, and %(grams)s g was entered. Check the weight, the number of fish '
+                 'weighed and the unit, and that every feeding is recorded.') % {
+            'batch': entry.batch.code, 'unit': entry.unit.code, 'from': number(share.measured_g, 1),
+            'anchor': anchor_of([share]) or _('as last measured'), 'fed': kilos(share.eaten_kg), 'most': number(most, 1),
+            'date': _day(day), 'grams': number(grams, 1)}
+    return say
 
 
 def _together(lots, book):
@@ -233,7 +295,7 @@ def _reasons(lines):
 def _twice(kind, day, entries, species, by):
     """The live operations that recorded the very same fish of that day. Not the same: as many fish the same person records
     for another reason, who sorts the day's dead by their cause; someone else's of another cause may be the same fish."""
-    if not any(entry.count_delta for entry in entries):
+    if all(entry.kind == MovementKind.WEIGHING for entry in entries):
         return []
     recorded = (StockOperation.objects.filter(kind=kind, date=day, movements__unit__in={entry.unit.pk for entry in entries})
                 .distinct().select_related('created_by').prefetch_related('movements__unit', 'movements__batch')
@@ -269,6 +331,11 @@ def _again(operation, entries):
     fish = max(sum(entry.count_delta for entry in entries if entry.count_delta > 0),
                -sum(entry.count_delta for entry in entries if entry.count_delta < 0))
     site = entries[0].unit.production_department.site
+    if not fish:                                                     # a suspected escape nobody has counted
+        return lambda: _('A suspected escape from %(units)s on %(date)s is recorded already, by %(name)s %(moment)s. If it is the '
+                         'same one, do not save this.') % {
+            'units': units, 'date': _day(operation.date), 'name': recorder(operation.created_by),
+            'moment': formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')}
     return lambda: _('The same is recorded already: %(operation)s of %(date)s, %(count)s fish, %(units)s, by %(name)s '
                      '%(moment)s. If these are the same fish, do not save this.') % {
         'operation': operation.kind_label(), 'date': _day(operation.date), 'count': number(fish), 'units': units,

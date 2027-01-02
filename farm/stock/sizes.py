@@ -77,6 +77,8 @@ class Lots:
         key = (line.unit_id, line.batch_id)
         lots = self.of.get(key, [])
         op, k = self._op, line.count_delta
+        if line.uncounted:
+            return
         if k < 0:
             taken = []
             if lots and sum(lot.fish for lot in lots) >= -k:

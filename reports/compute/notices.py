@@ -111,14 +111,14 @@ def _escape(report, problems, warnings):
                   if item.line_id == line.pk), None)         # none once the escape is voided
     if operation.is_deleted:
         _voided(report, _('The escape was voided: the stock no longer says these fish escaped.'), problems, warnings)
-    fish = -line.count_delta
+    fish = -line.count_delta or None                           # None: only suspected, and nobody has counted
     found = {
         'id': str(operation.pk), 'date': operation.date.isoformat(),
         'found_time': escape.found_time.strftime('%H:%M') if escape.found_time else None,
         'suspected': escape.suspected, 'unit': unit_number(line.unit),
         'species': species_code(line.batch.species, problems), 'fish': fish,
-        'avg_weight_g': text(abs(moved.grams) / fish, 1) if moved is not None and moved.grams is not None else None,
-        'cause': escape.cause, 'health_status': escape.health_status or None, 'recaptured': escape.recaptured}
+        'avg_weight_g': text(abs(moved.grams) / fish, 1) if fish and moved is not None and moved.grams is not None else None,
+        'cause': escape.cause or None, 'health_status': escape.health_status or None, 'recaptured': escape.recaptured}
     return found
 
 

@@ -27,6 +27,7 @@ urlpatterns += [
     *(path(f'operations/units/<uuid:pk>/{kind}/', stock.record_operation, {'kind': kind}, name=f'stock_{kind}')
       for kind in stock.OPERATIONS),
     path('operations/units/void/<uuid:pk>/', stock.void_operation, name='stock_void'),
+    path('operations/units/round/void/<uuid:pk>/', stock.void_round, name='unit_round_void'),
     path('operations/units/batch/<uuid:pk>/', stock.batch_details, name='stock_batch'),
     # Setup › Reference data › Equipment types: a catalogue the migrations write, so a read page and no tab.
     path('equipment-types/', equipment_types_page.equipment_types, name='equipment_types'),

@@ -20,7 +20,13 @@ by construction, FDR-19).
   began, the biomass removed R (dead and culled fish at their weighed kilos when weighed, a harvest at
   its weighed kilos, the rest at the grams the fold took), the part of R that is lost fish D (mortality,
   cull, a count adjustment down: escape or unaccounted loss; a harvest that was destroyed or sent to ensilage, which no
-  one sold: `wasted`) and the biomass added A (fish that came in during the stay)."""
+  one sold: `wasted`) and the biomass added A (fish that came in during the stay).
+- Fish moved by a plain transfer after they were fed since their last measured weight (`moves`, counted at each point): R and A take
+  them at book grams, without what they had grown, so the growth of a window that spans such a move is not known. 1,000 fish of 100 g
+  fed 30 kg, half of them moved, both halves fed 15 kg more and weighed at 160 g: 45 kg of feed for 30 kg of growth here, an FCR of
+  1.5 where it was 1.0. Counted at the estimate of the day the FCR would be the one the estimate assumed, given back as measured; so
+  it is not given, and said why (`Window.unweighed_move`, read.MOVED_UNWEIGHED). Fish moved on the day they were weighed, or unfed
+  since, leave at their true weight."""
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -66,6 +72,7 @@ class Point:
     added_kg: Decimal
     fish: int = None
     line_id: object = None
+    moves: int = 0
 
     @property
     def avg_weight_g(self):
@@ -82,6 +89,19 @@ class Stay:
     removed: Decimal = ZERO
     lost: Decimal = ZERO
     added: Decimal = ZERO
+    moves: int = 0                # plain transfers out of it or into it of fish that had grown since they were measured
+    came_grown: bool = False      # it began with such fish
+
+    def grown(self, day, fed_from=None):
+        """Whether its fish on `day` are heavier than the book says: fed since they were last measured, before that day. Where their
+        feed was not read from then on (`fed_from`: the first day it was), a later day alone says so: never that they had not grown."""
+        since = self.points[-1].day if self.points else None
+        if since is not None and day <= since:
+            return False
+        if fed_from is not None and fed_from > (since or self.since):
+            return True
+        return any(kilos > 0 and on < day and (since is None or since <= on) for on, kilos in self.feed.items()) or (
+            since is None and self.came_grown)
 
     def fed_kg(self, start=None, end=None, closing=False):
         """The feed of the days from `start` up to, not including, `end` (including it when `closing`)."""
@@ -116,8 +136,13 @@ class Window:
         return self.gain_kg - (self.end.lost_kg - self.start.lost_kg)
 
     @property
+    def unweighed_move(self):
+        """Whether fish that had grown were moved out or in unweighed between its points: its growth is then not known."""
+        return self.end.moves != self.start.moves
+
+    @property
     def biological(self):
-        return ratio(self.feed_kg, self.gain_kg)
+        return None if self.unweighed_move else ratio(self.feed_kg, self.gain_kg)
 
 
 def of_target(grams, cleaner, target):
@@ -203,8 +228,9 @@ class Walk:
 
 
 class _Walker:
-    def __init__(self, feedings, days, observe, projector=None, cleaner=frozenset(), came=None, wasted=frozenset()):
+    def __init__(self, feedings, days, observe, projector=None, cleaner=frozenset(), came=None, wasted=frozenset(), fed_from=None):
         self.result = Walk()
+        self.fed_from = fed_from         # {unit id: the first day its feedings were read from}; None: every feeding was
         self.cleaner = cleaner
         self.came = came or {}           # (unit, day) -> the batches fish of which came in that day
         self.wasted = wasted             # the ids of the harvests that were destroyed or sent to ensilage
@@ -223,6 +249,7 @@ class _Walker:
         self.start = {}
         self.start_fish = {}             # (unit, day) -> {batch id: fish} at the start of the day
         self.pending = {}                # points of the operation being folded: (unit, batch) -> (kind, line id)
+        self.grown = {}                  # the pairs of the operation being folded whose fish had grown unweighed (Stay.grown)
 
     # ---- the days asked for: their start and their end ------------------------------------------
     def capture(self, shares, until=None):
@@ -286,15 +313,18 @@ class _Walker:
     def line(self, line, share, grams):
         key = (line.unit_id, line.batch_id)
         k = line.count_delta
+        if line.uncounted:
+            return
         if line.kind == MovementKind.WEIGHING:
             self.pending[key] = (PointKind.WEIGHING, line.id)
         elif k > 0 and share.count == k:          # the batch had no fish here: a new stay
-            self.result.stays[key].append(Stay(line.op.date))
+            self.result.stays[key].append(Stay(line.op.date, came_grown=self.grown.get(line.pair, False)))
             if line.kind == MovementKind.INPUT or (line.kind == MovementKind.TRANSFER_IN
                                                    and line.op.kind == OperationKind.GRADING):
                 self.pending[key] = (PointKind.START, line.id)
         elif k > 0:
             self.result.stays[key][-1].added += grams
+            self.result.stays[key][-1].moves += self.grown.get(line.pair, False)
         else:
             stay = self.result.stays[key][-1]
             removed = grams if line.measured_weight_kg is None else line.measured_weight_kg * 1000
@@ -303,6 +333,10 @@ class _Walker:
                 stay.lost += removed
             if line.kind == MovementKind.HARVEST:
                 self.pending[key] = (PointKind.CLOSE, line.id)
+            elif line.kind == MovementKind.TRANSFER_OUT and line.avg_weight_g is None:
+                self.grown[line.pair] = stay.grown(line.op.date, None if self.fed_from is None else
+                                                   self.fed_from.get(line.unit_id, line.op.date))
+                stay.moves += self.grown[line.pair]
         if self.projector is not None:
             self.projector.line(line, share, grams)
 
@@ -313,10 +347,11 @@ class _Walker:
                 continue                           # a harvest that leaves fish: no measured point
             stay = self.result.stays[key][-1]
             stay.points.append(Point(kind, op.date, share.grams / 1000, stay.removed / 1000, stay.lost / 1000,
-                                     stay.added / 1000, share.count, line_id))
+                                     stay.added / 1000, share.count, line_id, stay.moves))
             if self.projector is not None:
                 self.projector.weighed(key, stay, stay.points[-1])
         self.pending.clear()
+        self.grown.clear()
         if self.projector is not None:
             self.projector.end_op(op)
         if self.observe is not None:
@@ -342,7 +377,7 @@ def _by_unit(shares):
     return grouped
 
 
-def walk(lines, feedings=(), days=(), observe=None, projector=None, wasted=frozenset()):
+def walk(lines, feedings=(), days=(), observe=None, projector=None, wasted=frozenset(), fed_from=None):
     """Folds `lines` (farm/stock/fold.py) and walks `feedings` (Feeding) along: their split (each among the batches
     of its target, the lines saying which batches are cleaner fish), the stays
     with their measured points and feed, the unit's book on each feeding day and on `days` ((unit id,
@@ -350,13 +385,14 @@ def walk(lines, feedings=(), days=(), observe=None, projector=None, wasted=froze
     on to the fold. A `projector` (farm/feeding/projection.py) keeps the estimated weight along the same walk:
     it sees every stock line, every weighing point and the end of every day read, unit by unit (`day`) and then whole
     (`end_day`: the feed of fish that changed unit that day). `wasted`: the ids of the harvests no one sold, lost fish to the
-    economic gain (read.wasted_of; a reader of the economic FCR passes them). Raises the fold's StockError."""
+    economic gain (read.wasted_of; a reader of the economic FCR passes them). `fed_from`: {unit id: the first day its feedings are
+    among `feedings`} when not every feeding is (Stay.grown). Raises the fold's StockError."""
     came = defaultdict(set)
     for line in lines:
         if line.count_delta > 0:
             came[(line.unit_id, line.op.date)].add(line.batch_id)
     walker = _Walker(feedings, days, observe, projector, frozenset(line.batch_id for line in lines if line.cleaner), came,
-                     wasted)
+                     wasted, fed_from)
     walker.result.lines = lines
     walker.result.shares = fold(lines, walker.after, before=walker.before, on_line=walker.line)
     walker.capture(walker.result.shares)

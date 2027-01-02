@@ -75,10 +75,10 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         data.update({each['name']: '' if each['value'] is None else str(each['value'])   # the token, a lone batch
                      for each in props['form']['hidden']})
         weighings = StockOperation.objects.filter(kind='weighing').count()
-        drafted = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'avg_weight_g'})
+        drafted = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '54', '_draft': 'avg_weight_g'})
         self.assertEqual(drafted.status_code, 200)
         intro = ' '.join(block.get('text', '') for block in props_of(drafted.content.decode(), 'record-form')['intro'])
-        self.assertIn('you entered 60', intro)
+        self.assertIn('you entered 54', intro)
         # the page the person's form becomes keeps the one-time token: a save from it is the same sending (review D5-6)
         hidden = {each['name']: each['value'] for each in props_of(drafted.content.decode(), 'record-form')['form']['hidden']}
         self.assertEqual(str(hidden['token']), data['token'])
@@ -86,7 +86,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertEqual(props['stopped'], 'The save was stopped; it may already be recorded: check the list before saving '
                                            'again.')                # said when Esc stops a save (role alert)
         # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus
-        other = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60', '_draft': 'add_factor'})
+        other = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '54', '_draft': 'add_factor'})
         self.assertNotIn('focus', props_of(other.content.decode(), 'record-form'))
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings)
         refused = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': ''})
@@ -95,7 +95,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         self.assertTrue(said['errors'] or [field for tab in said['tabs'] for fieldset in tab['fieldsets']
                                            for field in fieldset['fields'] if field['errors']])
         self.assertNotIn('focus', props_of(refused.content.decode(), 'record-form'))
-        saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60'})
+        saved = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '54'})
         if saved.status_code != 302:       # the reasons, to say why
             self.fail(props_of(saved.content.decode(), 'record-form')['form'])
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
@@ -109,21 +109,21 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         # its one-time token (core.already.AlreadyRecorded), the way back as for a save, and said (review D5-1)
         weighing = StockOperation.objects.filter(kind='weighing').latest('created_at')
         record = f'{reverse("core:recorded", args=[data["token"]])}?next='     # the record as recorded (D6-3)
-        again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '60.0'})
+        again = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '54.0'})
         self.assertEqual(again.status_code, 302)
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
         texts = said(again)
         self.assertEqual([level for level, _text in texts], ['info'], texts)
         self.assertTrue(texts[0][1].startswith(f'Already recorded; nothing more was saved. <a href="{record}'), texts)
-        # corrected before it is sent again (65 for 60): nothing more is saved, and the person is told so, with the
+        # corrected before it is sent again (65 for 54): nothing more is saved, and the person is told so, with the
         # recorded weight and the way to the record, where it is corrected
         changed = self.client.post(f'{url}?ui=next', {**data, 'avg_weight_g': '65'})
         self.assertEqual(changed.status_code, 302)
         self.assertEqual(StockOperation.objects.filter(kind='weighing').count(), weighings + 1)
-        self.assertEqual(weighing.movements.get().avg_weight_g, 60)
+        self.assertEqual(weighing.movements.get().avg_weight_g, 54)
         texts = said(changed)
         self.assertEqual([level for level, _text in texts], ['warning'], texts)
-        self.assertRegex(texts[0][1], r'^This was already recorded with [^;]*: 60; your change was NOT saved\. Open the record '
+        self.assertRegex(texts[0][1], r'^This was already recorded with [^;]*: 54; your change was NOT saved\. Open the record '
                                       r'to correct it\. <a href="' + re.escape(record))
 
     def test_a_batchs_details_save_through_the_new_page(self):

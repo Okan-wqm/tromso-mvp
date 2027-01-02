@@ -695,8 +695,8 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
 - *Which days*: the unit's own site's days, today among them. Fish that came inside the 7 days are counted from the day they came,
   and the words give the number ("9 in 4 days"); what died there before them is not theirs. A unit emptied by deaths
   still says them.
-- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0: no record of this
-  program says "looked, and found none dead".
+- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0. 0 is a day on which
+  somebody looked and found none ("The daily round", below): "looked today, none dead", "none dead, looked on 5 of 7 days".
 - *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
   small for two decimals is "under 0.01 %".
 - *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
@@ -705,8 +705,34 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
   confidential work", the same words whether fish died or were moved or sampled. A trial that wrote nothing on those days makes
   no difference to what they read, as in a stay's survival (at most two more statements, only for a person from whom work is
   hidden).
-- *No colour and no limit*: nothing in the program judges a unit's deaths today (there is no mortality alarm; "Ask about a loss
-  or a recount above" of Settings asks about one typed entry), so the column does not either.
+- *Raised and critical* deaths have a chip and a line of their own ("Critical mortality · 600 of the 50,000 fish dead on
+  01.01.2027, 1.2 % (critical above 0.5 %)"), the row its colour, and the unit's drawer what is done about it (next part).
+
+**Raised mortality** (akvakulturdriftsforskriften § 14; `farm/stock/raised.py`, the one judge). Nobody asked about 4,900 dead of
+50,000 in one day, and no page said it. The limits are rows of Setup › Reference data › **Mortality limits**
+(`farm.models.MortalityLimit`, `/mortality-limits/`, seeded by farm 0098): for production and for cleaner fish, from a fish weight on,
+the share of a unit's fish dead on a day and in seven days above which mortality is *raised* and above which it is *critical*, and the
+least number of dead fish that says anything (3). Each row says where its figures are from: Mattilsynet counts more than 0.5 ‰ a day
+of fish under half a kilo and 0.25 ‰ above it as raised mortality, for which a health control is owed ("Helsebesøk ved mistanke om
+sykdom", 24.05.2023); what makes it critical is the program's own (ten times that on a day; 1 % in seven days, the share
+Mattilsynet has called unacceptable in a cage in a week), and so are all figures of fish that have not started to feed.
+- *What is judged*: the live mortality lines of the stock ledger, each time it is asked: a death entered late, corrected or voided moves
+  it everywhere. Today and yesterday each by the day's limit (what was found last evening still stands in the morning), and the seven
+  days together by the week's. Culled fish are not counted. Production and cleaner fish of a unit apart. The weight is today's
+  estimate where there is one, as for the density; fish lighter than every limit on file are judged by the lowest one, and a kind of
+  fish in stock with no limit at all has a warning of its own in the Control centre. A share is over a limit when it is more than it.
+  Fish put into a unit in which others died over the day's limit that day or the day before do not end it: those stay raised until the
+  day after, with "other fish have been put in since" (`read.Dead.before`).
+- *At the save* (`unusual.py`): a count that takes the unit to critical, or its own day past the day's critical limit, is asked about as the
+  other figures that look wrong are, in the dialog and on the round's row, and the question says what to do when it is right. A count
+  that only raises it is saved without a question, and said. A round reads the limits, the stock and the week once for all its rows
+  (`raised.Asked`), and judges each row with those before it, as the units' own dialogs would one after the other.
+- *Said* to whoever may read the stock: Production units and the drawer, the critical ones first of everything under Needs attention on
+  Production › Overview, the first tile of Company › Overview, Fish and stock in the Control centre; and by an alarm (Alarms: "deaths").
+- *What is done about it* (`farm/health/rises.py`): the unit's open health event of an increased mortality with what it still asks, else
+  the way to record one with the unit, the day and the kind filled in, else whom to tell. An event is a rise's own when it is dated
+  within the rise's days, or while its question of § 14 is unanswered; an older one that is still open is named beside the way to record
+  the new one, for what was answered then says nothing of the fish that died today.
 
 **Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
 in it never reads as empty to a person outside it, and is never resized, set to a status of a unit without fish or deleted as
@@ -772,7 +798,12 @@ others, each batch offered its own; none is chosen beforehand). **The causes nam
 ("Disease" does not say whether it was one), injury, poisoning, egg or fry mortality, smoltification, failed adaptation, deficiency disease and tumour; a cull also infectious disease, injured, harmed by
 handling or a treatment, harmed by the environment, healthy to stop an infection spreading, smoltification, failed
 adaptation, deficiency disease, tumour and taken as samples; a cause recorded before keeps its value and its name, and
-both dialogs say why the cause is asked: nobody can find it out when the report is due. Then a sampling
+both dialogs say why the cause is asked: nobody can find it out when the report is due. **A cull says how the fish were killed**
+(`CullMethod`, asked of every cull since farm 0102: a blow and bled, a blow alone, an overdose of anaesthetic, anaesthetised and bled,
+electricity and bled, another way, not stunned, not known), the anaesthetic where one was used (a medicine of the kind Anaesthetic) and
+who did it when it was not the recorder: fish are stunned before they are killed and are unconscious until they are dead
+(akvakulturdriftsforskriften § 34). Fish killed without being stunned are recorded as such, said after the save and logged as critical;
+it is never refused, for the fish are dead. A cull from before says "how they were killed is not recorded", here and in the file. Then a sampling
 weigh-in (fish weighed and their weight together, or a measured average); transfer / split (to one or
 several units, a reason); grading (per size class a unit, fish and measured average, and the average of
 the fish that stay); harvest (fish and their round kilos as weighed, the slaughter facility, the transport and
@@ -781,7 +812,11 @@ Operations › Harvest); **delivery** (live fish out of the company: fish, their
 the receiving site's lokalitetsnummer if it has one; it is a transport, so the fast is checked; it is the smolt report's fish
 moved out of the site); **escape** (fish escaped or only suspected, the cause, when found, the health status of the fish and the
 fish recaptured: a count adjustment of the reason escape with its record, from which Fiskeridirektoratet's notice is started; an
-escape from several units is recorded for each); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
+escape from several units is recorded for each. **A suspicion needs no number**: left empty, its line moves no fish
+(`StockMovement.uncounted`, a count of 0 that only an escape's line may have), so the fish, the biomass, the estimate and the survival stay
+as they were, and the records, the log, the notice and the month's biomass and cleaner-fish reports say "number of fish not known"; when
+the fish are counted it is voided and entered again with the number. The save of any escape says what is due at once: the notice to
+Fiskeridirektoratet, § 38, also of a suspicion, and catching the fish again, § 39); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, no
@@ -939,7 +974,10 @@ book had. `check_stock` names such an operation; it stops no other record of its
 
 **Figures that look typed wrong are asked about** (audit STK-12, `farm/stock/unusual.py`: the one place that decides it): a
 loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
-(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
+(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, one of fewer than
+the farm's least number that is not every fish there (30; with how far its average may be off by chance, below), a weighing or a
+grading's lots together above what the fish can have grown to on the feed recorded since their last measured weight (a kilo of growth
+for 0.5 kg of feed at the most, and the 9 % chance adds to an average of 30 fish: 59 kg of feed cannot have taken 600 kg of fish to 870), a weight
 further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
 only when heavier; the lots of a grading together, as its large lot is above the mean, one alone when lighter, and one heavier than the
 largest so many of the fish average where weights spread by that limit: truncation selection of a normal spread, Falconer &
@@ -950,11 +988,20 @@ questions shown (another figure asks again), and the operation's log entry keeps
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
 
+**How many fish a weight was weighed on is said wherever it is used** (`farm/stock/sampled.py`): "weighed 03.12.2026, 50 fish weighed",
+and of fewer than the farm's least "only 3 fish weighed, ±62 %", on Production units and its drawer, the meal board, the cards, the
+production plans, a harvest's check, the line under an estimated density and every question that runs from that weight ("the weighing of
+only 3 fish (±62 %) on …"). The ± is the 95 % interval of a mean of n fish out of N, t·CV/√n·√((N−n)/(N−1)) (Cochran 1977, ch. 2), with
+the spread of the weights of one unit's fish from the platform settings (25 %): the least a sample may be off, as fish caught where they
+crowd to feed are off by more. It is 0 when every fish was weighed. A weighing that gives an average alone says no number, since none is
+known. The fold carries it (`Share.sample`), so it goes with fish that are moved.
+
 **The day's dead on one page: the mortality round** (`/operations/units/round/`, the button **Mortality round** on Production
 units; `farm/stock/mortality_round.py`). A site, or a production department or a system of it, a row for each batch in a unit
 with fish: the number dead, the cause and a remark. Each row with a number is the mortality the unit's own dialog records
-(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. An empty
-row is skipped, and so is 0, which the answer says: no record of this program says "looked, and found none dead". What is
+(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. 0 is kept
+as the unit's round of the day, and an empty row is not recorded, unless the tick above the rows says that the person looked in
+every unit listed and found none dead there (the daily round, below). What is
 recorded of that batch in that unit on the day already stands in its row, with who and when; what somebody else recorded or
 voided after the page was opened is asked about when the round is saved ("… is no longer what this page showed you. Recorded
 now: …"), so two people do not enter the same fish. Whatever one dialog refuses or asks (more dead than fish, an unusual
@@ -965,6 +1012,26 @@ is recorded once (a key a row, `services.death_key`). The fish and the places ar
 write, and the withdrawals are worked out once for the round; only when its deaths change one is each row asked alone. Fish a
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
+
+**The daily round: whether somebody looked** (`farm/stock/looked.py`; akvakulturdriftsforskriften § 12 asks for supervision every
+day, § 16 that mortality is checked every day and the dead taken out). Somebody looked in a unit on a day when dead fish are
+recorded for that day, or when "looked, none dead" is: a `farm.UnitRound` (table `unit_rounds`), one a unit and day, with who and
+when. The mortality round writes it for a row with 0 and, with its tick "I looked in every unit listed …", for every row left
+empty (never ticked beforehand; a changed day clears it); the unit's own dialog of the dead writes it for a 0. The dead and "none
+dead" of one round are saved together or not at all; sent twice, or said by two people, it is one record of who looked first;
+beside dead fish of that day it is not kept. A wrong one is voided with its reason from the round's row or the unit's drawer
+(`/operations/units/round/void/<id>/`), and recorded again. It has no permission of its own: who may record, void or read the stock
+may record, void or read it.
+- *Said*: each unit that had fish as the day began and has them still, in which nobody is known to have looked that day, from the
+  hour the farm sets (Platform settings › Daily round, `round_by_hour`, 12 until it sets another; the law names no hour): a row a
+  site under Needs attention on Production › Overview, which opens the round of that site, the Control centre's Fish, the round's
+  own page, and the unit's drawer, which says it before the hour too. Fish that came today were seen as they came. A round nobody
+  recorded yesterday is named in the same places until it is recorded or the hour set for it has come (`looked.forgotten`;
+  `round_named_until_hour`, 12 until the farm sets another), and its row opens the round dated yesterday (`?date=`).
+- *The month's report to the authority* (`reports/compute/daily.py`) warns on how many of its unit days with fish nobody is known
+  to have looked, unit by unit: 0 fish lost there is what was recorded, not what was seen. The figures themselves do not change.
+- *Not kept*: that the weather kept people from the cages (§ 12 excuses it): the day then stands as one nobody looked on.
+
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
 the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. The
 places stand behind one button that names them ("Test Site North · Hall A"; a water round's also "Parameters") as soon as there are rows: whoever walks the hall
@@ -2468,6 +2535,11 @@ the server's reason on its field:
   fast growers read above 10 % and the box was ticked by habit) in a day (the day's feedings of the target in
   the unit, this one included: two feedings of 6 % are 12 %, audit F-081), the person is asked to confirm,
   and the confirmation is stored on the record (a kilo typed for a gram is caught; fry may be fed more);
+- and above the owner's multiple of the day's ration (twice, `ration_ack_factor`) where the feeding table gives every batch of the target
+  one: 10 % of the weight is twelve to twenty days' feed of large fish, so a 5.9 typed 59 passed. The ration is the whole day's of the
+  fish fed, at the weight and the temperature the meal board reads (`read.day_rations`), said with its temperature; the same box goes on.
+  Without a ration that day (no table, a temperature outside it, a fast), or where the person may not read the table (a confidential
+  trial's), the share of the weight is asked alone;
 - a form sent twice records once; the unit is locked as a stock operation locks it, so a feeding and a
   harvest of one unit take turns.
 
@@ -2504,7 +2576,12 @@ need their own days.
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
   escaped, unaccounted, fish taken as samples too, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
   dash when the fish were not weighed since they came in, were weighed once since (that weighing starts the window), no feed
-  was recorded or there was no growth (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
+  was recorded or there was no growth (the dash's title says which), or **fish that had grown were moved out or in by a plain transfer,
+  unweighed, between the points** (`Window.unweighed_move`): they leave at the book's average, so what they had grown is missing from the
+  gain. 1,000 fish of 100 g fed 30 kg, half of them moved, each half fed 15 kg more and weighed at 160 g read 1.50 where the truth is
+  1.00. They are not counted at the estimate of the day, since that estimate is built on the expected FCR and would give it back as if
+  measured. The window starts again at the first weighing after the move; fish moved on the day they were weighed, or not fed since,
+  leave at their true weight. Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last
   weighed average, so their growth since is not credited (bFCR a little high when many die).
 - **A bounded window** (`read.window(stay, first, last)`, `read.windows_in(unit_ids, first, last)`): the same window
@@ -4866,13 +4943,15 @@ the rule of what is missing is one function, `farm.health.read.missing_details`.
 biomass of the first day (`farm.feeding.read.thresholds_of`, what the question about a day's feed reads) × the days, mg/L ×
 the units' water × the days (a bath only), or mL × the fish (each once), divided by the medicine's strength. An amount
 further from that than the farm's limit (Platform settings › Typed wrong?, 50 % until set otherwise, to be confirmed with
-the vet)
+the vet; **a bath's above a smaller limit of its own**, 10 %, since its water is measured and too much acts on all the fish at once)
 is a question gone past with the dialog's box, never a refusal, and the log entry is critical; it is asked with the
 treatment, in Complete the paperwork (`dose_ack`), and in Take from the store of all its takings together. Too little is not
 asked about in a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat: what the amount is enough for is
 said) nor of a taking (the next may bring the rest). What cannot be compared is said with its reason after the save, and
 before a taking: no dose, no strength, a strength per mL of an amount that is weighed, no volume. A percent counts as
-grams in 100 mL for an amount in litres. The amount is the medicine's, the dose the active substance's (in mL, the
+grams in 100 mL for an amount in litres. **What a bath's amount gives in the water is always said** (`Given.in_water`: "44 kg in
+10 m³ of water gives 2,200 mg/L; the dose is 1,500 mg/L."): in the question, after the save, and of what is taken from the store so
+far, before and after each taking. The amount is the medicine's, the dose the active substance's (in mL, the
 medicine's). **A store treatment's amount used**
 is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
 the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
@@ -5411,6 +5490,13 @@ the unit's drawer and the reports' due list say what is asked next: an assessmen
 first day, and, once the second is on record and the event is still unexplained, the notice to Mattilsynet at once
 (`farm/health/assessment.py`, the one wording).
 
+**An event serious for the welfare of the fish** (akvakulturdriftsforskriften § 14: Mattilsynet is told at once of what had serious
+welfare consequences, whatever its cause, and of a slow worsening too). Every event has the question **Serious for the welfare of the
+fish** (`HealthEvent.serious_welfare`; not answered, yes, no; farm 0099). An open event of an increased mortality says that it is to be
+answered. Yes owes a welfare notice from the event's own day, closed or not, until one is filed: the red banner, the event's line, the
+due list and the Control centre say so as for a listed disease (`farm/health/notices.py` `owes`, one rule for both). An event whose
+disease is listed is told of as that.
+
 **A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
 list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
 site, dated by that day and not closed by it: `farm.health.read.stopping_movements`, `diseases.STOPS_MOVEMENTS`), no fish may be
@@ -5425,6 +5511,38 @@ The whole site is meant, whichever units the event names. An event in confidenti
 read it is told that a listed disease is suspected or confirmed there, not which. The EU's listed diseases have further rules of
 their own (Regulation (EU) 2016/429), which are not worked out here: Mattilsynet says what applies. `farm/tests/test_listed_disease.py`,
 `experiments/tests/test_listed_disease_sealed.py`.
+
+**What a keeper sees on the fish** (gasping, wounds, not feeding): "Report what you see" in the unit's drawer opens the health event's
+form with the unit, the day, Observation and their own name filled in, for who may record a health event and neither change nor void
+one (the ready role Fish keeper). Until somebody else has written on it, or it has a diagnosis, an assessment or a recommendation, or
+is closed, it is a row of Needs attention ("1 observation to look into") and a sign on the Control centre for whoever may change health
+events (`config/attention.py` `observations`, `farm.health.read.unanswered`). What the vet recommends comes back the same way: in the
+unit's drawer, and as a task (Tasks). Held: `farm/tests/test_vets_word.py`.
+
+**An infectious disease in a unit, and its fish** (`farm/health/followed.py`): every diagnosis of the catalogue but sea lice is an
+infection (`diseases.ASKED_AT_MOVES`), and Mattilsynet writes that fish which are moved shall be clinically healthy, which fish of
+an outbreak of IPN or yersiniosis are not ("Helsebesøk ved mistanke om sykdom", 24.05.2023). While a health event with such a
+diagnosis is open in a unit, suspected or confirmed, a transfer, a grading, a stocking, a harvest or a delivery that takes fish out
+of the unit or into it is asked about at the save, inside one site too: the disease, where it is, and the event's recommendation word
+for word. One tick goes on (`StockOperation.infection_ack`, farm 0101; kept to those operations by a database check), shown in the
+unit's drawer and on Harvests and logged as critical with what was said. It is a question, never a refusal; a listed disease that
+stops the fish of the site is asked about by its own box alone.
+**The event goes with the fish**: fish moved out of the unit since the event's day carry it into the unit they came to, and on from
+there, for as long as that unit has held fish without a break. It is read from the ledger each time (`followed.at`), nothing is
+written on the event, so a voided move or a closed event takes it back. The drawer of that unit and its monitoring card show it with
+the day and the unit the fish came from, and its moves are asked about as the first unit's are. Held:
+`farm/tests/test_infection_follows.py`.
+
+**Mattilsynet has not been told** of a listed disease suspected or found, or of an event serious for the fish's welfare: a red row
+before every other under Needs attention on Production › Overview, the first tile of Company › Overview and a red sign on the Control
+centre, for everyone who may read the health events or the fish (`config/attention.py` `to_notify`), until the notice is filed. Who may
+not read the health events is told the site and the duty (dyrehelseforskriften § 7 binds everyone who suspects), not the disease.
+**Who records it**: a person with the reports' rights from the reports, as before, and a person with **Notify** (a column of
+Regulatory reports in the role matrix, `reports.notify_report`; the ready role Fish health has it) in one dialog,
+`/reports/notice/?health_event=<id>` (`reports/notice.py`): when and how Mattilsynet was told, the receipt, and what was told,
+filled in from the event. It makes the event's notice and files it in one transaction (or files the draft there is, or a correction
+when another diagnosis was told); it opens nothing else of the reports. Nothing is sent from here. Held:
+`reports/tests/test_notice_told.py`.
 
 **Sea-lice counts** (a read page with dialogs): per unit and day, the fish examined and the lice of each stage
 found on them in total (adult females, mobile, attached); the averages per fish are worked out, never stored
@@ -5460,7 +5578,11 @@ known", and so are the units whose fish are of a species without its official co
 the report's words), so the page and the report never name different units. A unit with a stock line or a count in confidential work
 that is hidden from the reader is not named to them.
 
-Over the limit is a warning on the page; it raises no alarm. The weekly report to Mattilsynet (§ 10) is under Production ›
+**Over the limit is said where everyone looks** (`farm.health.read.lice_over`, `config.attention.sea_lice`): a site at sea that holds
+production fish and whose last week of counts is over the regulation's limit is a critical row of Needs attention on Production ›
+Overview, a tile on Company › Overview and a red sign of the Control centre's Health, over the site's own stricter limit a warning, with the
+average, the limit and how many of the units were counted, and that the lice are to be brought down at once (luseforskriften § 8). It stays
+until a count is below the limit, however old the last one is, and is said to whoever may read the counts. It raises no alarm. The weekly report to Mattilsynet (§ 10) is under Production ›
 Reports.
 
 **Warnings gone past** (Operations › Health, `farm/handling/gone_past.py`; XCK-7): every handling warning and every warning
@@ -5624,6 +5746,14 @@ optionally a due time, and:
   harvest or a delivery (`farm.recording.KINDS`, the same list the unit's own drawer offers its forms from). It is chosen, since
   the category cannot say it (cleaning a probe is Water quality and ends in no sample), and needs a unit under Location (a
   database check). A recurring task gives it to each of its tasks.
+- **what fish health recommends** is a task by itself (`tasks/advice.py`, registered with `farm/health/advice.py`): a health event saved
+  with a recommendation makes one, "Fish health recommends: T-01", with the vet's words, due that day, priority high, for everyone
+  who records on the fish (Create on the stock) and can read Tasks; whoever does it, it is done for all. It is at the event's unit, or at
+  its site when it names several units or none. It follows the event (`Task.health_event`, tasks 0007): other words or other units
+  change the open task; the recommendation taken away, the event closed or voided, cancel it with that reason
+  (`Task.cancelled_with_event`, tasks 0008), and it is made again when the event is opened again or the same is recommended again; done,
+  cancelled or deleted by a person it stays so until something else is recommended. The vet needs no right on the tasks for it. Its drawer links
+  the event for who may read it. Recommendations written before 02.01.2027 get a task when they are next changed.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
 - **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
@@ -6529,7 +6659,10 @@ is asked at every filing, with the answer beside it, until the report is changed
 the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
 owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report
 warns when the site held more than its permits allow (LAW-8: the month's end, the highest day from January 2027 on;
-`farm/stock/permitted.py`) or when that figure is not entered on the site, and files nothing of it; its harvest weights are the round kilos weighed at
+`farm/stock/permitted.py`; at the estimate, as density and the site's own card read it, also where the weighing is what is filed) or when
+that figure is not entered on the site, and files nothing of it; where fish weighed within the month's last 30 days (D-7) have been fed since,
+it says the kilos filed and what they weigh at the estimate, and that the regulation leaves open which is to be filed (§ 4 no. 8: "den til
+enhver tid stående mengde av levende fisk"; question T6, which the filing then asks about); its harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per
@@ -8054,6 +8187,9 @@ from which device, how late) is logged. The server side is built; the push trans
   point that stood for it, so a replaced middle point keeps one alarm per level and its successor's values clear it; a
   removed unit ends its alarms ("the unit was removed"); `alarms` 0007 re-keyed the subjects and cleared any duplicate
   with the cause "merged" (cross review F7).
+- **The deaths in a unit** (`sources.deaths`): raised mortality is a warning and critical mortality a critical alarm, two subjects a unit
+  (`system:unit:<unit>:raised_mortality:<severity>`), by the one judge the pages ask (`farm/stock/raised.py`, Raised mortality). They end
+  ("Restored") when it says so: the days have passed, or a record was corrected or voided; not because other fish were put in the unit.
 - **Levels (ISA-18.2 L and LL)**: a unit's parameter (the dissolved oxygen in mg/L and in % is one) has a warning and a
   critical subject, each its own alarm: warning holds while the value is judged warning or critical, critical while it is
   judged critical, so a severity change never clears and reopens (defect 2). A level is raised once it has held for its
@@ -8362,7 +8498,7 @@ from which device, how late) is logged. The server side is built; the push trans
   reads as not checking. An off-delay begins again (an alarm never ends sooner for it). A snooze by the fast clock has
   ended: its people are told the alarm is still open, and it does not come into force when the clock reaches it.
 - **The pass** (`alarms/engine.py`) checks the sensor rules and the water limits, queues and escalates. Each step
-  (sensor rules, sensor events, water, device clocks, notify, and the supervision last) runs in its own transaction under
+  (sensor rules, sensor events, water, deaths, device clocks, notify, and the supervision last) runs in its own transaction under
   one advisory lock, so two passes never queue twice and a failing step rolls back alone, logged and said in the pass's
   summary (defect 5). The writes are set-based and the routing is read once per pass (`alarms/routing.py` `Router`): a
   burst of alarms costs the queries one costs (defect 7). `manage.py run_alarms` runs one pass and one round through the
@@ -8466,7 +8602,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1), and how many days from the day it
   arrives an order is to cover (1 to 365, 30: an order a month, well inside the 90 days above, past which no amount can be said).
   `core.platform.feed_plan_rules()` is their one reader.
-- **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), and the days since the last measured
+- **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), the multiple of the day's ration it is asked
+  again above (1.1 to 20, 2: `ration_ack_factor()`; fish with a feeding table), and the days since the last measured
   weight after which the meal board and the cards say "Weigh soon" (1 to 364, 14) and "Weigh now" (up to 365, 28; always after
   "soon", a database check). `core.platform.feeding_ack_percent()` and `weigh_days()` are their one reader.
 - **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
@@ -8502,10 +8639,14 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
-  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about an amount of medicine this far from its
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about a weighing of fewer fish than** (2 to 1000, 30), **The weights of a unit’s fish spread by (%)** (5 to
+  100, 25) and **The least feed that can give a kilo of growth (kg)** (0.20 to 2.00, 0.50, the lowest feed conversion a feeding table
+  takes): `least_weighed_fish()`, `weight_spread_percent()`, `least_feed_per_growth()`. No authority sets any of the three; they are the
+  program's own. **Ask about an amount of medicine this far from its
   dose (%)**, 10 to 1000, 50 until the owner sets another, confirmed with the farm's vet (`unusual_dose_percent()`,
   `farm/health/dose.py`): half as much again is let through, as the fish's weight is an estimate and a pack is seldom used
-  to the gram; from 100 % only too much is asked about.
+  to the gram; from 100 % only too much is asked about. **Ask about the medicine of a bath this far above its dose (%)**, 2 to 100,
+  10 until the owner sets another (`unusual_bath_percent()`): a bath's water is measured, not estimated.
 - **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
   the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
@@ -8541,6 +8682,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).
 - **A probe's calibration is said ahead (days)**, 0 to 90, 7 until the owner sets another (`calibration_soon_days`, on the
   Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
+- **The daily round is done by (hour of the day)**, 0 to 23, 12 until the owner sets another (`round_by_hour`, tab Daily round): from
+  that hour of a site's own day on, a unit with fish in which nobody looked for dead fish is said (farm/stock/looked.py).
+  **Yesterday's forgotten round is named until (hour of the day)**, 0 to 24, 12 (`round_named_until_hour`, same tab): 0 is not at all.
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
   `core/server.py`): Server page.
 
@@ -8594,7 +8738,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Document library and Knowledge entries (read, create, edit, delete; Edit
+  use Messages, create = also create channels), Sea-lice limits, Health controls and Mortality limits (read, create, edit, delete), Document library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = People today and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
   right), Activity log (read) and Server (read). Also Water value age limits and Monitoring card pH scales (read, edit), Weight sources, Water temperature profiles, Temperature
@@ -8617,7 +8761,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (`core/tests_matrix_notes.py`).
 - **Roles** (`/roles/`, Django `Group`): a table with each role's users and what it allows; the
   dialog has the name and a permission matrix (areas by group, columns Read / Create / Edit /
-  Delete, and Crew, All production, Names on site and Everyone where an area offers them: see Row scope, and for Names on site People on site). Create, Edit, Delete and Names on site include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
+  Delete, and Crew, All production, Names on site, Everyone and Notify (Regulatory reports: records that Mattilsynet was told of a health event, and includes nothing) where an area offers them: see Row scope, and for Names on site People on site). Create, Edit, Delete and Names on site include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
@@ -8625,15 +8769,18 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   a proposal to choose from and change. The page says in plain words what each is for and what it leaves out, with its
   rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
   admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
-  name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
+  name (in any of the three languages, whatever its letters) is named there and left as it is. When the ready role has rights that
+  role has not (a ready role grows with the program: Fish keeper got the health events and the treatments on 02.01.2027), the page
+  says which, and "Open it with these ticked" opens the role's own form with them ticked (`?with=`): nothing changes until the
+  platform admin saves it. `manage.py ready_roles`
   lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged, and leaves
   the ones there are, in whatever language they are named.
 
   | Ready role | Is for | Leaves out |
   |---|---|---|
-  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
-  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
-  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
+  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; that Mattilsynet was told of an event (Notify); plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
+  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice, and what is seen on the fish (an observation); reads the health events with what the vet recommends and the treatments; their own tasks | Voiding (the site manager does), changing a health event, recording a treatment, plans, the store, people, reports |
+  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit), and that Mattilsynet was told of an event (Notify); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
   | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
   | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason, and every name on People on site | Deleting, planning shifts, attendance, the fish, accounts and roles |
   | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |
@@ -8872,10 +9019,12 @@ years of records. The board says at what moment it was read.
 - **Areas** (`config.control.AREAS`): 17, each the apps (of `farm` the modules of its models) whose records are its. Every table of
   the database viewer is in exactly one; a new one in none, or in two, fails `core/tests_control.py`.
 - **What needs a look** is asked of the area's own readers, the ones its pages and the overviews ask; nothing is judged here. Facility:
-  the units of the status strip, and the departments, systems and equipment linked to nothing. Water: the points with a critical or
+  the units of the status strip, and the departments, systems and equipment linked to nothing. Fish and stock: the units with critical
+  (red) and with raised mortality. Water: the points with a critical or
   warning value, the units with fish and no value, what cannot be judged or has no limit, outlets that do not add up, temperature days
-  behind. Health: a listed disease Mattilsynet was not told of (red), last days to confirm, treatments without an evaluated effect, old
-  courses with no known end, sites behind on their health controls. Harvest: the overdue plans. Storage: all its page warns of, the feeds to order, and the batches whose need
+  behind. Health: a listed disease, or an event serious for the fish's welfare, Mattilsynet was not told of (red), last days to confirm,
+  treatments without an evaluated effect, old courses with no known end, sites behind on their health controls. Harvest: the overdue
+  plans. Storage: all its page warns of, the feeds to order, and the batches whose need
   the Feed plan does not count (red) or counts with a reservation. Tasks: the late ones, and the recurring ones whose day is not made
   yet. Alarms: first whether anybody checks and sends them at all (`alarms.watch`, red, in the Alarms page's own words), then the open
   ones, that nothing is sent while no transport is connected, and the times nobody is on shift whom they count on. Sensors: the
@@ -10413,7 +10562,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
   species, the list page's `groups`), Water value age limits, Medicines, Handling rules, Monitoring card templates (Copy a post), Card
-  template rules, pH window scales, Sea-lice limits, Health controls, Slaughter facilities and Suppliers. A
+  template rules, pH window scales, Sea-lice limits, Health controls, Mortality limits, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
   production department, a species' missing official code with why) is a warning chip; the classic pages' notices stay
@@ -11314,6 +11463,7 @@ runs the server:
 | `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `escape`, `count`, `delivery`, `harvest` |
 | `/operations/units/records/` | The records of the fish: what was done in the units between two days |
 | `/operations/units/void/<id>/` | Voids a stock operation |
+| `/operations/units/round/void/<id>/` | Voids "looked, none dead" of a unit and day |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
 | `/operations/feeding/board/round/` | The feeding round: what was fed in the units of a site, a production department or a system on one page |
@@ -11353,6 +11503,7 @@ runs the server:
 | `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals; `<id>/again/` voids one and works it out again |
 | `/lice-limits/` | Reference data › Sea-lice limits |
 | `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
+| `/mortality-limits/` | Reference data › Mortality limits: from which share of dead fish mortality is raised and critical |
 | `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water value age limits |
 | `/ph-window-scales/` | Reference data › pH window scales |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |

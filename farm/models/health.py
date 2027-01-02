@@ -741,6 +741,9 @@ class HealthEvent(AuditedModel):
     # the two assessments § 7 second paragraph asks of an unexplained mortality (farm/health/assessment.py; LAW-13)
     assessed_on = models.DateField(_('Assessed on'), null=True, blank=True)
     reassessed_on = models.DateField(_('Assessed again on'), null=True, blank=True)
+    # whether what happened was serious for the fish's welfare: then Mattilsynet is told at once, whatever the cause
+    # (akvakulturdriftsforskriften § 14; farm/health/notices.py `owes`). None: nobody has said yet, which a rise in mortality asks.
+    serious_welfare = models.BooleanField(_('Serious for the welfare of the fish'), null=True, blank=True)
     lab = SupplierLink(
         Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='lab_results',
         category=SupplyCategory.LABORATORY, verbose_name=_('Laboratory'),

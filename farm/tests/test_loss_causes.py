@@ -36,7 +36,7 @@ OLD_CULL = {
 class CausesOnTheDayTests(StockTestCase):
     def setUp(self):
         super().setUp()
-        self.batch = self.stock(count=1000)
+        self.batch = self.stock(count=100000, weight='10')            # enough that eight small losses of a day are no rise (raised.py)
         self.client.force_login(self.user)
 
     def posted(self, name, **data):
@@ -69,7 +69,7 @@ class CausesOnTheDayTests(StockTestCase):
             reverse('farm:stock_cull', args=[self.t1.pk])).context['form'].fields['reason'].choices]
         self.assertEqual([value for value in named if value not in offered], [])
         for reason in named:
-            self.assertEqual(self.posted('cull', reason=reason).status_code, 204, reason)
+            self.assertEqual(self.posted('cull', reason=reason, method='blow_bled').status_code, 204, reason)
         self.assertEqual(sorted(StockMovement.objects.filter(kind='cull').values_list('reason', flat=True)),
                          sorted(named))
 

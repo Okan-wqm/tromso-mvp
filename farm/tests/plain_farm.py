@@ -266,6 +266,7 @@ class Figures:
     portions: Decimal = ZERO         # the ration those meals were
     fed_here: Decimal = ZERO
     guess: Guess = None
+    begun: Ration = None             # what the day's feed is measured against: at the weight before it
     end: Ration = None
 
     @property
@@ -615,7 +616,7 @@ class Books:
             figures.given_to = fed_fish.get(key, (start if any(unit == key[0] and (batch in cleaner) == (key[1] in cleaner)
                                                                for unit, batch in start) else end).get(key, (0,))[0])
             if self.elsewhere[key]:
-                figures.start = before[key]
+                figures.start, figures.begun = before[key], ration(key, before[key][0])
                 figures.share = min(Fraction(1), figures.share + self.had[key] - had.get(key, self.had[key]))
                 for _unit, there in self.elsewhere[key]:
                     figures.fed += there.fed
@@ -647,7 +648,8 @@ class Books:
 
     def _eat(self, guess, count, parts, day, ration, had):
         """The meals `parts` given to `count` fish, one after the other, each at the weight they have by then."""
-        figures = Figures(count, None, (guess.grams / count, guess.capped / count), share=had, guess=guess)
+        figures = Figures(count, None, (guess.grams / count, guess.capped / count), share=had, guess=guess,
+                          begun=ration(guess.grams / count))
         tallies = {'shown': [had, ZERO, ZERO], 'limit': [had, ZERO, ZERO]}     # the day's share, its ration, the feed counted
 
         def counted(tally, kilos, meals, limit, grams, rule):

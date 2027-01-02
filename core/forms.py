@@ -183,17 +183,20 @@ PLATFORM_TABS = [
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days', 'feed_plan_cover_days']),
     ('units', _('Production units'), ['capacity_high_percent']),
-    ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
+    ('feeding', _('Feeding'), ['feeding_ack_percent', 'ration_ack_factor', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
     ('tasks', _('Tasks'), ['task_ahead_days']),
     ('experiments', _('Experiments'), ['share_ending_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
     ('sensors', _('Sensors'), ['device_offline_intervals', 'calibration_soon_days']),
+    ('round', _('Daily round'), ['round_by_hour', 'round_named_until_hour']),
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
-    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'unusual_dose_percent']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'least_weighed_fish',
+                                       'weight_spread_percent', 'least_feed_per_growth', 'unusual_dose_percent',
+                                       'unusual_bath_percent']),
 ]
 
 
@@ -315,6 +318,12 @@ class PlatformSettingsForm(TabbedForm):
             'calibration_soon_days': _('How many days before its calibration day a probe is marked on Channels and on the '
                                        'overviews, and never earlier than halfway through its own interval. Which probes '
                                        'have a calibration day is set on each channel. 0 to 90; 7 until you set another.'),
+            'round_by_hour': _('From this hour of a site’s day on, the overview, the mortality round and the Control centre name '
+                               'every unit with fish in which nobody has recorded dead fish, or that there were none, that day. '
+                               'Akvakulturdriftsforskriften §§ 12 and 16 ask for the round every day. 0 to 23; 12 until you set '
+                               'another.'),
+            'round_named_until_hour': _('A round nobody recorded is named the next day too, until it is recorded or this hour of the '
+                                        'site’s day has come. 0 to 24, where 0 is not at all; 12 until you set another.'),
             'server_silent_minutes': _('The Server page says that the server is silent, and no longer how it is, when its own '
                                        'check has said nothing for this many minutes. The check comes every five minutes: 20 is '
                                        'four missed in a row. 10 to 1440; 20 until you set another.'),
@@ -356,6 +365,10 @@ class PlatformSettingsForm(TabbedForm):
                                      'biomass, estimated at the start of that day, the person recording it has to tick that '
                                      'the amount is right. It catches a kilo typed for a gram; a hatchery that feeds its fry '
                                      'more sets it higher. 1 to 100; 10 until you set another.'),
+            'ration_ack_factor': _('The same is asked when it comes to more than this many times the ration the feeding table gives '
+                                   'the fish that day. Large fish eat under 1 % of their weight a day, so the share above lets '
+                                   'twelve days’ feed through at once. Fish without a feeding table, or on a day it gives no '
+                                   'ration, are asked about by the share above alone. 1.1 to 20; 2 until you set another.'),
             'capacity_high_percent': _('The bar of a unit’s capacity on the monitoring cards has a tick here and turns amber '
                                        'above it: how full the unit is, of the greatest biomass its max density and water '
                                        'volume give. It is said before the unit is over its capacity, which is always above '
@@ -385,10 +398,27 @@ class PlatformSettingsForm(TabbedForm):
                                         'delivery, this far above or below the estimate for the batch that day is asked '
                                         'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
                                         'another.'),
+            'least_weighed_fish': _('A sample of fewer fish than this is asked about before it is saved, unless it is every fish in '
+                                    'the unit, and “only 3 fish weighed” stands beside the weight wherever it is used. No authority '
+                                    'sets a number: the average of 30 fish is up to 9 % off by chance, of 100 up to 5 %. 2 to '
+                                    '1000; 30 until you set another.'),
+            'weight_spread_percent': _('How far the weights of the fish of one unit spread around their average (the coefficient of '
+                                       'variation), from which the program works out how far the average of a sample may be off. '
+                                       'Farmed fish of one batch spread by 20 to 30 %; weigh fish one by one to learn yours. 5 to '
+                                       '100; 25 until you set another.'),
+            'least_feed_per_growth': _('A weighing that would mean more growth than the feed recorded since the last measured weight '
+                                       'can give is asked about: a wrong number of fish, a wrong scale, or feed nobody recorded. '
+                                       '0.50 is the lowest feed conversion a feeding table takes here. '
+                                       '0.20 to 2.00 kg of feed for a kilo of growth; 0.50 until you set another.'),
             'unusual_dose_percent': _('The amount of medicine used for a treatment, or taken from the store for it, this far '
                                       'above or below what its dose gives for the fish or the water is asked about in the same '
                                       'way. Half as much again is let through, since the fish’s weight is an estimate and a pack '
                                       'is seldom used to the gram; a zero too many or a wrong unit is not. From 100 % only too '
                                       'much is asked about. Confirm the limit with your vet. 10 to 1000 %; 50 until you set '
                                       'another.'),
+            'unusual_bath_percent': _('A bath has a limit of its own, since its water is measured, not estimated, and too much '
+                                      'acts on all the fish at once. Above it the amount is asked about with the '
+                                      'concentration it gives in the water. Less than the dose is said and not asked, since the '
+                                      'water may have been lowered. Confirm the limit with your vet. 2 to 100 %; 10 until you '
+                                      'set another.'),
         }

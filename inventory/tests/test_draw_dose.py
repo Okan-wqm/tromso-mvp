@@ -57,6 +57,26 @@ class TakenAgainstTheDoseTests(DrawFixtures):
         self.client.post(address, {**data, 'dose_ack': 'on'})
         self.assertEqual(self.held(), D('0.6'))
 
+    def test_a_bath_says_the_concentration_all_that_is_taken_gives(self):
+        unit = self.treatment.units.get()
+        type(unit).objects.filter(pk=unit.pk).update(water_depth=D('0.2'))               # 10 m x 5 m x 0.2 m: 10 m³
+        bath = self.course(first=2, last=2, dose_value=D('0.2'), dose_unit='mg_l')      # 0.2 mg/L of 10 m³ at 2 mg/mL: 1 L
+        address = reverse('inventory:take', args=[bath.pk])
+        page = self.client.get(address, {'ui': 'next'})
+        self.assertIn('Its dose gives 1 L (', shown(page))
+        self.assertNotIn('Taken so far', shown(page))
+        data = {'token': str(page.context['form'].fields['token'].initial), 'at': '', 'side': '', 'quantity': '0.4',
+                'source': f'{self.cabinet.pk}:{self.medicine_lot().pk}', 'date': self.day(2).isoformat()}
+        saved = self.client.post(f'{address}?ui=next', data, follow=True)
+        said = '0.4 L in 10 m³ of water gives 0.08 mg/L; the dose is 0.2 mg/L.'
+        self.assertIn(f'Taken in all: {said}', [str(message) for message in saved.context['messages']])
+        page = self.client.get(address, {'ui': 'next'})
+        self.assertIn(f'Taken so far: 0.4 L. {said}', shown(page))
+        data = {**data, 'token': str(page.context['form'].fields['token'].initial), 'quantity': '0.8'}
+        asked = self.client.post(f'{address}?ui=next', data)               # 1.2 L, 20 % above: a bath is asked above 10 %
+        self.assertEqual(asked.status_code, 422)
+        self.assertIn('1.2 L in 10 m³ of water gives 0.24 mg/L; the dose is 0.2 mg/L.', shown(asked))
+
     def test_what_cannot_be_compared_is_said_before_the_taking(self):
         page = self.client.get(reverse('inventory:take', args=[self.course().pk]))
         self.assertContains(page, 'The amount is not checked against the dose: no dose is said.')

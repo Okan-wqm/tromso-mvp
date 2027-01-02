@@ -17,7 +17,7 @@ from django.urls import reverse
 from alarms.models import AlarmWorkerStatus
 from core.testing import database_now
 
-from .helpers import role
+from .helpers import no_round_asked, role
 from .test_water import WaterTestCase
 
 from ..models import SamplingPoint
@@ -60,6 +60,7 @@ class OverviewTestCase(WaterTestCase):
 class NeedsAttentionTests(OverviewTestCase):
     def setUp(self):
         super().setUp()
+        no_round_asked(self)
         self.stock()
         self.stock(self.t2)
         self.limit('co2_mg_l', warning_high=12, critical_high=15)

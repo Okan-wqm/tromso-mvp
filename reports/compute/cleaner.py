@@ -38,6 +38,7 @@ def compute(site, period, report=None):
     cleaner = {pk for pk, batch in batches.items() if batch.species.is_cleaner_fish}
     lines = [line for line in lines if line.batch_id in cleaner]
     taken_over(lines, {unit.pk: unit for unit in units}, batches, warnings)
+    stock.uncounted_escapes(units, period.start, period.end, warnings)
     rows = {}
 
     def row(unit, batch):

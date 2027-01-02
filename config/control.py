@@ -31,6 +31,21 @@ def _asked(asks, url=''):
     return list({ask.head: Sign(CRITICAL if ask.status == CRITICAL else WARNING, ask.head, url or ask.url) for ask in asks}.values())
 
 
+def stock(user):
+    """The units whose deaths are raised (farm.stock.raised), the critical first, those nobody looked in today or yesterday
+    (farm.stock.looked), and the kinds of fish in stock whose deaths no limit judges; before them the notices Mattilsynet has not
+    had, for who may not read them under Fish health."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return None
+    from config import attention
+    from farm.stock import raised
+    told = [] if user.has_perm('farm.view_healthevent') else _asked(attention.to_notify(user))
+    limits = reverse('farm:mortalitylimit_list' if user.has_perm('farm.view_mortalitylimit') else 'farm:production_units')
+    return [*told, *_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user)),
+            *(Sign(WARNING, _('%(fish)s: no mortality limit is on file, so no rise in their deaths is said') % {'fish': target.label}, limits)
+              for target in raised.unjudged())]
+
+
 def facility(user):
     return _joined(_units(user), _places(user))
 
@@ -106,19 +121,28 @@ def water(user):
 
 def health(user):
     """What the health records and the treatments warn of: a listed disease Mattilsynet has not been told of first."""
-    return _joined(_health_events(user), _courses(user))
+    return _joined(_health_events(user), _lice(user), _courses(user))
 
 
 def _health_events(user):
     if not user.has_perm('farm.view_healthevent'):
         return None
+    from config import attention
     from farm.health import controls, notices
-    url = reverse('farm:healthevent_list')
-    return _counted([
-        (CRITICAL, len(notices.waiting()), lambda n: ngettext(
-            '%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of', n), url),
+    url, waiting = reverse('farm:healthevent_list'), notices.waiting()
+    listed = sum(event.notifiable for event in waiting)
+    return _joined(_counted([
+        (CRITICAL, listed, lambda n: notices.heading(True, n), url),
+        (CRITICAL, len(waiting) - listed, lambda n: notices.heading(False, n), url),
         (WARNING, len(controls.behind()), lambda n: ngettext(
-            '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)])
+            '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)]),
+        _asked(attention.observations(user)))
+
+
+def _lice(user):
+    """The sites at sea over the sea-lice limit (config.attention.sea_lice)."""
+    from config import attention
+    return _asked(attention.sea_lice(user), reverse('farm:lice_counts')) if user.has_perm('farm.view_licecount') else None
 
 
 def _courses(user):
@@ -294,14 +318,15 @@ AREAS = (
     Area('facility', gettext_lazy('Facility'), 'building', signs=facility, holds=(
         'farm.models.site', 'farm.models.production_department', 'farm.models.system', 'farm.models.tank',
         'farm.models.equipment', 'farm.models.loop_period')),
-    Area('fish', gettext_lazy('Fish and stock'), 'fish', holds=('farm.models.stock', 'farm.models.species', 'farm.models.supplier')),
+    Area('fish', gettext_lazy('Fish and stock'), 'fish', signs=stock, holds=(
+        'farm.models.stock', 'farm.models.species', 'farm.models.supplier')),
     Area('water', gettext_lazy('Water'), 'droplet', signs=water, holds=(
         'farm.models.water', 'farm.models.water_point', 'farm.models.temperature_profile')),
     Area('feeding', gettext_lazy('Feeding'), 'utensils', holds=(
         'farm.models.feed', 'farm.models.feeding', 'farm.models.feeding_protocol')),
     Area('health', gettext_lazy('Health'), 'stethoscope', signs=health, holds=(
-        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling', 'farm.models.prescription_copy',
-        'farm.models.treatment_effect')),
+        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.mortality_limit',
+        'farm.models.handling', 'farm.models.prescription_copy', 'farm.models.treatment_effect')),
     Area('harvest', gettext_lazy('Harvest'), 'package-check', signs=harvest, holds=(
         'farm.models.harvest', 'farm.models.withdrawal_case')),
     Area('storage', gettext_lazy('Storage'), 'package', signs=storage, holds=('inventory',)),

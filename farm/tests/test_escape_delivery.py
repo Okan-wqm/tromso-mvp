@@ -95,7 +95,7 @@ class EscapeTests(StockTestCase):
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk})
         self.assertContains(page, 'Escape recorded: 120 fish of ' + self.batch.code + ' from T-01.')
         self.assertContains(page, 'Suspected escape · Seals · found 06:15 · Healthy · 3 recaptured')
-        wrong = self.client.post(url, {**data, 'token': str(uuid.uuid4()), 'cause': '', 'count': '99999'})
+        wrong = self.client.post(url, {**data, 'token': str(uuid.uuid4()), 'suspected': '', 'cause': '', 'count': '99999'})
         self.assertEqual(wrong.status_code, 422)
         self.assertEqual(set(wrong.context['form'].errors), {'cause'})
 

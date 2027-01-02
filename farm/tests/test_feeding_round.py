@@ -19,7 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.crud import DRAFT
-from core.models import AuditLog, EntryKey
+from core.models import AuditLog, EntryKey, PlatformSettings
 from core.testing import FrozenClock, LookPages, one_moment
 from inventory import read as store_read, services as store_services
 from inventory.models import StorageLocation
@@ -167,6 +167,7 @@ class PageTests(RoundCase):
     def test_the_temperature_a_ration_is_read_at_is_said_with_it(self):
         """Also of a ration that is given and of a day that is over: its source, or the warning of a stand-in; and what these
         fish ate elsewhere that day, which is why a ration is given where nothing is recorded."""
+        PlatformSettings.objects.update(ration_ack_factor=20)       # 9 kg of 2 kg a day: the ration's own question is tested elsewhere
         self.ration()
         type(self.salmon).objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D(13))
         ProtocolTestCase.assign(self, self.protocol, unit=self.t2)                              # no water there, and no profile

@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 
 from core import sealing
 from core.dates import week_start
-from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment, WithdrawalAcknowledgement
+from farm.models import HealthEvent, LiceCount, Site, StockMovement, Tank, Treatment, WithdrawalAcknowledgement
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -183,6 +183,20 @@ def lice_weeks(counts, last=None):
     return sorted(weeks.values(), key=lambda item: (-item.year, -item.week, item.site.name if item.site else ''))
 
 
+def lice_over():
+    """[LiceWeek] of the sites at sea that hold production fish now and whose last week of counts is over a limit, the regulation's
+    or the site's own stricter one: those over the regulation's first (luseforskriften § 8 wants the lice brought down at once).
+    A site stays here until a count below the limit, however long ago the last one was: nobody knows better."""
+    counts = LiceCount.objects.exclude(unit__production_department__site__in=Site.objects.exclude(type=Site.Type.SEA_CAGE))
+    weeks = [week for week in lice_weeks(counts, last=1) if week.site is not None and (week.over_limit or week.over_own)]
+    if not weeks:
+        return []
+    held = {row['unit__production_department__site_id'] for row in stock_read.present(
+        'unit__production_department__site_id', unit__production_department__site__in=[week.site.pk for week in weeks],
+        batch__species__cleaner_fish_type='')}
+    return sorted((week for week in weeks if week.site.pk in held), key=lambda week: (not week.over_limit, week.site.name))
+
+
 def count_stocked(weeks):
     """Gives each of these LiceWeeks the units of its site that held production fish at any moment of that week, a cage that
     was counted among them (it held fish that day): of these, `counts` were counted. Not the units with fish today, of
@@ -280,6 +294,15 @@ def open_events(units):
             if concerns(named, unit.pk):
                 found[unit.pk].append(event)
     return found
+
+
+def unanswered(user):
+    """[HealthEvent] the observations somebody else than `user` reported and nobody has looked into: open, without a diagnosis, an
+    assessment or a recommendation, and last written by whoever reported them; the oldest first."""
+    return list(HealthEvent.objects.filter(
+        Q(updated_by__isnull=True) | Q(updated_by=F('created_by')), kind=HealthEvent.Kind.OBSERVATION, closed_on__isnull=True,
+        diagnosis='', recommendations='', assessed_on__isnull=True).exclude(created_by=user)
+        .select_related('site').prefetch_related('units').order_by('date', 'created_at'))
 
 
 def stopping_movements(site_ids, day):

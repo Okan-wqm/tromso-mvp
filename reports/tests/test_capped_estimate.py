@@ -20,8 +20,12 @@ from unittest import mock
 from django.urls import reverse
 
 from core.models import PlatformSettings
+from farm import withdrawal_gate
 from farm.feeding import read as feeding_read, services as feeding_services
-from farm.models import Batch, Feed, FeedingProtocol, ProtocolAssignment, ProtocolBand, ProtocolRate
+from farm.models import (
+    Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, Site,
+)
+from farm.stock import services as stock_services
 
 from .. import compute, services
 from ..compute import biomass
@@ -31,7 +35,8 @@ from .helpers import OCTOBER, ReportTestCase, day, previewed
 D = Decimal
 
 
-class CappedEstimateTests(ReportTestCase):
+class FedTestCase(ReportTestCase):
+    """M-01 as above."""
     def setUp(self):
         super().setUp()
         self.batch = self.stock(self.m1, 1000, '500', day(9, 1))
@@ -60,6 +65,8 @@ class CappedEstimateTests(ReportTestCase):
         share, = feeding_read.project([self.m1.pk], [(self.m1.pk, end)]).days[(self.m1.pk, end)].shares
         return share.grams / 1000, share.capped_end_g * share.fish / 1000
 
+
+class CappedEstimateTests(FedTestCase):
     def test_the_projected_biomass_is_the_capped_estimate(self):
         pages, capped = self.estimates()
         self.assertEqual(pages, D(550))
@@ -117,3 +124,34 @@ class ColdWaterTests(ReportTestCase):
         self.assertEqual((item['basis']['method'], item['basis']['outside_days']), (biomass.PROJECTED, 5))
         self.assertIn('A batch’s projected biomass counts 5 feeding days in water outside the feeding table at the '
                       'table’s nearest temperature.', result.warnings)
+
+
+class WeighedWithinTheMonthTests(FedTestCase):
+    """The scientist's finding 7: fish weighed on 10 October and fed since are filed at that weighing (D-7), and the report says what
+    they weigh at the estimate, asks question T6, and holds the site's permits against the estimate."""
+
+    def setUp(self):
+        super().setUp()
+        stock_services.record_weighing(self.user, unit=self.m1, batch=self.batch, day=day(10, 10), avg_weight_g=D(500))
+
+    def test_the_report_files_the_weighing_and_says_the_estimate_beside_it(self):
+        _pages, capped = self.estimates()
+        self.assertGreater(capped, D(510))
+        result = compute.compute(self.report_)
+        [row] = result.content['units'].values()
+        self.assertEqual((row['stock'][0]['biomass_kg'], row['stock'][0]['basis']['method']), ('500.0', biomass.BOOK))
+        [said] = [str(text) for text in result.warnings if 'since they weigh' in str(text)]
+        self.assertIn(f'at that weighing: 500.0 kg. With what they have eaten since they weigh about {capped.quantize(D("0.1"))} kg', said)
+        self.assertEqual(result.questions, ['T6'])
+        self.assertContains(self.client.get(reverse('reports:report_detail', args=[self.report_.pk])), 'since they weigh about')
+
+    def test_the_permits_are_judged_at_the_estimate(self):
+        Site.objects.filter(pk=self.sea.pk).update(max_biomass_kg=505)
+        result = compute.compute(Report.objects.get(pk=self.report_.pk))
+        self.assertEqual(len([text for text in result.warnings if str(text).startswith('The site held')]), 1)
+
+    def test_fish_not_fed_since_have_one_figure(self):
+        with withdrawal_gate.opened('test fixture: feedings taken away straight in the database'):
+            FeedingRecord.objects.all().delete()
+        result = compute.compute(self.report_)
+        self.assertEqual((result.questions, [text for text in result.warnings if 'since they weigh' in str(text)]), ([], []))

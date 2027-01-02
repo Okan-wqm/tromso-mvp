@@ -81,6 +81,15 @@ class Disease:
         return self.listing in (EU_A, EU_C, NATIONAL_F) and self.code != 'sea_lice'
 
 
+    @property
+    def asks_at_moves(self):
+        """Whether fish of a unit with an open event of it are asked about when they leave the unit or come into it. Every diagnosis of
+        the catalogue is an infection, and fish that are moved shall be clinically healthy: with an outbreak going on, of IPN or
+        yersiniosis say, they are not (Mattilsynet, "Helsebesøk ved mistanke om sykdom", 24.05.2023). "Other" may be one. Sea lice
+        have limits and counts of their own (lakselusforskriften), and are on most fish at sea."""
+        return self.code != 'sea_lice'
+
+
 CATALOGUE = (
     # EU-listed (dyrehelseforskriften § 5).
     Disease('isa', _('Infectious salmon anaemia (ISA)'), 'ILA', 'HPR-deleted ISA virus', EU_C, True),
@@ -125,6 +134,7 @@ BY_CODE = {disease.code: disease for disease in CATALOGUE}
 CHOICES = [(disease.code, disease.name) for disease in CATALOGUE]
 NOTIFIABLE = tuple(disease.code for disease in CATALOGUE if disease.notifiable)
 STOPS_MOVEMENTS = tuple(disease.code for disease in CATALOGUE if disease.stops_movements)
+ASKED_AT_MOVES = tuple(disease.code for disease in CATALOGUE if disease.asks_at_moves)
 
 
 def get(code):

@@ -16,7 +16,7 @@ PLACES = 'farm.site farm.productiondepartment farm.system farm.equipment farm.eq
 # What the figures are judged by. Read alone: a limit, a medicine or a rule is changed by the platform admin, or by the
 # person the platform admin gives that right to.
 LIMITS = ('farm.species farm.waterlimit farm.waterfreshness farm.medicine farm.handlingrule farm.licerule '
-          'farm.healthcontrolrule')
+          'farm.healthcontrolrule farm.mortalitylimit')
 FEEDING_TABLES = ('farm.feed farm.feedingprotocol farm.protocolassignment farm.temperatureprofile '
                   'farm.temperatureprofileassignment')
 # The farm facts of a confidential experiment's tanks, never the experiment itself: every role that records on the fish has
@@ -41,23 +41,25 @@ READY_ROLES = (
                                    'farm.healthevent inventory.inventoryoperation'),
         *rights('view add change', 'farm.handlingplanitem farm.productionplan'),
         *rights('change', 'alarms.alarm'), *rights('add change', 'tasks.task'),
+        'reports.notify_report',
         *TOGETHER, *OVERSEE),
         can=_('Runs the farm from day to day: records what happens to the fish, feedings, water samples, sea-lice counts, '
               'health events and the store’s movements, and takes a wrong one back, whoever typed it (Void, with the '
-              'reason; it is logged). Plans harvests and production, gives out tasks and acknowledges alarms. Reads the '
-              'setup, the limits, the treatments and the library. Sees the fish in the tanks of confidential experiments, '
-              'never the experiment.'),
+              'reason; it is logged). Records that Mattilsynet was told of a health event. Plans harvests and production, '
+              'gives out tasks and acknowledges alarms. Reads the setup, the limits, the treatments and the library. Sees the fish in '
+              'the tanks of confidential experiments, never the experiment.'),
         cannot=_('Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or the feeding '
                  'tables. It opens nothing of the people’s shifts and leave, and no regulatory report.')),
     Preset(gettext_noop('Fish keeper'), (
-        *rights('view', 'farm.site farm.tank farm.feed farm.species farm.feedingprotocol alarms.alarm'),
-        *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount'),
+        *rights('view', 'farm.site farm.tank farm.feed farm.species farm.feedingprotocol farm.treatment alarms.alarm'),
+        *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount farm.healthevent'),
         *TOGETHER, *OVERSEE),
         can=_('Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and sea-lice '
-              'counts, does their own tasks, and reads the alarms. Sees the fish in the tanks of confidential experiments, '
-              'never the experiment.'),
-        cannot=_('Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot record a health '
-                 'event or a treatment, plan, or open the store, the setup’s limits, the reports or the people’s shifts and '
+              'counts, and reports what is seen on the fish (gasping, wounds, not feeding). Reads the health events with what '
+              'the vet recommends, the treatments and the alarms, and does their own tasks. Sees the fish in the tanks of '
+              'confidential experiments, never the experiment.'),
+        cannot=_('Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot change a health event '
+                 'or record a treatment, plan, or open the store, the setup’s limits, the reports or the people’s shifts and '
                  'leave.')),
     Preset(gettext_noop('Fish health'), (
         *rights('view', PLACES), *rights('view', LIMITS), *rights('view', FEEDING_TABLES),
@@ -65,9 +67,11 @@ READY_ROLES = (
                         'farm.handlingplanitem alarms.alarm sensors.reading knowledge.document knowledge.knowledgeentry'),
         *rights('view add change delete', 'farm.treatment farm.healthevent'),
         *rights('view add delete', 'farm.licecount'),
+        'reports.notify_report',
         *TOGETHER, *OVERSEE),
         can=_('For the vet or the fish-health biologist: records and changes treatments and health events, records sea-lice '
-              'counts, and takes a wrong one of these back, whoever typed it (Void, with the reason; it is logged). Reads '
+              'counts, and takes a wrong one of these back, whoever typed it (Void, with the reason; it is logged). Records '
+              'that Mattilsynet was told of a health event. Reads '
               'the fish, their feeding, their water, the harvests and their plan, the medicines, the limits, the alarms and '
               'the library. Sees the fish in the tanks of confidential experiments, never the experiment.'),
         cannot=_('Cannot record or void a death, a feeding or a water sample: the site manager does. Cannot void a treatment '
@@ -109,8 +113,9 @@ READY_ROLES = (
 # The areas no ready role opens, decided one by one: the platform admin ticks them on a role of the farm's own. An area that is
 # neither here nor in a ready role fails core.tests_ready_roles: whoever adds an area decides.
 LEFT_OUT = (
-    # What the authority is told: Read alone shows figures of every tank, confidential ones too (Area.note).
-    'reports.Report', 'reports.OpenQuestion', 'reports.LossCategory', 'reports.LossPlacement',
+    # What the authority is told: Read alone shows figures of every tank, confidential ones too (Area.note). Of the reports
+    # themselves Fish health and Site manager have Notify alone, which opens none of them (reports/notice.py).
+    'reports.OpenQuestion', 'reports.LossCategory', 'reports.LossPlacement',
     # Where live values come from, and how a card is drawn: set up once, by who knows the plant.
     'sensors.Connection', 'sensors.PayloadFormat', 'sensors.Device', 'sensors.Channel', 'sensors.Binding',
     'sensors.DeadLetter', 'sensors.Credential',

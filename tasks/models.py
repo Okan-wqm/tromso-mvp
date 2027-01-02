@@ -377,6 +377,9 @@ class Task(AtPlace, AuditedModel):
                                        verbose_name=_('Assignees'))
     series = models.ForeignKey(TaskSeries, null=True, blank=True, on_delete=models.DO_NOTHING, related_name='tasks',
                                verbose_name=_('Recurring task'))
+    # The health event whose recommendation this task is (tasks/advice.py, which writes it alone).
+    health_event = models.ForeignKey('farm.HealthEvent', null=True, blank=True, on_delete=models.DO_NOTHING, related_name='tasks',
+                                     editable=False, verbose_name=_('Health event'))
     # The day of the recurring task's rule this task is (it may be moved to another due date since).
     occurrence_date = models.DateField(_('Planned for'), null=True, blank=True, editable=False)
     # When a person first edited it, saved its checklist or worked on it; None: only its recurring task's plan (`planned`).
@@ -393,6 +396,9 @@ class Task(AtPlace, AuditedModel):
     cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='+', editable=False, verbose_name=_('Cancelled by'))
     cancel_reason = models.CharField(_('Reason for cancelling'), max_length=500, blank=True, editable=False)
+    # Cancelled by the program because its health event was over, not by a person who decided it (tasks/advice.py): the same words
+    # recommended again are a task again. Cleared with the cancellation when a person reopens it.
+    cancelled_with_event = models.BooleanField(_('Cancelled with its health event'), default=False, editable=False)
 
     objects = TaskManager()
     all_objects = sealed(models.Manager.from_queryset(TaskQuerySet))()
@@ -430,6 +436,8 @@ class Task(AtPlace, AuditedModel):
                 | (~Q(status=Status.CANCELLED) & Q(cancelled_at__isnull=True, cancelled_by__isnull=True,
                                                    cancel_reason='')),
                 name='chk_tasks_cancelled'),
+            models.CheckConstraint(condition=Q(cancelled_with_event=False) | Q(status=Status.CANCELLED, health_event__isnull=False),
+                                   name='chk_tasks_cancelled_with_event'),
             # A recurring task's task says which day of its rule it is, and there is one per day.
             models.CheckConstraint(condition=Q(series__isnull=True, occurrence_date__isnull=True)
                                    | Q(series__isnull=False, occurrence_date__isnull=False), name='chk_tasks_occurrence'),

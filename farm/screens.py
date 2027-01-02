@@ -130,6 +130,8 @@ SCREENS = {
                       'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
                                             'at the site: stored on the stocking operation',
                       'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",
+                      'infection_ack': "the person's going on although an infectious disease is open in the unit: stored on the "
+                                       'stocking operation',
                       'day': "an opening balance's takeover day: the date of its stocking operation",
                       'document': "an opening balance's source document: stored on its OpeningBalance",
                       'medicine_given': 'the medicine given before the fish came: a Treatment of its own '
@@ -147,7 +149,8 @@ SCREENS = {
         delete=(stock.void_operation,),
         read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS + (stock_forms.MortalityRoundForm, stock_forms.StockVoidForm,),
-        fills={'StockVoidForm.reason': 'void_reason'},
+        fills={'StockVoidForm.reason': 'void_reason', 'CullForm.method': 'cull_method', 'CullForm.medicine': 'cull_medicine',
+               'CullForm.by': 'culled_by'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
                                   'harvest, delivery, escape or count correction')},
     ),
@@ -398,6 +401,14 @@ SCREENS = {
         edit=no('the units are chosen when the treatment is recorded; only its last day can be changed'),
         delete=no('the rows stay with the treatment, voided with it'),
         read=(health.treatments,),
+    ),
+    'UnitRound': Screen(
+        create=(mortality_round.mortality_round, stock.record_operation),
+        edit=no('a wrong one is voided with its reason and recorded again'),
+        delete=(stock.void_round,),
+        read=(mortality_round.mortality_round, stock.production_units),
+        forms=(stock_forms.MortalityRoundForm, stock_forms.MortalityForm),
+        columns={'void_reason': VOIDED, 'unit': system('the unit of the row with a 0, or whose dialog it was entered in')},
     ),
     'LiceCount': Screen(
         create=(health.record_lice_count,),

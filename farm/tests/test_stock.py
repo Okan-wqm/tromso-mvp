@@ -26,7 +26,7 @@ from ..models import (
 from ..stock import integrity, read, services
 from ..stock.fold import Line, Op, StockError, fold
 from .helpers import (
-    OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window, make_facility, make_species, role, stock_fish,
+    OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window, make_facility, make_species, no_rise_judged, role, stock_fish,
 )
 from farm import withdrawal_gate
 from core.testing import NoMidnightInside, delete_confirmed, rewriting
@@ -706,10 +706,10 @@ class GradingTests(StockTestCase):
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.context['form'].errors['remainder_avg_weight_g'],
                          ['1,500 fish stay in T-01: weigh them too.'])
-        self.client.post(url, {**data, 'remainder_avg_weight_g': '9'})
+        self.client.post(url, {**data, 'remainder_avg_weight_g': '8'})
         operation = StockOperation.objects.get(kind='grading')
         self.assertEqual((operation.notes, self.fish(self.t2)), ('Grader 6 mm', 500))
-        self.assertEqual(read.stock_of([self.t1])[self.t1.pk].biomass_kg, Decimal('13.5'))
+        self.assertEqual(read.stock_of([self.t1])[self.t1.pk].biomass_kg, Decimal('12'))
 
 
 class HarvestTests(StockTestCase):
@@ -999,6 +999,7 @@ class DialogTests(StockTestCase):
         self.assertEqual(StockMovement.objects.count(), 1)
 
     def test_mortality_cull_and_weighing_through_their_dialogs(self):
+        no_rise_judged()
         batch = self.stock()
         base = {'token': str(uuid.uuid4()), 'batch': str(batch.pk), 'date': self.day(1).isoformat(), 'notes': ''}
         url = reverse('farm:stock_mortality', args=[self.t1.pk])
@@ -1010,11 +1011,11 @@ class DialogTests(StockTestCase):
         self.assertEqual(list(StockMovement.objects.filter(kind='mortality').values_list(
             'count_delta', 'reason', 'measured_weight_kg')), [(-25, 'oxygen', Decimal('3.100'))])
         self.post(reverse('farm:stock_cull', args=[self.t1.pk]),
-                  {**base, 'token': str(uuid.uuid4()), 'count': '5', 'reason': 'deformed'})
+                  {**base, 'token': str(uuid.uuid4()), 'count': '5', 'reason': 'deformed', 'method': 'blow_bled'})
         self.post(reverse('farm:stock_weighing', args=[self.t1.pk]),
-                  {**base, 'token': str(uuid.uuid4()), 'sample_count': '20', 'sample_weight_kg': '3', 'avg_weight_g': ''})
+                  {**base, 'token': str(uuid.uuid4()), 'sample_count': '30', 'sample_weight_kg': '3.9', 'avg_weight_g': ''})
         self.assertEqual(list(StockMovement.objects.order_by('id').values_list('kind', 'count_delta', 'avg_weight_g'))[2:],
-                         [('cull', -5, None), ('weighing', 0, Decimal('150.0000'))])
+                         [('cull', -5, None), ('weighing', 0, Decimal('130.0000'))])
         self.assertEqual(self.fish(self.t1), 1970)
 
     def test_the_servers_reason_is_shown_on_the_field(self):
@@ -1039,7 +1040,7 @@ class DialogTests(StockTestCase):
                                    'count': '1', 'reason': 'sick', 'notes': ''})
         self.assertIn('batch', response.context['form'].errors)
         self.post(url, {'token': str(uuid.uuid4()), 'batch': str(second.pk), 'date': self.day(1).isoformat(),
-                        'count': '1', 'reason': 'sick', 'notes': ''})
+                        'count': '1', 'reason': 'sick', 'method': 'blow_bled', 'notes': ''})
         self.assertEqual(StockMovement.objects.get(kind='cull').batch, second)
 
     def test_an_empty_unit_has_nothing_to_record(self):

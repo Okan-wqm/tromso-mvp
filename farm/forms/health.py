@@ -188,7 +188,7 @@ MedicineWithdrawalFormSet = inlineformset_factory(
 # ---- health events ------------------------------------------------------------------------------------
 HEALTH_EVENT_FORM_TABS = [
     ('event', _('Event'), ['site', 'units', 'date', 'kind', 'signs']),
-    ('diagnosis', _('Diagnosis'), ['diagnosis', 'confirmation']),
+    ('diagnosis', _('Diagnosis'), ['diagnosis', 'confirmation', 'serious_welfare']),
     ('examination', _('Examination'), ['examined_by', 'vet', 'assessed_on', 'reassessed_on', 'lab',
                                        'lab_reference', 'findings', 'recommendations']),
     ('closing', _('Closing'), ['closed_on', 'outcome']),
@@ -226,6 +226,10 @@ class HealthEventForm(TabbedForm):
                              '(dyrehelseforskriften § 7).'),
             'reassessed_on': _('If it goes on without a clear cause: a new assessment within 14 days. If the cause is still '
                                'unclear after it, Mattilsynet is to be told at once: the notice is then on the due list.'),
+            'serious_welfare': _('Mattilsynet is told at once of what had serious consequences for the fish: many of them dead, '
+                                 'weakened or hurt, by disease, handling, a treatment, the water or a failure, whether or not the '
+                                 'cause is known, and of a slow worsening too (akvakulturdriftsforskriften § 14). Yes puts it '
+                                 'first on the overviews until the notice is filed.'),
             'lab': _('A supplier of laboratory analyses.'),
         }
 
@@ -238,6 +242,8 @@ class HealthEventForm(TabbedForm):
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
             (disease.code, f'{disease.name} · {disease.listing_label}' if disease.listing else disease.name)
             for disease in diseases.CATALOGUE]
+        self.fields['serious_welfare'].widget.choices = [('unknown', _('Not answered')), ('true', _('Yes: tell Mattilsynet at once')),
+                                                         ('false', _('No'))]
         self.fields['confirmation'].choices = [EMPTY_CHOICE] + list(HealthEvent.Confirmation.choices)
         for name in ('vet', 'lab'):
             self.fields[name].empty_label = _('None')

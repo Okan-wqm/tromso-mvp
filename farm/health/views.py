@@ -41,7 +41,8 @@ from ..stock.dates import earliest, earliest_today, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import cases, courses, dose, effect, lice, lice_due, notices, pages, prescriptions, read, services, sign, store, withdrawal
+from . import (cases, courses, dose, effect, followed, lice, lice_due, notices, pages, prescriptions, read, services, sign, store,
+               withdrawal)
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -730,7 +731,7 @@ def drawer(request, unit, back):
         context['health_treatments_url'] = f'{reverse("farm:treatments")}?{urlencode({"unit": unit.pk})}'
         shown = True
     if user.has_perm(EVENTS['view']):
-        context['health_events'] = read.open_events([unit])[unit.pk]
+        context['health_events'] = followed.at([unit])[unit.pk]
         context['health_notify'] = {event.pk for event in notices.pending(context['health_events']) or []}
         shown = True
     if user.has_perm(COUNTS['view']):
@@ -738,5 +739,9 @@ def drawer(request, unit, back):
         shown = True
     actions = [{'label': kind.action, 'url': kind.address(unit, back)}
                for kind in map(recording.KINDS.get, ('treatment', 'lice', 'health_event')) if user.has_perm(kind.record_right)]
+    if user.has_perm(EVENTS['add']) and not any(map(user.has_perm, ('farm.change_healthevent', EVENTS['delete']))):
+        # a keeper says what was seen; what it is and what to do is for whoever answers for the health records
+        actions[-1] = {'label': _('Report what you see'), 'url': (
+            f"{reverse('farm:healthevent_create')}?{urlencode({'unit': unit.pk, 'kind': HealthEvent.Kind.OBSERVATION})}")}
     context.update(health_shown=shown, health_actions=actions)
     return context

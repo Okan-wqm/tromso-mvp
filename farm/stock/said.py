@@ -14,7 +14,7 @@ from .. import words
 from ..health import courses
 from ..models import StockOperation
 from ..models.harvest import HarvestPurpose
-from ..models.stock import MovementKind
+from ..models.stock import MovementKind, OperationKind
 from ..templatetags.harvest import signed_kilos, signed_percent
 from ..templatetags.stock import DASH, fish, grams, kilos, percent, signed
 from .read import DEAD_DAYS
@@ -45,7 +45,7 @@ def line_said(line, unit=None):
         return f'{place}{line.batch.code}: ' + _('average %(weight)s') % {'weight': grams(line.avg_weight_g)}
     size, *rest = extras(line) if line.size_class else ('', *extras(line))
     return f'{place}{line.batch.code}: ' + ' · '.join(filter(None, [
-        _('%(fish)s fish') % {'fish': signed(line.count_delta)},
+        _('%(fish)s fish') % {'fish': signed(line.count_delta)} if not line.uncounted else '',      # said with its facts
         grams(line.avg_weight_g) if line.avg_weight_g else '', size, str(line.reason_label()) if line.reason else '', *rest]))
 
 
@@ -64,22 +64,26 @@ def _share(of_fish):
 
 
 def _days(dead):
-    """"40 in 7 days, 0.31 %", of fewer days where the count of the fish began inside them; "none recorded in 7 days"."""
+    """"40 in 7 days, 0.31 %", of fewer days where the count of the fish began inside them; "none recorded in 7 days"; and when
+    somebody looked and found none (farm/stock/looked.py), on how many of the days."""
     days = {'days': len(dead.days)}
     if dead.total is None:
         return ngettext('none recorded in %(days)d day', 'none recorded in %(days)d days', len(dead.days)) % days
+    if not dead.total:
+        return ngettext('none dead, looked on %(looked)d of %(days)d day', 'none dead, looked on %(looked)d of %(days)d days',
+                        len(dead.days)) % {**days, 'looked': sum(count is not None for count in dead.days)}
     return ngettext('%(fish)s in %(days)d day, %(percent)s', '%(fish)s in %(days)d days, %(percent)s', len(dead.days)) % {
         **days, 'fish': fish(dead.total), 'percent': _share(dead.percent)}
 
 
 def dead_said(dead):
     """(the line, [the lines under it]) of the dead of a unit today and lately (read.deaths_lately; None: nothing to say), one
-    source of the words for both looks of Production units. A day without a record is a dash and "none recorded", never 0:
-    that someone looked and found none dead is not kept (the mortality round's rule)."""
+    source of the words for both looks of Production units. A day without a record is a dash and "none recorded", never 0: 0 is a
+    day on which somebody looked and found none (farm/stock/looked.py)."""
     if dead is None:
         return DASH, []
-    today = _('none recorded today') if dead.today is None else _('%(fish)s today, %(percent)s') % {
-        'fish': fish(dead.today), 'percent': _share(dead.percent_today)}
+    today = (_('none recorded today') if dead.today is None else _('looked today, none dead') if not dead.today
+             else _('%(fish)s today, %(percent)s') % {'fish': fish(dead.today), 'percent': _share(dead.percent_today)})
     if dead.withheld:
         under = [_('%(days)d days: part of these days is in confidential work') % {'days': DEAD_DAYS}]
     elif dead.total is None:
@@ -107,11 +111,15 @@ def facts(operation, lines):
     escape, opening = operation.escape, operation.opening
     delivery, harvest = getattr(operation, 'delivery_record', None), getattr(operation, 'harvest_record', None)
     if escape is not None:
-        said.append([_('Suspected escape') if escape.suspected else '', escape.cause,
+        said.append([_('Suspected escape') if escape.suspected else '',
+                     _('number of fish not known, none have left the book') if any(line.uncounted for line in lines) else '', escape.cause,
                      _('found %(time)s') % {'time': formats.time_format(escape.found_time)} if escape.found_time else '',
                      escape.health_status,
                      _('%(fish)s recaptured') % {'fish': fish(escape.recaptured)}
                      if escape.recaptured is not None else ''])
+    if operation.kind == OperationKind.CULL:
+        said.append([operation.get_cull_method_display() or _('how they were killed is not recorded'), operation.cull_medicine or '',
+                     _('killed by %(name)s') % {'name': operation.culled_by} if operation.culled_by else ''])
     if opening is not None and lines:
         said.append([_('Taken over: stocked on %(date)s') % {
             'date': formats.date_format(lines[0].batch.input_date, 'DATE_FORMAT')}, opening.document])
@@ -128,12 +136,28 @@ def facts(operation, lines):
     return [' · '.join(str(part) for part in parts if part) for parts in said]
 
 
+def escape_notice(operation):
+    """What is to be done at once after an escape is recorded: § 38 wants it told straight away, a suspicion as much as a
+    certainty, and § 39 the fish caught again."""
+    said = [_('Tell Fiskeridirektoratet now: an escape is reported at once, also when it is only suspected '
+              '(akvakulturdriftsforskriften § 38). Their form is FD-1019, “Rømt eller mistanke om rømt fisk”, on fiskeridir.no; the '
+              'notice is prepared under Production › Reports.')]
+    if operation.escape.suspected:
+        line = next(iter(operation.movements.all()))
+        said.append(_('Count the fish: no fish have left the book. When the number is known, void this record and enter it again '
+                      'with it.') if line.uncounted else
+                    _('The number is an estimate: when the fish are counted, void this record and enter it again with the count.'))
+    else:
+        said.append(_('Start catching the fish again at once (§ 39).'))
+    return ' '.join(said)
+
+
 def origin(batch):
     """Where a batch's fish came from: "Smolt AS · 2026-117 · Mowi": the supplier, its batch number and the strain."""
     return ' · '.join(filter(None, [batch.supplier.name if batch.supplier else '', batch.supplier_batch_ref, batch.strain]))
 
 
-ACCEPTED = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', 'listed_disease_ack')
+ACCEPTED = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', 'listed_disease_ack', 'infection_ack')
 
 
 def accepted(operation):

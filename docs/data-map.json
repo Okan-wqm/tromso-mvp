@@ -118,36 +118,42 @@
           "why": "the words of the person who acknowledged, and the moment",
           "read_by": [
             "alarms",
+            "config",
             "core",
             "farm",
             "farm/feeding",
             "farm/handling",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock",
             "farm/water",
             "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "reports",
             "sensors",
             "sensors-ingest/src",
             "templates"
           ],
           "shown_at": [
             "alarms",
+            "config",
             "core",
             "farm",
             "farm/feeding",
             "farm/handling",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock",
             "farm/water",
             "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "monitoring/widgets/next",
+            "reports",
             "sensors",
             "templates"
           ],
@@ -1957,6 +1963,7 @@
           "why": "the alarm worker's check of the queues",
           "read_by": [
             "alarms",
+            "config",
             "core",
             "experiments",
             "farm",
@@ -1969,6 +1976,7 @@
             "sensors-ingest/src"
           ],
           "shown_at": [
+            "config",
             "core",
             "experiments",
             "farm",
@@ -4813,6 +4821,7 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/test_company_overview.py",
+        "farm/tests/test_mortality_raised.py",
         "farm/tests/test_overview_asks.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_salt_added_salinity.py",
@@ -5596,6 +5605,7 @@
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_count_correction.py",
         "farm/tests/test_course_moves.py",
+        "farm/tests/test_cull_method.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_delete_plan.py",
         "farm/tests/test_derived_fresh.py",
@@ -5625,6 +5635,7 @@
         "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "farm/tests/test_mortality_raised.py",
         "farm/tests/test_mortality_round.py",
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_other_water.py",
@@ -5654,6 +5665,7 @@
         "farm/tests/test_stock_entered_again.py",
         "farm/tests/test_stock_unusual.py",
         "farm/tests/test_suppliers.py",
+        "farm/tests/test_suspected_escape.py",
         "farm/tests/test_system_biomass.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
@@ -5663,6 +5675,7 @@
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_record.py",
         "farm/tests/test_treatment_source.py",
+        "farm/tests/test_unit_rounds.py",
         "farm/tests/test_unit_status_voided.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_again.py",
@@ -5707,6 +5720,7 @@
         "reports/tests/test_filed_early.py",
         "reports/tests/test_gaps789.py",
         "reports/tests/test_loss_categories.py",
+        "reports/tests/test_notice_told.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_questions.py",
@@ -8019,6 +8033,29 @@
           "unseen": ""
         },
         {
+          "name": "ration_ack_factor",
+          "field": "ration_ack_factor",
+          "type": "numeric(3, 1)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feeding"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/feeding"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "capacity_high_percent",
           "field": "capacity_high_percent",
           "type": "smallint",
@@ -8245,8 +8282,104 @@
           "unseen": ""
         },
         {
+          "name": "least_weighed_fish",
+          "field": "least_weighed_fish",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "weight_spread_percent",
+          "field": "weight_spread_percent",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "least_feed_per_growth",
+          "field": "least_feed_per_growth",
+          "type": "numeric(3, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "unusual_dose_percent",
           "field": "unusual_dose_percent",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/health"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/health"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "unusual_bath_percent",
+          "field": "unusual_bath_percent",
           "type": "smallint",
           "null": false,
           "choices": [],
@@ -8474,6 +8607,54 @@
             "the read page of platform settings",
             "core",
             "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "round_by_hour",
+          "field": "round_by_hour",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Daily round"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "round_named_until_hour",
+          "field": "round_named_until_hour",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Daily round"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -8745,6 +8926,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_ration_ack_factor",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_capacity_high_percent",
           "kind": "check",
           "fields": [],
@@ -8805,6 +8992,30 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_unusual_bath_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_least_weighed_fish",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_weight_spread_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_least_feed_per_growth",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_report_weighing_days",
           "kind": "check",
           "fields": [],
@@ -8854,6 +9065,18 @@
         },
         {
           "name": "chk_platform_settings_calibration_soon_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_round_by_hour",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_round_named_until_hour",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -8983,6 +9206,7 @@
             "feed_plan_cover_days": "Feed plan",
             "capacity_high_percent": "Production units",
             "feeding_ack_percent": "Feeding",
+            "ration_ack_factor": "Feeding",
             "weigh_soon_days": "Feeding",
             "weigh_now_days": "Feeding",
             "expiry_warning_days": "Store",
@@ -8995,6 +9219,8 @@
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
             "calibration_soon_days": "Sensors",
+            "round_by_hour": "Daily round",
+            "round_named_until_hour": "Daily round",
             "server_silent_minutes": "Server",
             "sea_unit_max_fish": "Sites at sea",
             "cage_max_density": "Sites at sea",
@@ -9006,7 +9232,11 @@
             "signin_log_days": "Sign-in",
             "unusual_loss_percent": "Typed wrong?",
             "unusual_weight_percent": "Typed wrong?",
+            "least_weighed_fish": "Typed wrong?",
+            "weight_spread_percent": "Typed wrong?",
+            "least_feed_per_growth": "Typed wrong?",
             "unusual_dose_percent": "Typed wrong?",
+            "unusual_bath_percent": "Typed wrong?",
             "version": ""
           }
         }
@@ -9042,6 +9272,9 @@
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_estimate_for_everyone.py",
         "farm/tests/test_estimated_density.py",
+        "farm/tests/test_feed_against_ration.py",
+        "farm/tests/test_feeding_ack_estimate.py",
+        "farm/tests/test_feeding_round.py",
         "farm/tests/test_feeding_said.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_migration_lead_times.py",
@@ -9056,7 +9289,9 @@
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_dose.py",
         "farm/tests/test_treatment_effect.py",
+        "farm/tests/test_unit_rounds.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_weighing_true.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
@@ -14377,6 +14612,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "token": "",
             "count": "",
             "avg_weight_g": "",
@@ -14660,6 +14896,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -16234,6 +16471,7 @@
       "tests": [
         "farm/tests/test_count_correction.py",
         "farm/tests/test_escape_delivery.py",
+        "farm/tests/test_suspected_escape.py",
         "experiments/tests/test_change_token.py"
       ]
     },
@@ -18479,33 +18717,14 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "alarms",
-            "core",
-            "core/database",
             "experiments",
-            "farm",
-            "farm/calculator",
             "farm/feeding",
-            "farm/handling",
-            "farm/stock",
-            "farm/water",
-            "monitoring/widgets",
-            "sensors",
-            "sensors-ingest/src",
-            "sensors/models"
+            "farm/handling"
           ],
           "shown_at": [
-            "core",
-            "core/database",
             "experiments",
-            "farm",
-            "farm/calculator",
             "farm/feeding",
-            "farm/handling",
-            "farm/stock",
-            "farm/water",
-            "monitoring/widgets",
-            "sensors"
+            "farm/handling"
           ],
           "unread": "",
           "unseen": ""
@@ -18917,6 +19136,7 @@
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
+        "farm/tests/test_feed_against_ration.py",
         "farm/tests/test_feed_note.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_export.py",
@@ -18941,6 +19161,7 @@
         "inventory/tests/test_random_stores.py",
         "inventory/tests/test_read_from_counts.py",
         "inventory/tests/test_services.py",
+        "reports/tests/test_capped_estimate.py",
         "reports/tests/test_compute.py",
         "tasks/tests/test_record_of_a_task.py",
         "experiments/tests/test_access.py",
@@ -19987,9 +20208,12 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_unusual.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_untimed_before_plan.py",
+        "farm/tests/test_vets_word.py",
         "farm/tests/test_water_history_page.py",
+        "farm/tests/test_weighing_true.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -22303,6 +22527,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -23102,7 +23327,8 @@
             "farm/resources",
             "farm/stock",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "shown_at": [
             "the read page of health events",
@@ -23110,7 +23336,8 @@
             "farm/health",
             "farm/resources",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -23171,7 +23398,8 @@
             "farm/models",
             "farm/stock",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "shown_at": [
             "the read page of health events",
@@ -23179,7 +23407,8 @@
             "farm",
             "farm/health",
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -23197,6 +23426,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "core",
             "farm",
             "farm/models",
@@ -23204,6 +23434,7 @@
           ],
           "shown_at": [
             "the read page of health events",
+            "config",
             "core",
             "farm"
           ],
@@ -23404,6 +23635,30 @@
           "unseen": ""
         },
         {
+          "name": "serious_welfare",
+          "field": "serious_welfare",
+          "type": "boolean",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "HealthEventForm › Diagnosis"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/health",
+            "reports"
+          ],
+          "shown_at": [
+            "the read page of health events",
+            "farm/health",
+            "reports"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "lab_id",
           "field": "lab",
           "type": "uuid",
@@ -23504,13 +23759,15 @@
           "read_by": [
             "farm",
             "farm/health",
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "shown_at": [
             "the read page of health events",
             "farm",
             "farm/health",
-            "farm/resources"
+            "farm/resources",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -23719,6 +23976,7 @@
             "signs": "Event",
             "diagnosis": "Diagnosis",
             "confirmation": "Diagnosis",
+            "serious_welfare": "Diagnosis",
             "examined_by": "Examination",
             "vet": "Examination",
             "assessed_on": "Examination",
@@ -23764,16 +24022,21 @@
         "farm/tests/test_health.py",
         "farm/tests/test_health_controls.py",
         "farm/tests/test_health_event_held.py",
+        "farm/tests/test_infection_follows.py",
         "farm/tests/test_late_treatment.py",
         "farm/tests/test_listed_disease.py",
         "farm/tests/test_migration_health_controls.py",
+        "farm/tests/test_migration_mortality_limits.py",
+        "farm/tests/test_mortality_raised.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_treatment_again.py",
         "farm/tests/test_treatment_event_choice.py",
         "farm/tests/test_vet_advice.py",
+        "farm/tests/test_vets_word.py",
         "reports/tests/test_at_once.py",
         "reports/tests/test_due.py",
         "reports/tests/test_labels.py",
+        "reports/tests/test_notice_told.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_site_year.py",
         "reports/tests/test_tabs.py",
@@ -23993,6 +24256,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "experiments",
             "farm/health",
             "farm/models",
@@ -24001,6 +24265,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "experiments",
             "farm/health",
             "inventory",
@@ -24050,6 +24315,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "config",
             "experiments",
             "farm",
             "farm/health",
@@ -24057,6 +24323,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "config",
             "experiments",
             "farm",
             "farm/health",
@@ -24883,6 +25150,7 @@
       "tests": [
         "core/tests_seeded.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_lice_on_overviews.py",
         "farm/tests/test_lice_rules.py",
         "farm/tests/test_migration_lice_rules.py"
       ]
@@ -26090,6 +26358,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_course_moves.py",
+        "farm/tests/test_cull_method.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
@@ -26134,6 +26403,513 @@
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_small.py",
         "monitoring/tests/test_token.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "MortalityLimit",
+      "table": "mortality_limits",
+      "description": "From which share of the fish in a unit their deaths are raised and from which they are critical, by the kind and the size of the fish.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [
+            "the read page of mortality limits"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "target",
+          "field": "target",
+          "type": "varchar(12)",
+          "null": false,
+          "choices": [
+            "production",
+            "cleaner_fish"
+          ],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/models",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "from_weight_g",
+          "field": "from_weight_g",
+          "type": "numeric(9, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "day_warning",
+          "field": "day_warning",
+          "type": "numeric(6, 3)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "day_critical",
+          "field": "day_critical",
+          "type": "numeric(6, 3)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "week_warning",
+          "field": "week_warning",
+          "type": "numeric(6, 3)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "week_critical",
+          "field": "week_critical",
+          "type": "numeric(6, 3)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "least_dead",
+          "field": "least_dead",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm",
+            "farm/resources",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "reference",
+          "field": "reference",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityLimitForm › Limit"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/resources"
+          ],
+          "shown_at": [
+            "the read page of mortality limits",
+            "farm/resources"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_mortality_limits_live",
+          "kind": "unique",
+          "fields": [
+            "target",
+            "from_weight_g"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_mortality_limits_target",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_mortality_limits_weight",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_mortality_limits_day",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_mortality_limits_week",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_mortality_limits_least",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "mortality limits tab",
+              "url_names": [
+                "farm:mortalitylimit_create"
+              ],
+              "routes": [
+                "/mortality-limits/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "mortality limits tab",
+              "url_names": [
+                "farm:mortalitylimit_edit"
+              ],
+              "routes": [
+                "/mortality-limits/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "mortality limits tab",
+              "url_names": [
+                "farm:mortalitylimit_delete"
+              ],
+              "routes": [
+                "/mortality-limits/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "mortality limits tab",
+              "url_names": [
+                "farm:mortalitylimit_list",
+                "farm:mortalitylimit_detail"
+              ],
+              "routes": [
+                "/mortality-limits/",
+                "/mortality-limits/<uuid:pk>/view/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "MortalityLimitForm",
+          "module": "farm.forms.mortality_limit",
+          "fields": {
+            "target": "Limit",
+            "from_weight_g": "Limit",
+            "day_warning": "Limit",
+            "day_critical": "Limit",
+            "week_warning": "Limit",
+            "week_critical": "Limit",
+            "least_dead": "Limit",
+            "reference": "Limit",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_workspaces.py",
+        "farm/tests/helpers.py",
+        "farm/tests/test_migration_mortality_limits.py",
+        "farm/tests/test_mortality_raised.py",
+        "farm/tests/test_mortality_round.py"
       ]
     },
     {
@@ -28454,6 +29230,7 @@
         "farm/tests/test_suppliers.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_unit_rounds.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_clocks.py",
@@ -31053,6 +31830,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_controls.py",
+        "farm/tests/test_lice_on_overviews.py",
         "farm/tests/test_lice_page_filter.py",
         "farm/tests/test_lice_rules.py",
         "farm/tests/test_lice_waiting.py",
@@ -31065,12 +31843,14 @@
         "farm/tests/test_migration_health_controls.py",
         "farm/tests/test_migration_lice_rules.py",
         "farm/tests/test_migration_loop_periods.py",
+        "farm/tests/test_migration_mortality_limits.py",
         "farm/tests/test_migration_names.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_mortality_raised.py",
         "farm/tests/test_mortality_round.py",
         "farm/tests/test_one_after_another.py",
         "farm/tests/test_organisation_number.py",
@@ -31095,6 +31875,7 @@
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_again.py",
+        "farm/tests/test_unit_rounds.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_export.py",
         "farm/tests/test_water_points.py",
@@ -31113,6 +31894,7 @@
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_random_stores.py",
         "reports/tests/helpers.py",
+        "reports/tests/test_capped_estimate.py",
         "reports/tests/test_check_filed.py",
         "reports/tests/test_due.py",
         "reports/tests/test_duties.py",
@@ -31122,6 +31904,7 @@
         "reports/tests/test_migration_losses.py",
         "reports/tests/test_migration_own_form.py",
         "reports/tests/test_migration_settings_in_force.py",
+        "reports/tests/test_notice_told.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages_next.py",
         "reports/tests/test_permitted.py",
@@ -33576,6 +34359,9 @@
             "notes": "",
             "count": "",
             "reason": "",
+            "method": "",
+            "medicine": "",
+            "by": "",
             "health_event": ""
           }
         },
@@ -33604,6 +34390,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "reason": "",
@@ -33631,6 +34418,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "remainder_avg_weight_g": "",
@@ -33660,6 +34448,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -33680,6 +34469,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -33755,6 +34545,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_suspected_escape.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_typed_numbers.py",
         "farm/tests/test_unit_status_voided.py",
@@ -34211,6 +35002,34 @@
           "unseen": ""
         },
         {
+          "name": "infection_ack",
+          "field": "infection_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm",
+            "GradingForm",
+            "HarvestForm",
+            "DeliveryForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm",
+            "farm/harvest",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/harvest",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "health_event_id",
           "field": "health_event",
           "type": "uuid",
@@ -34236,6 +35055,82 @@
             "farm/health",
             "farm/stock",
             "reports/compute"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "cull_method",
+          "field": "cull_method",
+          "type": "varchar(14)",
+          "null": false,
+          "choices": [
+            "blow_bled",
+            "blow",
+            "overdose",
+            "medicine_bled",
+            "electric_bled",
+            "other",
+            "not_stunned",
+            "unknown"
+          ],
+          "link": null,
+          "on_form": [
+            "CullForm.method"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "cull_medicine_id",
+          "field": "cull_medicine",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "medicines",
+            "model": "farm.Medicine",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "CullForm.medicine"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "culled_by",
+          "field": "culled_by",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "CullForm.by"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -34388,6 +35283,12 @@
           "conditional": false
         },
         {
+          "name": "chk_stock_operations_infection_ack",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_stock_operations_mattilsynet_permission",
           "kind": "check",
           "fields": [],
@@ -34395,6 +35296,24 @@
         },
         {
           "name": "chk_stock_operations_health_event",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_operations_cull_only",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_operations_cull_method",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_operations_cull_medicine",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -34553,6 +35472,9 @@
             "notes": "",
             "count": "",
             "reason": "",
+            "method": "",
+            "medicine": "",
+            "by": "",
             "health_event": ""
           }
         },
@@ -34581,6 +35503,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "reason": "",
@@ -34608,6 +35531,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "remainder_avg_weight_g": "",
@@ -34637,6 +35561,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -34657,6 +35582,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -34708,7 +35634,8 @@
           "fields": {
             "token": "",
             "opened_on": "",
-            "date": ""
+            "date": "",
+            "none_dead": ""
           }
         },
         {
@@ -34752,6 +35679,7 @@
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_count_correction.py",
+        "farm/tests/test_cull_method.py",
         "farm/tests/test_dead_lately.py",
         "farm/tests/test_entering_questions.py",
         "farm/tests/test_escape_delivery.py",
@@ -34762,6 +35690,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_without_facility.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_infection_follows.py",
         "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_listed_disease.py",
         "farm/tests/test_medicine_before_arrival.py",
@@ -34787,6 +35716,8 @@
         "farm/tests/test_stock_entered_again.py",
         "farm/tests/test_stock_records.py",
         "farm/tests/test_stock_typed_wrong.py",
+        "farm/tests/test_suspected_escape.py",
+        "farm/tests/test_unit_rounds.py",
         "farm/tests/test_water_sources.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -40649,6 +41580,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "reason": "",
@@ -40668,6 +41600,7 @@
             "notes": "",
             "listed_disease_ack": "",
             "mattilsynet_permission": "",
+            "infection_ack": "",
             "course_goes_on": "",
             "course_by": "",
             "remainder_avg_weight_g": "",
@@ -42239,6 +43172,378 @@
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py"
+      ]
+    },
+    {
+      "app": "farm",
+      "model": "UnitRound",
+      "table": "unit_rounds",
+      "description": "That somebody looked for dead fish in a unit on a day and found none: which unit, which day, and by whom.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark",
+          "read_by": [],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "unit_id",
+          "field": "unit",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "tanks",
+            "model": "farm.Tank",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the unit of the row with a 0, or whose dialog it was entered in",
+          "read_by": [
+            "farm",
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "date",
+          "field": "date",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "MortalityRoundForm",
+            "MortalityForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/models",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "void_reason",
+          "field": "void_reason",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the reason typed in the void dialog",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_unit_rounds_unit_day",
+          "kind": "unique",
+          "fields": [
+            "unit",
+            "date"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_unit_rounds_void_reason",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.stock.mortality_round.mortality_round",
+              "url_names": [
+                "farm:mortality_round"
+              ],
+              "routes": [
+                "/operations/units/round/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.record_operation",
+              "url_names": [
+                "farm:stock_count",
+                "farm:stock_cull",
+                "farm:stock_delivery",
+                "farm:stock_escape",
+                "farm:stock_grading",
+                "farm:stock_harvest",
+                "farm:stock_mortality",
+                "farm:stock_transfer",
+                "farm:stock_weighing"
+              ],
+              "routes": [
+                "/operations/units/<uuid:pk>/count/",
+                "/operations/units/<uuid:pk>/cull/",
+                "/operations/units/<uuid:pk>/delivery/",
+                "/operations/units/<uuid:pk>/escape/",
+                "/operations/units/<uuid:pk>/grading/",
+                "/operations/units/<uuid:pk>/harvest/",
+                "/operations/units/<uuid:pk>/mortality/",
+                "/operations/units/<uuid:pk>/transfer/",
+                "/operations/units/<uuid:pk>/weighing/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a wrong one is voided with its reason and recorded again"
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.stock.views.void_round",
+              "url_names": [
+                "farm:unit_round_void"
+              ],
+              "routes": [
+                "/operations/units/round/void/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "farm.stock.mortality_round.mortality_round",
+              "url_names": [
+                "farm:mortality_round"
+              ],
+              "routes": [
+                "/operations/units/round/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.production_units",
+              "url_names": [
+                "farm:production_units"
+              ],
+              "routes": [
+                "/operations/units/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "MortalityRoundForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "opened_on": "",
+            "date": "",
+            "none_dead": ""
+          }
+        },
+        {
+          "form": "MortalityForm",
+          "module": "farm.forms.stock",
+          "fields": {
+            "token": "",
+            "batch": "",
+            "date": "",
+            "notes": "",
+            "count": "",
+            "cause": "",
+            "measured_weight_kg": "",
+            "health_event": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "page",
+        "why": "Company › Administration › Deleted records (platform admin), and the admin's Restore action"
+      },
+      "viewer": {
+        "section": "Facility",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "farm/tests/test_unit_rounds.py"
       ]
     },
     {
@@ -55632,6 +56937,7 @@
             "core",
             "farm",
             "farm/health",
+            "farm/stock",
             "farm/water",
             "inventory"
           ],
@@ -55639,6 +56945,7 @@
             "core",
             "farm",
             "farm/health",
+            "farm/stock",
             "farm/water",
             "inventory"
           ],
@@ -64120,6 +65427,7 @@
           "shown_at": [
             "the read page of open questions",
             "core",
+            "farm/stock",
             "messaging",
             "reports",
             "tasks"
@@ -66231,7 +67539,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › Contact person"
+            "ReportForm › Contact person",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66254,7 +67563,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › Contact person"
+            "ReportForm › Contact person",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66277,7 +67587,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › Contact person"
+            "ReportForm › Contact person",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66300,7 +67611,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › What happened"
+            "ReportForm › What happened",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66323,7 +67635,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › What happened"
+            "ReportForm › What happened",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66346,7 +67659,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › What happened"
+            "ReportForm › What happened",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66367,7 +67681,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › What happened"
+            "ReportForm › What happened",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66459,7 +67774,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "ReportForm › What happened"
+            "ReportForm › What happened",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66564,7 +67880,8 @@
           ],
           "link": null,
           "on_form": [
-            "SubmitForm"
+            "SubmitForm",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66585,7 +67902,8 @@
           "choices": [],
           "link": null,
           "on_form": [
-            "SubmitForm"
+            "SubmitForm",
+            "NoticeForm"
           ],
           "how": "form",
           "why": "",
@@ -66876,6 +68194,16 @@
               "routes": [
                 "/reports/<uuid:pk>/correct/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "reports.notice.notice",
+              "url_names": [
+                "reports:notice"
+              ],
+              "routes": [
+                "/reports/notice/"
+              ]
             }
           ],
           "why": ""
@@ -67012,6 +68340,23 @@
             "content_sha256": "",
             "acknowledged": ""
           }
+        },
+        {
+          "form": "NoticeForm",
+          "module": "reports.notice",
+          "fields": {
+            "told_at": "",
+            "channel": "",
+            "reference": "",
+            "found_at": "",
+            "what_happened": "",
+            "cause": "",
+            "fish_dead": "",
+            "measures": "",
+            "contact_name": "",
+            "contact_email": "",
+            "contact_phone": ""
+          }
         }
       ],
       "delete_kind": "soft delete through the delete plan",
@@ -67035,6 +68380,7 @@
         "core/tests_workspaces.py",
         "core/tests_written_once.py",
         "farm/tests/story_ch11_12.py",
+        "farm/tests/test_vets_word.py",
         "knowledge/tests/test_documents.py",
         "reports/tests/helpers.py",
         "reports/tests/test_ack.py",
@@ -67067,6 +68413,7 @@
         "reports/tests/test_migration_own_form.py",
         "reports/tests/test_migration_settings_in_force.py",
         "reports/tests/test_not_for_food.py",
+        "reports/tests/test_notice_told.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
         "reports/tests/test_outside_to_the_reader.py",
@@ -68062,10 +69409,12 @@
           "why": "written by manage.py check_sensors from the channels’ state",
           "read_by": [
             "alarms",
+            "config",
             "core/management/commands",
             "farm",
             "farm/calculator",
             "farm/health",
+            "farm/stock",
             "farm/templatetags",
             "farm/water",
             "inventory",
@@ -68076,9 +69425,11 @@
             "templates"
           ],
           "shown_at": [
+            "config",
             "farm",
             "farm/calculator",
             "farm/health",
+            "farm/stock",
             "farm/templatetags",
             "farm/water",
             "inventory",
@@ -77016,6 +78367,29 @@
           "unseen": ""
         },
         {
+          "name": "health_event_id",
+          "field": "health_event",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "health_events",
+            "model": "farm.HealthEvent",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "occurrence_date",
           "field": "occurrence_date",
           "type": "date",
@@ -77214,6 +78588,25 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "cancelled_with_event",
+          "field": "cancelled_with_event",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -77279,6 +78672,12 @@
         },
         {
           "name": "chk_tasks_cancelled",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_tasks_cancelled_with_event",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -77451,6 +78850,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_vets_word.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
         "tasks/tests/test_finish_from_list.py",

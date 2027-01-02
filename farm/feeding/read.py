@@ -55,6 +55,7 @@ from farm.models import (
 from farm.models.feeding import FeedTarget
 from farm.models.site import zone_of
 from farm.models.stock import MovementKind
+from farm.stock import sampled
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
 from farm.stock.read import (
@@ -74,6 +75,8 @@ HUNDRED = Decimal(100)
 # Why a unit or a batch shows no FCR, the dash's title.
 UNWEIGHED = _('Not weighed since the fish came in.')
 WEIGHED_ONCE = _('Weighed once since the fish came in: the FCR starts at the next weighing.')
+MOVED_UNWEIGHED = _('Fish were moved out or in between the weighings without being weighed: what they had grown is not known. The FCR '
+                    'starts again at the next two weighings. Weigh the fish when a unit is split.')
 UNFED = _('No feed recorded up to the last weighing.')
 NO_GAIN = _('No growth up to the last weighing.')
 # Why a figure of the feed is not said to a person outside a confidential trial the tank was in (FED-LATE-2): the trial's
@@ -152,7 +155,8 @@ def _walk(unit_ids, records, days=(), since=None):
     every batch ever in them."""
     lines = ledger(batches_ever_in(unit_ids) if since is None else batches_since_each(since) if isinstance(since, dict)
                    else batches_since(unit_ids, since))
-    return walk(lines, records, days, wasted=wasted_of(lines))
+    fed_from = since if isinstance(since, dict) else dict.fromkeys(unit_ids, since or date.min)
+    return walk(lines, records, days, wasted=wasted_of(lines), fed_from=fed_from)
 
 
 def wasted_of(lines):
@@ -558,7 +562,7 @@ class _MeasuredPoints(Projector):
             self.reach = {}
         # the fish that leave by a line without a weight of its own weigh what the estimate says there
         left = (self.tracks.get((line.unit_id, line.batch_id))
-                if line.kind in LEAVES and line.avg_weight_g is None else None)
+                if line.kind in LEAVES and line.avg_weight_g is None and not line.uncounted else None)
         super().line(line, share, grams)
         if left is not None:
             self._reach(line.batch_id, left)
@@ -631,6 +635,7 @@ class Estimate:
     blind_on: tuple = ()          # the days `blind_days` counts
     measured_of: frozenset = frozenset()    # the batches measured on `measured_on`
     unread: bool = False          # that day is not for the person it is printed for (farm.stock.read.day_unread)
+    sample: tuple = None          # the sample weighed that day, of several batches the smallest (farm.stock.sampled)
 
     @property
     def estimated(self):
@@ -676,7 +681,7 @@ class Estimate:
             said = ngettext('The weight measured %(date)s, %(days)s day ago, with no estimate since',
                             'The weight measured %(date)s, %(days)s days ago, with no estimate since', self.days)
         parts = [said % params]
-        for words in (blind_said(self.blind_days, self.counted, self.blind_on), outside_said(self.outside_days, self.counted),
+        for words in ('' if self.unread else sampled.said(self.sample), blind_said(self.blind_days, self.counted, self.blind_on), outside_said(self.outside_days, self.counted),
                       capped_said(self.capped_days, self.counted)):
             if words:
                 parts.append(str(words))
@@ -712,8 +717,9 @@ def estimate_of(item, unit_day):
             factors[share.batch_id] = share.capped_factor
     oldest = min((on for on, _stocked, _batch_id in measured), default=None)
     stocked = bool(measured) and all(was for on, was, _batch_id in measured if on == oldest)
+    sample = sampled.fewest(share.sample for share in item.counted if share.last_weighed == oldest)
     return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, len(blind), outside, stocked, capped, True, factors,
-                    frozenset(feedings), blind, frozenset(batch_id for on, _stocked, batch_id in measured if on == oldest))
+                    frozenset(feedings), blind, frozenset(batch_id for on, _stocked, batch_id in measured if on == oldest), sample=sample)
 
 
 def feed_shown(user=None):
@@ -900,18 +906,48 @@ def _threshold(book, found):
             total += share.capped_start_kg
             outside = max(outside, share.outside_days)
             feedings |= share.counted_feedings
-    return Threshold(total, outside, tuple(shares[batch_id] for batch_id in book.weights if batch_id in shares), frozenset(feedings))
+    return Threshold(total, outside, tuple(shares[batch_id] for batch_id in book.weights if batch_id in shares), frozenset(feedings),
+                     frozenset(book.weights))
+
+
+def day_rations(thresholds, day):
+    """{key: DayRation or None} of `thresholds` ({(unit id, target): Threshold} of `day`): the day's whole ration of those very
+    fish at the weight the threshold is read at, by the table and the temperature the meal board reads. None where the table of
+    one of the batches gives none that day (no table, a temperature outside it, a fast), so that no part is taken for the whole;
+    and where the person looking may not read the table (`project`): a question must not tell them of a trial's."""
+    def ration(shares, batches):
+        found = [share for share in shares if share.batch_id in batches]
+        if not batches or {share.batch_id for share in found} != batches or any(share.start.sfr is None for share in found):
+            return None
+        return DayRation(sum((share.capped_start_kg * share.start.sfr.value / HUNDRED for share in found), ZERO),
+                         '; '.join(dict.fromkeys(str(share.start.temperature_said) for share in found)))
+    if not _something_hidden():
+        return {key: ration(each.shares, each.batches) for key, each in thresholds.items()}
+    units = sorted({unit_id for unit_id, _target in thresholds}, key=str)
+    days = project(units, [(unit_id, day) for unit_id in units]).days
+    return {key: ration(days[(key[0], day)].shares if (key[0], day) in days else (), each.batches)
+            for key, each in thresholds.items()}
+
+
+@dataclass(frozen=True)
+class DayRation:
+    """What the feeding table gives the fish fed on a day (`day_rations`): the kilos, and the temperature it is read at, in
+    words."""
+    kg: Decimal
+    at: str
 
 
 @dataclass(frozen=True)
 class Threshold:
     """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), the most feeding days a batch of it was
     fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3), the
-    fish it is of (`shares`: projection.ShareDay), and the ids of the feedings on the days it counts."""
+    fish it is of (`shares`: projection.ShareDay), the ids of the feedings on the days it counts, and the batches fed (`batches`:
+    one that left the unit that day has no share)."""
     biomass_kg: Decimal
     outside_days: int = 0
     shares: tuple = ()
     feedings: frozenset = frozenset()
+    batches: frozenset = frozenset()
 
     @property
     def anchor(self):
@@ -933,7 +969,7 @@ class Threshold:
 def anchor_of(shares):
     """The measured point an estimate of `shares` (projection.ShareDay) runs from, in words ('' with none): the oldest,
     "as stocked on 22.11.2026" when it is a stocking's mean weight, "the weighing on 22.11.2026" otherwise (a weighing, a
-    grading's measured fish). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
+    grading's measured fish), with the fish weighed where they are known ("the weighing of 50 fish on …"). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
     never "the last weighing" of fish that were never weighed (the coordinator's call of 2026-12-12)."""
     points = [(share.measured_on, share.as_stocked and share.last_weighed == share.measured_on, share.batch_id)
               for share in shares if share.measured_on is not None]
@@ -943,7 +979,10 @@ def anchor_of(shares):
     stocked = all(was for on, was, _batch_id in points if on == oldest)
     if any(day_unread(batch_id, oldest) for on, _stocked, batch_id in points if on == oldest):
         return _('as stocked, the day not shown') if stocked else _('a weighing, the day not shown')
-    return (_('as stocked on %(date)s') if stocked else _('the weighing on %(date)s')) % {'date': shown_date(oldest)}
+    if stocked:
+        return _('as stocked on %(date)s') % {'date': shown_date(oldest)}
+    return sampled.weighing_said(sampled.fewest(share.sample for share in shares if share.measured_on == oldest == share.last_weighed),
+                                 shown_date(oldest))
 
 
 def threshold_biomass_kg(unit, day, book):
@@ -1286,6 +1325,8 @@ def _last_on(points, day):
 
 def window(stay, first=None, last=None):
     """The stay's FCR window: from its first measured point to its last weighing (or the harvest that closed it).
+    Fish moved unweighed before the last weighing (fold `moves`): from the first point after that move, or, with no point between,
+    the whole stay, which then says so and has no growth (Window.unweighed_move).
     A bound `first` or `last` (a day) puts that end on the stay's measured point of that day (the last of the day);
     a day without a measured point gives None, never an interpolated one, and so does a window that would not
     start before it ends. Unbounded it is the whole stay's."""
@@ -1301,6 +1342,8 @@ def window(stay, first=None, last=None):
         end = _last_on(points, last)
     if end is None or end <= start:
         return None
+    if first is None:
+        start = next((index for index in range(start, end) if points[index].moves == points[end].moves), start)
     start, end = points[start], points[end]
     return Window(start, end, stay.fed_kg(start.day, end.day, closing=end.kind == PointKind.CLOSE))
 
@@ -1344,6 +1387,11 @@ class Conversion:
         return sum((item.feed_kg for item in self.windows), ZERO)
 
     @property
+    def moved_unweighed(self):
+        """Whether the growth of one of its windows is not known, fish having been moved unweighed: nor is the sum's."""
+        return any(item.unweighed_move for item in self.windows)
+
+    @property
     def gain_kg(self):
         return sum((item.gain_kg for item in self.windows), ZERO)
 
@@ -1353,17 +1401,19 @@ class Conversion:
 
     @property
     def biological(self):
-        return ratio(self.feed_kg, self.gain_kg)
+        return None if self.moved_unweighed else ratio(self.feed_kg, self.gain_kg)
 
     @property
     def economic(self):
-        return ratio(self.feed_kg, self.economic_gain_kg)
+        return None if self.moved_unweighed else ratio(self.feed_kg, self.economic_gain_kg)
 
     def _why(self, gain):
         if self.withheld:
             return STAY_HIDDEN
         if not self.windows:
             return WEIGHED_ONCE if self.weighed_once else UNWEIGHED
+        if self.moved_unweighed:
+            return MOVED_UNWEIGHED
         if self.feed_kg <= 0:
             return UNFED
         return NO_GAIN if gain <= 0 else ''

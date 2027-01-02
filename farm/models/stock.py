@@ -147,6 +147,23 @@ class CullReason(models.TextChoices):
     SAMPLING = 'sampling', _('Taken as samples')
 
 
+class CullMethod(models.TextChoices):
+    """How culled fish were stunned and killed, both in one answer: akvakulturdriftsforskriften § 34 wants fish stunned before they
+    are killed and unconscious when they die, stunned by a blow to the head, a suitable medicine or another suitable method, and
+    dead by bleeding, an overdose or another suitable method. A cull entered before 2027-01 has none: not recorded."""
+    BLOW_BLED = 'blow_bled', _('Blow to the head, then bled')
+    BLOW = 'blow', _('Blow to the head')
+    OVERDOSE = 'overdose', _('Overdose of an anaesthetic')
+    MEDICINE_BLED = 'medicine_bled', _('Anaesthetic, then bled')
+    ELECTRIC_BLED = 'electric_bled', _('Electricity, then bled')
+    OTHER = 'other', _('Another method (say which in the notes)')
+    NOT_STUNNED = 'not_stunned', _('Killed without being stunned')
+    UNKNOWN = 'unknown', _('Not known')
+
+
+WITH_MEDICINE = (CullMethod.OVERDOSE, CullMethod.MEDICINE_BLED)
+
+
 # The causes of a cleaner fish's cull (antallAvlivetSykdom … antallAvlivetSkalIkkeBrukes) and of a production fish's.
 CLEANER_CULL_REASONS = (CullReason.SICK, CullReason.INJURED, CullReason.EMACIATED, CullReason.SALMON_HANDLING,
                         CullReason.POOR_ENVIRONMENT, CullReason.NOT_USED)
@@ -410,10 +427,17 @@ class StockOperation(AuditedModel):
     # activity log says).
     listed_disease_ack = models.BooleanField(_('Moved although a listed disease is suspected or confirmed'), default=False)
     mattilsynet_permission = models.CharField(_('Mattilsynet’s permission'), max_length=200, blank=True)
+    # The person went on although an infectious diagnosis is open in a unit the fish left or came to (farm/health/followed.py).
+    infection_ack = models.BooleanField(_('Moved although an infectious disease is open in the unit'), default=False)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='stock_operations', verbose_name=_('Health event'))
+    # How the fish of a cull were stunned and killed (§ 34), with what medicine and by whom; '' of a cull: not recorded.
+    cull_method = models.CharField(_('How they were killed'), max_length=14, choices=CullMethod.choices, blank=True)
+    cull_medicine = models.ForeignKey('Medicine', null=True, blank=True, on_delete=models.PROTECT, related_name='culls',
+                                      verbose_name=_('Anaesthetic used'))
+    culled_by = models.CharField(_('Killed by'), max_length=200, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
     # Entered again in place of a voided operation (`replaces`, once), as a feeding and a movement of the store are: on
     # its day it keeps that one's place in the order of the day (`place`: the order of entry it keeps, that one's first
@@ -455,6 +479,10 @@ class StockOperation(AuditedModel):
                 name='chk_stock_operations_listed_disease_ack',
             ),
             models.CheckConstraint(
+                condition=Q(infection_ack=False) | Q(kind__in=MOVING_OPERATIONS),
+                name='chk_stock_operations_infection_ack',
+            ),
+            models.CheckConstraint(
                 condition=Q(mattilsynet_permission='') | Q(listed_disease_ack=True),
                 name='chk_stock_operations_mattilsynet_permission',
             ),
@@ -462,6 +490,13 @@ class StockOperation(AuditedModel):
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
+            models.CheckConstraint(
+                condition=Q(kind=OperationKind.CULL) | Q(cull_method='', cull_medicine__isnull=True, culled_by=''),
+                name='chk_stock_operations_cull_only'),
+            models.CheckConstraint(condition=Q(cull_method='') | Q(cull_method__in=CullMethod.values),
+                                   name='chk_stock_operations_cull_method'),
+            models.CheckConstraint(condition=Q(cull_medicine__isnull=True) | Q(cull_method__in=WITH_MEDICINE),
+                                   name='chk_stock_operations_cull_medicine'),
             models.CheckConstraint(condition=Q(place__isnull=True) | Q(replaces__isnull=False),
                                    name='chk_stock_operations_place'),
         ]
@@ -490,6 +525,8 @@ class StockOperation(AuditedModel):
     def __str__(self):
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
+            if line is not None and line.uncounted:
+                return gettext('Suspected escape from %(unit)s, %(date)s') % {'unit': line.unit.code, 'date': day_name(self.date)}
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
                     'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': day_name(self.date)}
@@ -497,9 +534,10 @@ class StockOperation(AuditedModel):
 
 
 def _sign_rule():
-    """+ into the unit, − out of it, 0 for a weighing, either way (never 0) for an adjustment."""
+    """+ into the unit, − out of it, 0 for a weighing, either way for an adjustment: never 0 but of an escape nobody has counted."""
     return (Q(kind__in=ARRIVALS, count_delta__gt=0) | Q(kind__in=REMOVALS, count_delta__lt=0)
-            | Q(kind=MovementKind.WEIGHING, count_delta=0) | (Q(kind=MovementKind.ADJUSTMENT) & ~Q(count_delta=0)))
+            | Q(kind=MovementKind.WEIGHING, count_delta=0)
+            | (Q(kind=MovementKind.ADJUSTMENT) & (~Q(count_delta=0) | Q(reason=AdjustmentReason.ESCAPE))))
 
 
 def _reason_rule():
@@ -629,8 +667,9 @@ class StockMovement(models.Model):
                                                            MovementKind.CULL, MovementKind.DELIVERY])),
             _check('reason', _reason_rule()),
             # An escape takes fish out of the book: a count adjustment up is a recount, never an escape.
+            # 0 is a suspected one whose fish nobody has counted (EscapeRecord.suspected): none leave the book until they are.
             _check('escape_removes', ~Q(kind=MovementKind.ADJUSTMENT, reason=AdjustmentReason.ESCAPE)
-                   | Q(count_delta__lt=0)),
+                   | Q(count_delta__lte=0)),
             _check('size_class', Q(size_class='') | Q(kind__in=PAIRED)),
             # A harvest is weighed: its kilos are the farm's own fact beside the book (STK-29, STK-30).
             _check('harvest_weighed', ~Q(kind=MovementKind.HARVEST) | Q(measured_weight_kg__isnull=False)),
@@ -647,6 +686,11 @@ class StockMovement(models.Model):
     def __str__(self):
         return f'{self.unit.code} {self.batch.code} {self.count_delta:+d}'
 
+    @property
+    def uncounted(self):
+        """Whether it is a suspected escape whose fish nobody has counted: none left the book."""
+        return self.kind == MovementKind.ADJUSTMENT and self.count_delta == 0
+
     def reason_label(self):
         """The reason as its list names it (a mortality's cause, a cull's reason...)."""
         choices = REASONS.get(self.kind)
@@ -662,19 +706,22 @@ class LiveOperations(SealedMixin, models.Manager):
 
 
 class EscapeRecord(models.Model):
-    """What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c, § 57 b): the cause, whether it is
-    only suspected, the time it was found (the day is the operation's), the health status of the fish and the fish
+    """What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c, § 57 b): the cause (one only suspected
+    may have none yet), whether it is only suspected, the time it was found (the day is the operation's), the health status of the fish and the fish
     recaptured, as known when it is recorded. One per escape operation (its primary key), written with it by the stock
     service, never edited: voiding the escape voids it with it. The fish escaped, their species, unit and average
     weight are the operation's line and the fold's; the notice to Fiskeridirektoratet is a regulatory report that reads
-    this record (Production › Reports). An escape from several units is recorded for each."""
+    this record (Production › Reports). An escape from several units is recorded for each.
+
+    § 38 wants a suspicion told at once, before anybody has counted: a suspected escape may have no number, and then no fish
+    leave the book (its line is of 0 fish, `uncounted`). Counted, it is voided and entered again with the number."""
 
     operation = models.OneToOneField(StockOperation, primary_key=True, on_delete=models.PROTECT,
                                      related_name='escape_record', limit_choices_to={'kind': OperationKind.ADJUSTMENT},
                                      verbose_name=_('Operation'))
     found_time = models.TimeField(_('Time found'), null=True, blank=True)    # on the site's clock
     suspected = models.BooleanField(_('Only suspected'), default=False)
-    cause = models.CharField(_('Cause'), max_length=2000)
+    cause = models.CharField(_('Cause'), max_length=2000, blank=True)
     health_status = models.CharField(_('Health status of the fish'), max_length=1000, blank=True)
     recaptured = models.PositiveIntegerField(_('Fish recaptured'), null=True, blank=True)
 
@@ -686,7 +733,7 @@ class EscapeRecord(models.Model):
         base_manager_name = 'all_objects'
         verbose_name = _('escape record')
         verbose_name_plural = _('escape records')
-        constraints = [models.CheckConstraint(condition=~Q(cause=''), name='chk_escape_records_cause')]
+        constraints = [models.CheckConstraint(condition=~Q(cause='') | Q(suspected=True), name='chk_escape_records_cause')]
 
     def __str__(self):
         return str(self.operation)
@@ -756,3 +803,31 @@ class OpeningBalance(models.Model):
 
     def __str__(self):
         return str(self.operation)
+
+
+class UnitRound(AuditedModel):
+    """That somebody looked for dead fish in a unit on a day and found none (farm/stock/looked.py): who and when are the record's
+    own. akvakulturdriftsforskriften § 12 has the farm looked after every day and § 16 has mortality checked every day; the ledger
+    keeps fish that left, so "looked, none dead" is no line of it. Dead fish recorded for the day say by themselves that somebody
+    looked. One live record a unit and day; a wrong one is voided with its reason, never edited. A deleted unit keeps its rounds
+    (DO_NOTHING), like its sea-lice counts."""
+
+    unit = models.ForeignKey(Tank, on_delete=models.DO_NOTHING, related_name='rounds', verbose_name=_('Unit'))
+    date = models.DateField(_('Date'))
+    void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+
+    class Meta:
+        db_table = 'unit_rounds'
+        ordering = ['-date', '-created_at']
+        verbose_name = _('round with none dead')
+        verbose_name_plural = _('rounds with none dead')
+        constraints = [
+            models.UniqueConstraint(fields=['unit', 'date'], condition=Q(is_deleted=False), name='uq_unit_rounds_unit_day',
+                                    violation_error_message=_('That none were dead is recorded for this unit and day already.')),
+            models.CheckConstraint(condition=Q(is_deleted=True, void_reason__gt='') | Q(is_deleted=False, void_reason=''),
+                                   name='chk_unit_rounds_void_reason'),
+        ]
+        indexes = [models.Index(fields=['date'])]
+
+    def __str__(self):
+        return f'{self.unit.code} {day_name(self.date)}'

@@ -329,7 +329,7 @@ NOTICES = {
     'farm/feeding/pages.py': {"'clipped'": SHOWN},
     'farm/harvest/batch_plan.py': {"'stand-in'": FIGURES},
     'farm/harvest/plan_page.py': {"'stand-in'": FIGURES, "'outside-table'": FIGURES},
-    'farm/health/lists.py': {"'notify'": 'health', "'controls'": 'health'},
+    'farm/health/lists.py': {'key': 'health', "'controls'": 'health'},
     'farm/health/pages.py': {"'unresolved'": 'health'},
     'farm/resources/equipment.py': {"'unlinked'": 'facility'},
     'farm/resources/production_department.py': {"'without-site'": 'facility'},

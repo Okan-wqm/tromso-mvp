@@ -1,10 +1,11 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the harvests found inside a
-medicine withdrawal and not dealt with, the plans whose day passed,
-the treatments that begin tomorrow, the courses nobody has said were given as planned, the treatments whose effect nobody has evaluated, the units whose fish wait out degree-days with no water temperature of
-today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
-count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
-absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
-config/production_props.py): the head's chips say `head`, once each."""
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the health events Mattilsynet has
+not been told of, the units whose deaths are raised, the harvests found inside a medicine withdrawal and not dealt with, the sites
+over the sea-lice limit, the sites whose daily round is not recorded, what was seen on the fish and nobody looked into, the plans
+whose day passed, the treatments that begin tomorrow, the courses nobody has said were given as planned, the treatments whose effect
+nobody has evaluated, the units whose fish wait out degree-days with no water temperature of today, the probes whose calibration day
+has come or is near, and the times ahead when nobody is on shift whom the alarms count on. Each is read by its own area's one reader,
+only for a person who may open the page where it is dealt with, and absent when there is none. Its words are finished here once, and
+both looks draw them (templates/_production_overview.html, config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -17,10 +18,14 @@ from core import ui
 from core.navigation import name_of
 from farm import words
 from farm.harvest import read as harvest_read
-from farm.health import cases, effect, read as health_read
+from farm.health import cases, effect, notices, read as health_read
+from farm.health.rises import beside, chip
 from farm.health.views import EFFECT, LAST_DAY, PLANNED
 from farm.models import Treatment
+from farm.stock import looked, raised
 from farm.stock.dates import earliest, local_today, shown_date
+from farm.stock.services import RECORD
+from farm.templatetags.health import lice
 from farm.water import due, parameters
 from farm.water.views import RECORD as WATER_RECORD
 from sensors import read as sensors_read
@@ -77,6 +82,140 @@ def inside(user):
         rows.append(Ask('withdrawal-case', 'withdrawal-case-more', 'octagon', _('Inside a withdrawal'),
                         _('and %(more)s more') % {'more': len(found) - LISTED}, '', page, _('Stock records'), head, 'critical', len(found),
                         '', page))
+    return rows
+
+
+def to_notify(user):
+    """The health events Mattilsynet is to be told of at once and has not been (farm.health.notices.waiting: a listed disease suspected
+    or found, dyrehelseforskriften § 7; an event serious for the fish's welfare, akvakulturdriftsforskriften § 14), above everything
+    else until the notice is filed: for everyone who works with the fish of the site or their health, since § 7 binds each of them.
+    Who may not read the health events is told the site and the duty, not the event; who may file the notice gets the way to it."""
+    may_read = user.has_perm('farm.view_healthevent')
+    if not (may_read or user.has_perm('farm.view_stockoperation')):
+        return []
+    events = notices.waiting()
+    listed = sum(event.notifiable for event in events)
+    other = len(events) - listed
+    heads = {True: notices.heading(True, listed), False: notices.heading(False, other)}
+    page = reverse('farm:healthevent_list') if may_read else reverse('farm:production_units')
+    rows = []
+    for event in sorted(events, key=lambda each: (not each.notifiable, each.date)):
+        start = notices.start_url(event, user) if may_read else ''
+        said = (str(event) if may_read
+                else _('a listed disease is suspected or confirmed') if event.notifiable
+                else _('an event was serious for the welfare of the fish'))
+        ask = (notices.why(event) if start else
+               _('Mattilsynet has not been told. Tell it at once, by telephone if need be, and tell who is responsible for the fish’s health: '
+                 'whoever suspects a listed disease must notify it (dyrehelseforskriften § 7).') if event.notifiable else
+               _('Mattilsynet has not been told. Tell who is responsible for the fish’s health: it is to be told at once '
+                 '(akvakulturdriftsforskriften § 14).'))
+        rows.append(Ask('notice', f'notice-{event.pk}', 'octagon', _('Notify Mattilsynet'), event.site.name,
+                        f'{said[:1].upper()}{said[1:]}. {ask}', start or page,
+                        _('Record the notice') if start else _('Health events') if may_read else _('Production units'),
+                        heads[event.notifiable], 'critical', listed if event.notifiable else other, said, page))
+    return rows
+
+
+def deaths(user):
+    """The units whose deaths are raised now (farm.stock.raised), the critical first, each with what is done about it
+    (farm.health.rises): for a person who may read the stock."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    rises = list(raised.now().values())
+    critical = sum(found.critical for found in rises)
+    heads = {True: ngettext('%(count)s unit with critical mortality', '%(count)s units with critical mortality', critical)
+             % {'count': critical},
+             False: ngettext('%(count)s unit with raised mortality', '%(count)s units with raised mortality', len(rises) - critical)
+             % {'count': len(rises) - critical}}
+    counts, page = {True: critical, False: len(rises) - critical}, reverse('farm:production_units')
+    said = beside(user, rises[:max(critical, LISTED)])
+    rows = [Ask('mortality', f'mortality-{rise.found.unit.pk}', 'octagon' if rise.found.critical else 'alert', chip(rise.found),
+                rise.found.unit.code, f'{rise.found.said}. {rise.asks}', rise.url, rise.link, heads[rise.found.critical],
+                'critical' if rise.found.critical else 'warning', counts[rise.found.critical], str(rise.found.said), page)
+            for rise in said]
+    if len(rises) > len(said):
+        rows.append(Ask('mortality', 'mortality-more', 'alert', _('Raised mortality'),
+                        _('and %(more)s more') % {'more': len(rises) - len(said)},
+                        ', '.join(found.unit.code for found in rises[len(said):]), page, _('Production units'), heads[False],
+                        count=counts[False], page=page))
+    return rows
+
+
+def sea_lice(user):
+    """The sites at sea over the sea-lice limit at their last week of counts (farm.health.read.lice_over): critical over the
+    regulation's, a warning over the site's own stricter one."""
+    if not user.has_perm('farm.view_licecount'):
+        return []
+    weeks = health_read.lice_over()
+    health_read.count_stocked(weeks)
+    law = sum(week.over_limit for week in weeks)
+    heads = {True: ngettext('%(count)s site over the sea-lice limit', '%(count)s sites over the sea-lice limit', law) % {'count': law},
+             False: ngettext('%(count)s site over its own sea-lice limit', '%(count)s sites over their own sea-lice limit',
+                             len(weeks) - law) % {'count': len(weeks) - law}}
+    page, rows = reverse('farm:lice_counts'), []
+    for week in weeks:
+        said = _('week %(week)s, last counted %(day)s: %(average)s adult female lice per fish, and it must be below %(limit)s (%(counted)s of '
+                 '%(stocked)s units counted)') % {
+                     'week': week.week, 'day': shown_date(max(count.date for count in week.counts)),
+                     'average': lice(week.adult_females), 'limit': lice(week.limit if week.over_limit else week.judged.own),
+                     'counted': len(week.counts), 'stocked': week.stocked}
+        do = (_('Bring the lice down at once, by slaughtering the fish if nothing else does it (luseforskriften § 8), and count again: this '
+                'stands until a count is below the limit.') if week.over_limit else
+              _('This is the site’s own limit, before the regulation’s %(limit)s: act now, and count again.') % {'limit': lice(week.limit)})
+        rows.append(Ask('lice', f'lice-{week.site.pk}', 'octagon' if week.over_limit else 'alert', _('Sea lice'), week.site.name,
+                        f'{said[:1].upper()}{said[1:]}. {do}', f"{page}?{urlencode({'site': week.site.pk})}", _('Sea-lice counts'),
+                        heads[week.over_limit], 'critical' if week.over_limit else 'warning',
+                        law if week.over_limit else len(weeks) - law, said, page))
+    return rows
+
+
+def rounds(user):
+    """The sites with units whose fish nobody is recorded as having looked at today, once the hour set for the daily round has come
+    (farm.stock.looked.missing), and those of yesterday until the hour set for them (`forgotten`): a row a site and day, naming the
+    units, and the way to record the round there."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    today, before = looked.missing(), looked.forgotten()
+    count, count_before = (sum(len(each.units) for each in found) for found in (today, before))
+    head = ngettext('%(count)s unit with no round today', '%(count)s units with no round today', count) % {'count': count}
+    head_before = ngettext('%(count)s unit with no round yesterday', '%(count)s units with no round yesterday', count_before) % {
+        'count': count_before}
+    rows = []
+    for each in [*today, *before]:
+        site, late = each.site, each in before
+        records = site is not None and user.has_perm(RECORD)
+        asked = {'site': site.pk, **({'date': each.day.isoformat()} if late else {})} if records else {}
+        address = f"{reverse('farm:mortality_round')}?{urlencode(asked)}" if records else reverse('farm:production_units')
+        units = {'units': _named([unit.code for unit in each.units], len(each.units)), 'day': shown_date(each.day)}
+        rows.append(Ask('round', f'round-{"yesterday-" if late else ""}{site.pk if site else "none"}', 'list-checks', _('No round'),
+                        site.name if site else _('No site'),
+                        (_('Nobody is recorded as having looked for dead fish yesterday, %(day)s, in %(units)s. Record that round if somebody '
+                           'looked; if nobody did, look now.') if late else
+                         _('Nobody is recorded as having looked for dead fish today in %(units)s. Look, and record the round, also when '
+                           'there are none.')) % units,
+                        address, _('Mortality round') if records else _('Production units'), head_before if late else head, page=address))
+    return rows
+
+
+def observations(user):
+    """The sites where somebody reported something seen on the fish and nobody has looked into it: an open observation without a
+    diagnosis, an assessment or a recommendation, last written by whoever reported it (farm.health.read.unanswered). For a person who
+    may write on it, and did not report it."""
+    if not user.has_perm('farm.change_healthevent'):
+        return []
+    rows, sites = [], {}
+    for event in health_read.unanswered(user):
+        sites.setdefault(event.site, []).append(event)
+    count = sum(map(len, sites.values()))
+    head = ngettext('%(count)s observation to look into', '%(count)s observations to look into', count) % {'count': count}
+    for site, events in sites.items():
+        named = [' '.join(filter(None, (', '.join(unit.code for unit in event.units.all()) or str(words.WHOLE_SITE), shown_date(event.date),
+                                        f"({', '.join(map(str, event.sign_labels()))})" if event.signs else ''))) for event in events]
+        rows.append(Ask('observation', f'observation-{site.pk}', 'stethoscope', _('Observation'), site.name, _(
+            '%(events)s. Look into it: write what it is or what to do, or close it.') % {'events': _named(named[:LISTED], len(named))},
+            reverse('farm:healthevent_edit', args=[events[0].pk]) if len(events) == 1 else
+            f"{reverse('farm:healthevent_list')}?{urlencode({'site': site.pk, 'kind': 'observation', 'state': 'open'})}",
+            _('Health event') if len(events) == 1 else _('Health events'), head, page=reverse('farm:healthevent_list')))
     return rows
 
 
@@ -208,7 +347,8 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *planned(user), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
+    return [*to_notify(user), *deaths(user), *inside(user), *sea_lice(user), *rounds(user), *observations(user), *shifts(user),
+            *_temperatures(user, holds, here), *planned(user), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

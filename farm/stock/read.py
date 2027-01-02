@@ -29,10 +29,11 @@ from django.db.models import Case, Count, Exists, F, IntegerField, Max, Min, Out
 from django.db.models.functions import Coalesce, Least
 
 from core import platform, sealing
-from farm.models import Batch, Site, StockMovement, StockOperation, Tank
+from farm.models import Batch, Site, StockMovement, StockOperation, Tank, UnitRound
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
 
+from . import sampled
 from .dates import local_today
 from .fold import Line, Op, Share, fold
 from .sizes import Lots, size_mixes
@@ -107,17 +108,17 @@ def _read_lines(batch_ids, include_op=None):
             place=_column('stock_entered_again', F('operation__place'))).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
-            'opening', 'batch__input_date', 'empties', 'place'))
+            'opening', 'batch__input_date', 'empties', 'place', 'sample_count'))
     first = {}
     for row in rows:
         first[row[1]] = min(first.get(row[1], row[0]), row[0])
     ops = {}
     lines = []
     for line_id, op_id, op_kind, op_date, unit_id, batch_id, kind, delta, weight, pair, measured, reason, cleaner, \
-            opening, stocked_on, empties, place in rows:
+            opening, stocked_on, empties, place, sample in rows:
         op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, (place or first[op_id], first[op_id]),
                                       stocked_on if opening else None, bool(empties)))
-        lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
+        lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner), sample))
     return lines
 
 
@@ -220,11 +221,15 @@ DEAD_DAYS = 7            # the days `deaths_lately` goes back to, today among th
 @dataclass(frozen=True)
 class Dead:
     """The fish of one kind recorded dead in a unit on its last days (`deaths_lately`), today the last of them."""
-    days: tuple              # how many on each day, the oldest first; None: none recorded that day, which does not say none died
+    days: tuple              # how many on each day, the oldest first; 0: somebody looked and found none (farm/stock/looked.py);
+                             # None: nothing recorded that day, which does not say none died
     fish: int                # the fish in the unit on those days: those there at the end of today and those that left since
     fish_today: int          # the same of today alone
     withheld: bool = False   # an earlier day has a line the person may not read: `days` is today alone
     cleaner: object = None   # the Dead of the cleaner fish beside them, when any are recorded (D-1: figures of their own)
+    there: tuple = ()        # the fish in the unit on each of `days`: those there at its end and those that left on it
+    before: tuple = ()       # where the fish there now came today or yesterday: (how many days back, the dead, the fish) of today and
+                             # yesterday, of those that stood there before them (farm/stock/raised.py)
 
     @property
     def today(self):
@@ -244,17 +249,18 @@ class Dead:
         return HUNDRED * self.total / self.fish if self.total and self.fish else None
 
 
-def deaths_lately(units, stock):
-    """{unit id: Dead} of today and the DEAD_DAYS - 1 days before it, each unit on its own site's days: beside each unit of
+def deaths_lately(units, stock, until=None):
+    """{unit id: Dead} of today and the DEAD_DAYS - 1 days before it, each unit on its own site's days (`until`: {unit id: the day
+    that stands for today}, as the ledger stands now: what a count entered for an earlier day is judged with): beside each unit of
     Production units, to see that the dead are rising. The deaths are those `deaths_on` lists and a stay's `deaths` count
     (`DIED`), in one grouped statement for all `units`, as the person looking may read them. `stock`: their `stock_of`.
 
     The days begin with the fish there now when those came inside them (`Dead.days` is shorter then), as "Survival here"
-    does. A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
+    does; the dead of today and yesterday among those before them are said apart (`Dead.before`). A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
     yesterday must not read as merely empty. Nothing is summed over a day with a line the person may not read (`withheld`, of
     whatever kind the line is, so that the words do not tell of a death): the rest alone would be said as the week's. A trial
     that wrote no line makes no difference to what they read, here as in a stay's survival (LinesSeen)."""
-    today = {unit.pk: local_today(unit) for unit in units}
+    today = {unit.pk: local_today(unit) for unit in units} if until is None else until
     if not today:
         return {}
     span = [timedelta(days=back) for back in range(DEAD_DAYS)]
@@ -267,14 +273,17 @@ def deaths_lately(units, stock):
                       left=Sum('count_delta', filter=Q(count_delta__lt=0) & ~Q(reason=AdjustmentReason.COUNT_CORRECTION)))):
         lines[unit_id, FeedTarget.CLEANER_FISH if cleaner else FeedTarget.PRODUCTION].append(line)
     shut = _days_with_hidden_lines([(unit_id, day - back) for unit_id, day in today.items() for back in span])
+    looked = set(UnitRound.objects.filter(unit__in=list(today), date__gte=min(today.values()) - span[-1])
+                 .values_list('unit_id', 'date'))
     found = {}
     for unit_id, day in today.items():
         item = stock.get(unit_id)
         own, cleaner = (_dead(lines[unit_id, target], item.of(target).shares if item else [], [day - back for back in span],
-                              {at for at in span if (unit_id, day - at) in shut})
+                              {at for at in span if (unit_id, day - at) in shut},
+                              {day - at for at in span if (unit_id, day - at) in looked})
                         for target in (FeedTarget.PRODUCTION, FeedTarget.CLEANER_FISH))
-        cleaner = cleaner if cleaner.total else None
-        if item or own.total or own.withheld or cleaner:
+        cleaner = cleaner if cleaner.total or cleaner.before or until is not None else None
+        if item or own.total or own.before or own.withheld or cleaner:
             found[unit_id] = replace(own, cleaner=cleaner)
     return found
 
@@ -291,32 +300,47 @@ def _days_with_hidden_lines(places):
                           .values_list('unit_id', 'operation__date').distinct())
 
 
-def _dead(lines, shares, days, shut):
+def _dead(lines, shares, days, shut, looked=frozenset()):
     """The Dead of one kind of fish in a unit from its `lines` ((day, batch id, died, moved, left), summed), its `shares` there
-    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read."""
+    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read; `looked`:
+    the days on which somebody looked and found none dead."""
     there, batches = sum(share.count for share in shares), {share.batch.pk for share in shares}
     since = min((share.since for share in shares), default=None)
-    by_day = defaultdict(lambda: [None, 0, 0])
+    by_day, others = defaultdict(lambda: [None, 0, 0]), [None, 0, 0]
     for day, batch_id, died, moved, left in lines:
         if day > days[0]:                     # dated ahead of the unit's today (a clock changed): the count has it already
             there -= moved
-        elif day != since or batch_id in batches:       # what the fish before these did on the day these came is not theirs
-            of_day = by_day[day]
+        else:
+            of_day = by_day[day] if day != since or batch_id in batches else others     # what the fish before these did on the day these came
             of_day[0] = (of_day[0] or 0) - died if died is not None else of_day[0]
             of_day[1] += moved
             of_day[2] -= left or 0
-    stocked, fish, counts, of_today = there > 0, there, [], None
+    stocked, fish, counts, of_today, of_days, before = there > 0, there, [], None, [], ()
     for day in days:
         if days[0] - day in shut:
-            return Dead(tuple(counts[:1]) or (None,), of_today or there, of_today or there, withheld=True)
+            return Dead(tuple(counts[:1]) or (None,), of_today or there, of_today or there, withheld=True,
+                        there=tuple(of_days[:1]) or (there,))
         died, moved, left = by_day.get(day, (None, 0, 0))
-        counts.append(died)
+        counts.append(0 if died is None and day in looked else died)
+        of_days.append(there + left)
         fish += left
         of_today = fish if of_today is None else of_today
         there -= moved
+        if stocked and day == since:
+            before = _before(others, there, by_day.get(day - timedelta(days=1)), (days[0] - day).days, shut)
         if stocked and (day == since or there <= 0):    # the day their count here begins: a stocking, a takeover
             break
-    return Dead(tuple(reversed(counts)), fish, of_today)
+    return Dead(tuple(reversed(counts)), fish, of_today, there=tuple(reversed(of_days)), before=before)
+
+
+def _before(others, there, eve, back, shut):
+    """`Dead.before` of fish that came `back` days ago: `others`, what the fish before them did on that day, (died, moved, left);
+    `there`: those of the fish there now that were there already as it began; `eve`: what all did on the day before it, None: nothing."""
+    died, moved, left = others
+    found = [(back, died, left)] if back <= 1 and died else []
+    if back == 0 and eve is not None and eve[0] and timedelta(days=1) not in shut:
+        found.append((1, eve[0], there - moved + eve[2]))
+    return tuple(found)
 
 
 def present(*by, **where):
@@ -975,6 +999,7 @@ class BatchShare:
     siblings: int = 1        # the batches of its kind in the unit, itself included
     lots: list = field(default_factory=list)   # sizes.Lot: its fish by size (a grading's classes kept apart)
     as_stocked: bool = False  # its average last measured is the stocking's mean weight (7-G3)
+    sample: tuple = None      # (the fish that average was weighed on, the fish there then); None: not known (sampled.said)
     batch_life: object = None  # BatchLife: the batch since it was stocked, in every unit (7-G2); None: not read
     # Whether the person looking may read every line of the stay (REVIEW-1 M5; `stay_seen`, asked of LinesSeen when a
     # figure first needs it; None: every line): its own figures (survival here, the losses) are made of every line as the
@@ -1343,6 +1368,11 @@ class UnitStock:
         return day is not None and all(share.as_stocked for share in self.counted if share.last_weighed == day)
 
     @property
+    def sample(self):
+        """The sample its last measured average was weighed on, of several batches the smallest (sampled.fewest)."""
+        return sampled.fewest(share.sample for share in self.counted if share.last_weighed == self.last_weighed)
+
+    @property
     def one_batch(self):
         """The unit's only batch of its kind (its BatchShare), whose batch figures a card can say beside the unit's; None
         with several."""
@@ -1520,7 +1550,7 @@ def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, reads=None):
             stock.setdefault(unit_id, UnitStock(by_id[unit_id])).shares.append(BatchShare(
                 batches[batch_id], share.count, share.grams, share.since, share.last_weighed, share.fish_in,
                 share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else [],
-                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id,
+                as_stocked=share.as_stocked, sample=share.sample, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id,
                 samples=share.samples))
     for unit_stock in stock.values():
         kinds = {target: unit_stock.of(target) for target in FeedTarget.values}
@@ -1573,7 +1603,8 @@ class Movement:
 def movements(units, first, last):
     """[Movement] of the live lines in `units` dated from `first` to `last` (both included), in the fold's order. The
     grams come from folding every line up to `last` of the batches in the units from `first` on, so a line moves exactly what
-    the stock says it moved; a transfer's other end is the line of the same operation with the same pair."""
+    the stock says it moved; a transfer's other end is the line of the same operation with the same pair. A suspected escape
+    whose fish nobody has counted moved none and is not among them (`uncounted_escapes`)."""
     unit_ids = {unit.pk for unit in units}
     lines = [line for line in ledger(batches_since(unit_ids, first)) if line.op.date <= last]
     grams = {}
@@ -1584,7 +1615,7 @@ def movements(units, first, last):
             ends.setdefault((line.op.id, line.pair), []).append(line)
     found = []
     for line in sorted(lines, key=lambda line: (line.op.date, line.op.seq, line.id)):
-        if line.unit_id not in unit_ids or line.op.date < first:
+        if line.unit_id not in unit_ids or line.op.date < first or line.uncounted:
             continue
         other = None
         if line.pair is not None:
@@ -1593,6 +1624,13 @@ def movements(units, first, last):
                               line.count_delta, line.reason, grams.get(line.id), line.measured_weight_kg, other,
                               line.op.stocked_on is not None))
     return found
+
+
+def uncounted_escapes(units, first, last):
+    """The live lines of the suspected escapes from `units` dated from `first` to `last` whose fish nobody has counted: what every
+    figure of fish and losses of those days is without."""
+    return list(live_lines().filter(unit__in=units, kind=MovementKind.ADJUSTMENT, count_delta=0, operation__date__range=(first, last))
+                .select_related('operation', 'unit').order_by('operation__date', 'id'))
 
 
 def harvests_on(unit, first, last):

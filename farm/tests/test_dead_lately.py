@@ -17,6 +17,7 @@ from core.testing import CLOCK
 
 from ..models import ProductionDepartment, Site, StockOperation
 from ..stock import mortality_round, read, said, services
+from .helpers import no_rise_judged
 from .test_cleaner_fish import CleanerFishTestCase
 from .test_production_units_next import MANIFEST
 from .test_stock import StockTestCase, make_unit
@@ -26,6 +27,10 @@ DASH = '–'
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class DeadCase(StockTestCase):
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def dead(self, *units):
         units = units or (self.t1,)
         found = read.deaths_lately(units, read.stock_of(units))
@@ -196,11 +201,12 @@ class CostTests(DeadCase):
             read.deaths_lately(units, stock)
         return len(asked)
 
-    def test_one_statement_however_many_units(self):
+    def test_two_statements_however_many_units(self):
         units = [self.t1, *(make_unit(f'T-{number}', self.hall) for number in range(10, 22))]
         for unit in units:
             self.mortality(self.stock(unit=unit, count=100), 3, 1, unit=unit)
-        self.assertEqual((self.asked(units[:1]), self.asked(units)), (1, 1))
+        # the dead, and the rounds that found none (farm/stock/looked.py)
+        self.assertEqual((self.asked(units[:1]), self.asked(units)), (2, 2))
         self.assertEqual(self.asked([]), 0)
 
 

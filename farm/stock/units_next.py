@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from core import listprops as L
 from farm.feeding.read import FED_HIDDEN
+from farm.health.rises import chip as rise_chip
 from farm.templatetags.feeding import fcr, fed_on
 from farm.templatetags.health import harvest_from
 from farm.templatetags.stock import density, fish, grams, join_codes, kilos, percent
@@ -29,8 +30,8 @@ SURVIVAL_SAID = gettext_lazy(
 # and of the column of the dead
 DEAD_SAID = gettext_lazy(
     'Recorded as dead in this unit today and over the last 7 days, and their share of the fish that were in it. Fish that came '
-    'later are counted from the day they came. By day, the oldest first. A dash is a day with none recorded: it does not say that '
-    'none died. Culled, sampled and escaped fish are not counted.')
+    'later are counted from the day they came. By day, the oldest first: 0 is a day somebody looked and found none, a dash a day '
+    'with nothing recorded, which does not say that none died. Culled, sampled and escaped fish are not counted.')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
@@ -187,6 +188,13 @@ def fish_cell(stock):
                                           *survival_said(stock)])
 
 
+def dead_cell(row):
+    """The dead of today and lately, and under a chip which limit they are over when they are raised (farm/stock/raised.py)."""
+    rise = row['rise']
+    return L.cell(row['dead'][0], sub=[*([str(rise.said)] if rise is not None else []), *row['dead'][1]],
+                  chips=[L.chip(rise.level, rise_chip(rise))] if rise is not None else ())
+
+
 def density_cell(stock):
     if stock is None:
         return L.cell('–')
@@ -241,7 +249,7 @@ def units_props(request, context):
         water = row['water']
         cells = {
             'unit': unit_cell(row), 'batch': batch_cell(row), 'fish': fish_cell(stock),
-            'dead': L.cell(row['dead'][0], sub=row['dead'][1]), 'density': density_cell(stock),
+            'dead': dead_cell(row), 'density': density_cell(stock),
         }
         if show_feeding:
             cells['fed'] = fed_cell(row['feeding'])
@@ -253,8 +261,9 @@ def units_props(request, context):
         if can_edit:
             actions.append(L.link(reverse('farm:tank_edit', args=[unit.pk]), _('Edit %(name)s') % {'name': unit.code},
                                   'pencil', word=_('Edit')))
-        status = 'critical' if water and water.status == 'critical' else (
-            'warning' if (water and water.status == 'warning') or (stock and stock.over_capacity) else None)
+        rise = row['rise']
+        status = 'critical' if (water and water.status == 'critical') or (rise and rise.critical) else (
+            'warning' if (water and water.status == 'warning') or (stock and stock.over_capacity) or rise else None)
         rows.append(L.row(unit.pk, cells, actions, status=status))
     filters = []
     if context['site_buttons']:

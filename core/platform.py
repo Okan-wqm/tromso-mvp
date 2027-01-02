@@ -7,7 +7,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target, its warning days,
   its order margin and the days an order is to cover (inventory/feed_plan.py);
-- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py);
+- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py), and
+  `ration_ack_factor()`: above how many times the day's ration, of fish with a feeding table;
   `weigh_days()`: when an estimated weight is old enough to say "weigh soon" and "weigh now" (farm/feeding/read.py);
 - `capacity_high_percent()`: above which share of its capacity a unit is nearly full (farm/stock/read.py);
 - `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
@@ -20,6 +21,11 @@ read, so a rule that depends on one cannot read it its own way.
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
   `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
+  `least_weighed_fish()`, `weight_spread_percent()`: the fewest fish a weighing is not asked about, and how far the weights of
+  a unit's fish spread (farm/stock/sampled.py); `least_feed_per_growth()`: the least feed that can give a kilo of growth
+  (farm/stock/unusual.py);
+  `round_by_hour()`, `round_named_until_hour()`: by which hour of a site's day its daily round is done, and until which hour of the
+  next day a forgotten one is named (farm/stock/looked.py);
   `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
@@ -157,6 +163,16 @@ def calibration_soon_days():
     return current().calibration_soon_days
 
 
+def round_by_hour():
+    """The hour of a site's day from which a unit with fish and no look for dead fish that day is said (farm/stock/looked.py)."""
+    return current().round_by_hour
+
+
+def round_named_until_hour():
+    """The hour of a site's day until which yesterday's forgotten round is still said (farm/stock/looked.py)."""
+    return current().round_named_until_hour
+
+
 def server_silent_minutes():
     """How many minutes after the server's heartbeat last spoke it counts as silent (core/server.py)."""
     return current().server_silent_minutes
@@ -244,6 +260,11 @@ def feeding_ack_percent():
     return current().feeding_ack_percent
 
 
+def ration_ack_factor():
+    """Above how many times the ration its feeding table gives the fish a day's feed is asked again."""
+    return current().ration_ack_factor
+
+
 def capacity_high_percent():
     """Above which share (%) of its capacity a unit is nearly full: its bar on a card is ticked there and amber above it."""
     return current().capacity_high_percent
@@ -281,9 +302,29 @@ def unusual_weight_percent():
     return current().unusual_weight_percent
 
 
+def least_weighed_fish():
+    """A weighing of fewer fish than these is asked about, and said wherever its weight is used (farm/stock/sampled.py)."""
+    return current().least_weighed_fish
+
+
+def weight_spread_percent():
+    """How far the weights of the fish of one unit spread: their coefficient of variation in % (farm/stock/sampled.py)."""
+    return current().weight_spread_percent
+
+
+def least_feed_per_growth():
+    """The least feed (kg) that can give a kilo of growth: a weight that would need less is asked about (farm/stock/unusual.py)."""
+    return current().least_feed_per_growth
+
+
 def unusual_dose_percent():
     """How many percent from what its dose gives an amount of medicine is asked about (farm/health/dose.py)."""
     return current().unusual_dose_percent
+
+
+def unusual_bath_percent():
+    """How many percent above its dose the medicine of a bath is asked about (farm/health/dose.py)."""
+    return current().unusual_bath_percent
 
 
 def ration_default_temperature_c():

@@ -42,6 +42,7 @@ TYPED = {
 AS_SAID = {
     'Count correction far above the book acknowledged', 'Not ready when filed', 'Open questions acknowledged', 'Warnings',
     'Paperwork warnings acknowledged', 'Moved although a listed disease is suspected or confirmed',
+    'Moved although an infectious disease is open in the unit',
     'Closed days left as they are', 'What', 'What was out of step',
     # names and places
     'Bound to', 'Location', 'Site', 'Slaughter facility', 'Systems', 'Units', 'Units of reduced capacity', 'Members', 'Owners',

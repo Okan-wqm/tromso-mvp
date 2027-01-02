@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
@@ -23,15 +24,15 @@ from ..health import courses, services as health_services
 from ..health.withdrawal import rules_text
 from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank, Treatment
 from ..models.handling import HandlingKind
-from ..models.health import SampledFor
+from ..models.health import MedicineKind, SampledFor
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, needs_facility, offered_facilities
 from ..models.species import in_reading_order
 from ..models.stock import (
-    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
+    PROVENANCE_OF_ORIGIN, CullMethod, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
     WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
-from ..stock import read as stock_read, services, unusual
+from ..stock import looked, read as stock_read, services, unusual
 from ..templatetags.stock import number
 
 DATE = DayInput()
@@ -190,13 +191,14 @@ class Acknowledged:
         return bool(self.shown_acks)
 
 
-DISEASE_FIELDS = ('listed_disease_ack', 'mattilsynet_permission')
+DISEASE_FIELDS = ('listed_disease_ack', 'mattilsynet_permission', 'infection_ack')
 
 
 class DiseaseAsked(Acknowledged, forms.Form):
     """A dialog that can take fish into a site or out of one (a stocking, a transfer, a grading, a harvest, a delivery):
     where a listed disease is suspected or confirmed at the site, its service asks for the box that goes on, with
-    Mattilsynet's permission beside it (LAW-3; farm.stock.services._listed_disease). It warns, it never refuses."""
+    Mattilsynet's permission beside it (LAW-3; farm.stock.services._listed_disease); and where fish leave a unit with an
+    open infectious disease or come into one, for a box of its own (`_infected`). It warns, it never refuses."""
 
     listed_disease_ack = forms.BooleanField(
         label=_('Move the fish although a listed disease is suspected or confirmed'), required=False,
@@ -205,6 +207,10 @@ class DiseaseAsked(Acknowledged, forms.Form):
     mattilsynet_permission = forms.CharField(
         label=_('Mattilsynet’s permission'), max_length=200, required=False,
         help_text=_('Its reference and date. Left blank, the activity log says that none was given.'))
+    infection_ack = forms.BooleanField(
+        label=_('Move the fish although an infectious disease is open in the unit'), required=False,
+        help_text=_('Ask whoever is responsible for the fish’s health first. Going on is stored with the operation and logged as '
+                    'critical.'))
 
     ack_fields = DISEASE_FIELDS
     ack_details = {'mattilsynet_permission': 'listed_disease_ack'}
@@ -513,11 +519,16 @@ def event_field():
 CAUSE_HELP = _('From January 2027 every loss is reported to Fiskeridirektoratet with its cause: choose the one you know.')
 
 
+# 0 is a record of its own (farm/stock/looked.py): that somebody looked, which akvakulturdriftsforskriften § 16 asks every day.
+WITH_THE_DEAD = _('Enter the number of dead fish: a cause, a remark, a weight or a health event is kept with dead fish only.')
+
+
 class MortalityForm(OperationForm):
     unit_by_unit = True
     rare = ('measured_weight_kg', 'health_event', 'notes')
 
-    count = FishField(label=_('Dead fish'))
+    count = FishField(label=_('Dead fish'), min_value=0,
+                      help_text=_('0: you looked in the unit and found none dead. That is kept as the day’s round.'))
     cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices,
                               initial=MortalityCause.UNKNOWN, help_text=CAUSE_HELP)
     measured_weight_kg = forms.DecimalField(
@@ -529,8 +540,18 @@ class MortalityForm(OperationForm):
 
     field_order = ['batch', 'date', 'count', 'cause', 'measured_weight_kg', 'health_event', 'notes']
 
+    def clean(self):
+        data = super().clean()
+        if data.get('count') == 0 and (data.get('notes') or data.get('measured_weight_kg') or data.get('health_event')
+                                       or data.get('cause') not in ('', None, MortalityCause.UNKNOWN)):
+            self.add_error('count', WITH_THE_DEAD)
+        return data
+
     def save(self, user, rows=None):
+        """The mortality, or the day's round of the unit when none were dead: ([new], [there already]) of looked.record_none_dead."""
         data = self.cleaned_data
+        if data['count'] == 0:
+            return looked.record_none_dead(user, [self.unit], data['date'], answer=self.answer)
         return services.record_mortality(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             measured_weight_kg=data['measured_weight_kg'], notes=data['notes'],
@@ -546,6 +567,10 @@ class MortalityRoundForm(ServiceErrors, forms.Form):
     opened_on = forms.DateField(required=False, widget=forms.HiddenInput)
     # a changed day draws the rows again, with what is recorded on it
     date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
+    none_dead = forms.BooleanField(
+        label=_('I looked in every unit listed: none were dead where no number is entered'), required=False,
+        help_text=_('Every row left empty is then kept as looked at, with none dead. Otherwise an empty row is not recorded, and a 0 '
+                    'says it of its own unit.'))
 
     def __init__(self, *args, today, lost=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -586,9 +611,13 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
         return f'dead-{unit_id}-{batch_id}'
 
     def entered(self):
-        """Whether the row records anything: a row without a number, or with 0, is skipped (no record says "looked, none
-        dead")."""
+        """Whether the row records dead fish. A row without a number is skipped, unless the round says that none were dead there;
+        0 records that somebody looked (`none_dead`, farm/stock/looked.py)."""
         return bool(self.cleaned_data.get('count'))
+
+    def left_empty(self):
+        """Whether nothing was typed for its dead: what the round's own "none were dead" is said of."""
+        return not self.entered() and not self.none_dead
 
     def clean(self):
         data = super().clean()
@@ -599,10 +628,10 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
             if not data.get('cause') and 'cause' not in self.errors:
                 self.add_error('cause', self.fields['cause'].error_messages['required'])
         elif data.get('notes') or data.get('cause') not in ('', None, MortalityCause.UNKNOWN):
-            self.add_error('count', _('Enter the number of dead fish: a cause or a remark is kept with dead fish only.'))
+            self.add_error('count', WITH_THE_DEAD)
         else:
-            # A skipped row holds nothing: neither its 0 nor the cause it was drawn with, which a round sent twice would
-            # otherwise be told was changed (core.already).
+            # A row without dead fish holds no cause: the one it was drawn with would otherwise be said to be changed in a round
+            # sent twice (core.already).
             data['count'], data['cause'] = None, ''
         return data
 
@@ -619,12 +648,20 @@ class CullForm(OperationForm):
 
     count = FishField(label=_('Culled fish'))
     reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, help_text=CAUSE_HELP)
+    method = forms.ChoiceField(
+        label=_('How they were killed'), choices=[EMPTY_CHOICE, *CullMethod.choices],
+        help_text=_('Fish are stunned before they are killed and are unconscious when they die (akvakulturdriftsforskriften § 34).'))
+    medicine = forms.ModelChoiceField(label=_('Anaesthetic used'), queryset=Medicine.objects.none(), required=False,
+                                      help_text=_('When one was used. The list is Reference data › Medicines, kind Anaesthetic.'))
+    by = forms.CharField(label=_('Killed by'), max_length=200, required=False,
+                         help_text=_('Optional: who did it, when it was not you.'))
     health_event = event_field()
 
-    field_order = ['batch', 'date', 'count', 'reason', 'health_event', 'notes']
+    field_order = ['batch', 'date', 'count', 'reason', 'method', 'medicine', 'by', 'health_event', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._offer(self.data.get('medicine'))
         # A cleaner fish's reasons are Mattilsynet's causes, a production fish's the others (services.cull_reasons);
         # with both in the unit, each list under its own heading. None is chosen beforehand: a reason nobody gave
         # ("Grading", until LAW-1) would be reported to the authority as the cause.
@@ -640,12 +677,25 @@ class CullForm(OperationForm):
                 (heading, [(reason.value, reason.label) for reason in groups[cleaner]])
                 for cleaner, heading in ((False, _('Production fish')), (True, _('Cleaner fish')))]
 
+    def starts_from(self, values):
+        super().starts_from(values)
+        self._offer(values.get('medicine'))
+
+    def _offer(self, used):
+        """The anaesthetics in use, and the one the record had that is entered again: it may be off the list since."""
+        try:
+            used = uuid.UUID(str(used))
+        except ValueError:
+            used = None
+        self.fields['medicine'].queryset = Medicine.objects.filter(
+            Q(status=Medicine.Status.ACTIVE) | Q(pk=used), kind=MedicineKind.ANAESTHETIC)
+
     def save(self, user, rows=None):
         data = self.cleaned_data
         return services.record_cull(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], reason=data['reason'],
             notes=data['notes'], health_event=data.get('health_event'), replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], method=data['method'], medicine=data['medicine'], by=data['by'])
 
 
 class WeighingForm(Sedated, OperationForm):
@@ -872,7 +922,7 @@ class OpeningBalanceForm(BatchInputForm):
     day = forms.DateField(label=_('Takeover day'), widget=DATE,
                           help_text=_('The day the counts and the average weight are of: inside the correction window, '
                                       'like every record.'))
-    listed_disease_ack = mattilsynet_permission = None        # never asked: its fish are at the site already
+    listed_disease_ack = mattilsynet_permission = infection_ack = None        # never asked: its fish are at the site already
     document = forms.CharField(label=_('Source document'), max_length=300,
                                help_text=_('Where the counts come from: the old system’s export, a count sheet, a '
                                            'delivery note.'))
@@ -1259,23 +1309,31 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
 
 
 class EscapeForm(OperationForm):
-    """Fish that escaped, or are suspected to have: how many (an estimate when only suspected), the cause, when it was
-    found, their health status and the fish caught again so far. The fish leave the book at the batch's average;
+    """Fish that escaped, or are suspected to have: how many (an estimate when only suspected, or not known yet: no fish then leave
+    the book), the cause, when it was found, their health status and the fish caught again so far. The fish leave the book at the batch's average;
     Fiskeridirektoratet's notice is started from the escape (Production › Reports)."""
 
-    count = FishField(label=_('Fish escaped'))
+    count = FishField(label=_('Fish escaped'), required=False,
+                      help_text=_('When it is only suspected and nobody has counted, leave it empty: no fish leave the book.'))
     suspected = forms.BooleanField(
         label=_('Only suspected'), required=False,
-        help_text=_('Tick it when an escape is suspected but not confirmed: the number is then an estimate.'))
+        help_text=_('Tick it when an escape is suspected but not confirmed: a number given is then an estimate.'))
     found_time = forms.TimeField(label=_('Time found'), required=False, widget=ClockInput(), help_text=_('Optional, on the site’s clock.'))
-    cause = forms.CharField(label=_('Cause'), max_length=2000, widget=NOTES,
-                            help_text=_('What caused it, or what is thought to have.'))
+    cause = forms.CharField(label=_('Cause'), max_length=2000, widget=NOTES, required=False,
+                            help_text=_('What caused it, or what is thought to have. May be empty while it is only suspected.'))
     health_status = forms.CharField(label=_('Health status of the fish'), max_length=1000, required=False,
                                     help_text=_('Optional: their state of health, e.g. treated or free of disease.'))
     recaptured = FishField(label=_('Fish recaptured'), min_value=0, required=False,
                                     help_text=_('Optional: the fish caught again so far.'))
 
-    field_order = ['batch', 'date', 'count', 'suspected', 'found_time', 'cause', 'health_status', 'recaptured', 'notes']
+    field_order = ['batch', 'date', 'suspected', 'count', 'found_time', 'cause', 'health_status', 'recaptured', 'notes']
+
+    def clean(self):
+        data = super().clean()
+        for name in ('count', 'cause') if not data.get('suspected') else ():
+            if data.get(name) in (None, '') and name not in self.errors:
+                self.add_error(name, self.fields[name].error_messages['required'])
+        return data
 
     def save(self, user, rows=None):
         data = self.cleaned_data

@@ -52,7 +52,7 @@ def _event(view, context, event):
 
 def _told(context, event):
     """Mattilsynet: notified (when), "Notify at once" (critical) while it is not and the notices were read, else "–"."""
-    if not event.notifiable:
+    if not registry.owes(event):
         return L.cell(DASH), None
     notified = told_of(context['told'], event)
     if notified:
@@ -90,7 +90,7 @@ def events(view, objects, context):
         units = [unit.code for unit in event.units.all()]
         examined = [event.vet.name if event.vet else '',
                     (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '',
-                    assessment.asked(event) or assessment.recorded(event)]
+                    assessment.asked(event) or assessment.recorded(event), assessment.welfare_asked(event)]
         rows.append(L.row(event.pk, {
             'date': L.cell(formats.date_format(event.date, 'DATE_FORMAT'),
                            chips=[L.chip('neutral', str(words.VOIDED))] if event.is_deleted else ()),
@@ -108,14 +108,15 @@ def events(view, objects, context):
                                                   registry.told_otherwise(context['told'], event)) if part),
                 url or (view.url('edit', event.pk) if context.get('can_change') else None))
 
-    notices, waiting = [], [asked(event, url) for event, url in context['to_notify']]
-    if waiting:
-        said = ngettext('%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of',
-                        len(waiting)) % {'count': len(waiting)}
-        [what, href] = waiting[0]
-        notices.append(L.notice('notify', 'critical', f'{said}: {what}', link=(href, words.NOTIFY_MATTILSYNET),
-                                detail=words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED) if len(waiting) == 1 else
-                       L.notice('notify', 'critical', f'{said}.', items=waiting, detail=words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED))
+    notices = []
+    for key, group in (('notify', [pair for pair in context['to_notify'] if pair[0].notifiable]),
+                       ('welfare', [pair for pair in context['to_notify'] if not pair[0].notifiable])):
+        if group:
+            said, detail = registry.heading(key == 'notify', len(group)), registry.why(group[0][0])
+            waiting = [asked(event, url) for event, url in group]
+            [what, href] = waiting[0]
+            notices.append(L.notice(key, 'critical', f'{said}: {what}', link=(href, words.NOTIFY_MATTILSYNET), detail=detail)
+                           if len(waiting) == 1 else L.notice(key, 'critical', f'{said}.', items=waiting, detail=detail))
     behind = [f'{site}: {said}' for site, said, late in context['controls'] if late]
     if behind:
         notices.append(L.notice('controls', 'warning', ngettext(

@@ -2,7 +2,7 @@ from django.urls import path
 
 from core.crud import Resource
 
-from . import views
+from . import notice, views
 
 app_name = 'reports'
 
@@ -15,6 +15,7 @@ urlpatterns += [
     path('reports/<uuid:pk>/export.<str:fmt>', views.export, name='report_export'),
     path('reports/<uuid:pk>/print/', views.print_page, name='report_print'),
     path('reports/close/', views.close, name='due_close'),
+    path('reports/notice/', notice.notice, name='notice'),
     path('reports/year/', views.year_page, name='year'),
     path('reports/duties/', views.outside_duties, name='outside_duties'),
     path('reports/duties/done/', views.duty_done, name='duty_done'),

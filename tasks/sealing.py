@@ -8,7 +8,7 @@ from core.sealing import declare
 
 def declare_all():
     from . import models as m
-    declare(m.Task, unit='unit', system='system', day='due_date', via=('batch',))
+    declare(m.Task, unit='unit', system='system', day='due_date', via=('batch', 'health_event'))
     declare(m.TaskSeries, unit='unit', system='system', day=('starts_on', 'ends_on'), standing=True)
     for model in (m.TaskAssignee, m.TaskChecklistItem, m.TaskNote):
         declare(model, via=('task',))

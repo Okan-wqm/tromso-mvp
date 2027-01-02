@@ -12,13 +12,17 @@ from django.urls import reverse
 from ..models import HealthEvent, Site, StockOperation
 from ..stock import services
 from ..stock.dates import site_today
-from .helpers import may_record, role
+from .helpers import may_record, no_round_asked, role
 from .test_production_overview import OverviewTestCase, card_of, section
 
 READER = ('view_stockoperation', 'view_watermeasurement', 'view_report')
 
 
 class UnmeasuredUnitTests(OverviewTestCase):
+    def setUp(self):
+        super().setUp()
+        no_round_asked(self)
+
     def test_a_stocked_unit_without_a_water_sample_needs_attention_and_an_empty_one_does_not(self):
         self.stock()
         # (each sample with its oxygen: a unit with fish and no fresh oxygen is critical, owner decision of 2026-11-23)

@@ -29,7 +29,10 @@ def reassess_by(event):
 
 
 def owed_from(event):
-    """The day the notice of an event still unexplained is owed from: the second assessment's, else its last day."""
+    """The day the notice of an event is owed from: its own when it was serious for the fish's welfare (told at once), else, of one
+    still unexplained, the second assessment's or its last day."""
+    if event.serious_welfare:
+        return event.date
     return event.reassessed_on or reassess_by(event)
 
 
@@ -53,3 +56,12 @@ def recorded(event):
         return _('Assessed on %(day)s and again on %(again)s') % {
             'day': shown_date(event.assessed_on), 'again': shown_date(event.reassessed_on)}
     return _('Assessed on %(day)s') % {'day': shown_date(event.assessed_on)} if event.assessed_on else ''
+
+
+def welfare_asked(event):
+    """What § 14 of akvakulturdriftsforskriften asks of a rise in mortality nobody has answered for yet, or '': whether it was
+    serious for the fish's welfare, which Mattilsynet is told of at once whether or not the cause is known."""
+    if event.kind != EventKind.MORTALITY or event.serious_welfare is not None or event.closed_on is not None or event.is_deleted:
+        return ''
+    return _('Say on the event whether it was serious for the welfare of the fish: Mattilsynet is then told at once, whether or not '
+             'the cause is known (akvakulturdriftsforskriften § 14).')

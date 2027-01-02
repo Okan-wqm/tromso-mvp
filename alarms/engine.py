@@ -2,7 +2,7 @@
 
 1. the sensor rules are checked (sensors/alarms.py `evaluate`) and their events mirrored (alarms/sources.py);
 2. the water limits open and clear their alarms (alarms/sources.py);
-3. each device's clock is judged against the platform's (alarms/clock.py);
+3. the deaths in each unit are judged from the stock ledger (alarms/sources.py `deaths`), and each device's clock is judged against the platform's (alarms/clock.py);
    then an alarm still open when a trial began or ended in its place is raised anew for who keeps it now (alarms/sources.py
    hand_over);
 4. every open alarm nobody has acknowledged or snoozed gets the notifications of its level (rules added since reach it
@@ -242,6 +242,7 @@ def run_once(now=None, outside=None, unchecked=None):
     steps = [('sensor rules', lambda: sensor_alarms.evaluate(now, oxygen, rules.off_delay, works)),
              ('sensor events', lambda: count(sources.sensor_events())),
              ('water', lambda: count(sources.water(now, rules, oxygen, works))),
+             ('deaths', lambda: count(sources.deaths(now, rules))),
              ('device clocks', lambda: count(sources.device_clocks(now, rules))),
              ('handed over', lambda: count(sources.hand_over(now, works))),
              ('notify', lambda: notify(now, summary, rules))]

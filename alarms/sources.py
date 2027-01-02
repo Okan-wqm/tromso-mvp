@@ -2,6 +2,9 @@
 
 - the sensor alarm rules: sensors/alarms.py `evaluate` keeps an AlarmEvent per rule and channel; each event gets its
   Alarm when it opens and its clearance when it closes (`sensor_events`);
+- the deaths in a unit: farm/stock/raised.py judges them from the stock ledger by the farm's own limits (`deaths`): raised is a
+  warning and critical a critical alarm, each its own subject of the unit, and they end when the judge says so: the days have
+  passed, or a record was corrected or voided;
 - the water limits: farm/water/read.py `unit_water` judges every live unit's water (its middle point's, with its other
   own points and its system standing in, the worst fresh value deciding) by the species' limits (`water`). A unit's
   parameter has two levels, each its own alarm subject (ISA-18.2 L and LL): warning holds while the value is judged
@@ -50,7 +53,7 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 from core import audit, elapsed, platform, sealing
 from core.sentences import joined, say, small
 from farm.models import SamplingPoint, Tank, WaterLimit
-from farm.stock import read as stock_read
+from farm.stock import raised, read as stock_read
 from farm.templatetags.water import figure_of
 from farm.models.water_point import site_of
 from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
@@ -61,7 +64,7 @@ from sensors.models import AlarmEvent, AlarmKind, Binding, Channel, Device
 from sensors.models.alarm import THRESHOLD_KINDS
 
 from . import clock, services
-from .place import UNIT_PREFIXES, bound, names_unit, of_alarm, unit_of_key, unit_subject, water_key, water_key_parts
+from .place import UNIT, UNIT_PREFIXES, bound, names_unit, of_alarm, unit_of_key, unit_subject, water_key, water_key_parts
 from .routing import NO_CHANNEL, NO_RULES, QUEUES_REPAIRED, TO_OVERSEERS, UNREACHED
 from .models import OPEN, Alarm, AlarmSubjectState, ClearCause, Severity, Source
 
@@ -321,6 +324,8 @@ def levels_of(alarm):
         return ('water', str(unit) if unit else None, slot_of(alarm.parameter))
     if alarm.parameter == DEVICE_CLOCK:
         return 'clock', alarm.device_id
+    if alarm.parameter == RAISED_MORTALITY:
+        return RAISED_MORTALITY, alarm.unit_id
     return None
 
 
@@ -619,6 +624,7 @@ VALUE_UNEVALUATED = 'value_unevaluated'
 NO_FRESH_OXYGEN = 'no_fresh_oxygen'
 OXYGEN_PROBE_SILENT = 'oxygen_probe_silent'
 LOOKS_SALTED = 'looks_salted'
+RAISED_MORTALITY = 'raised_mortality'
 # Every value the limits judge: each may come without a number for a stated reason (read.Reading.refused): a worked-out
 # one the chemistry core refused (the NH₃), a sensor pH that could not be put on the NBS scale (the water-chemistry
 # audit of 2026-11-19, F1 and its review's M1: it was silent), and any value a later refusal comes to. A value that is
@@ -633,7 +639,8 @@ DEVICE_CLOCK = 'device_clock'
 # The steps an alarm pass and the worker beside it have (alarms/engine.py, alarms/worker.py), as an alarm names a failed one.
 STEP_NAMES = {
     'sensor rules': pgettext_lazy('alarm step', 'sensor rules'), 'sensor events': pgettext_lazy('alarm step', 'sensor events'),
-    'water': pgettext_lazy('alarm step', 'water'), 'device clocks': pgettext_lazy('alarm step', 'device clocks'),
+    'water': pgettext_lazy('alarm step', 'water'), 'deaths': pgettext_lazy('alarm step', 'deaths'),
+    'device clocks': pgettext_lazy('alarm step', 'device clocks'),
     'handed over': pgettext_lazy('alarm step', 'handed over'), 'notify': pgettext_lazy('alarm step', 'notify'),
     'send': pgettext_lazy('alarm step', 'send'), 'queues': pgettext_lazy('alarm step', 'queues')}
 
@@ -1184,6 +1191,25 @@ def water(now, rules, oxygen_pass=None, works=None):
     # A unit whose water is read no more (no point to read it at, the parameter gone) keeps its alarm open: nothing says it
     # is over. A unit removed has nothing left to judge: its alarms end (cause "unit removed").
     return settle(subjects + _removed(units, now), now, rules)
+
+
+def deaths(now, rules):
+    """The units whose deaths are raised (farm.stock.raised.now: the pages' own judge, read as the system): a warning while they
+    are raised or worse, and a critical one while they are critical. Each ends "Restored" once the judge no longer says so. A
+    unit that is gone ends its own at once (`_removed`, with the water's)."""
+    found = raised.now()
+    subjects = [system_subject(unit_subject(unit_id, f'{RAISED_MORTALITY}:{severity}'), True, severity,
+                               _text(PLACED, place=rise.unit.code, what=rise.said), now, parameter=RAISED_MORTALITY,
+                               where=_unit_where(rise.unit))
+                for unit_id, rise in found.items() for severity in
+                ((Severity.WARNING, Severity.CRITICAL) if rise.critical else (Severity.WARNING,))]
+    named = {subject.key for subject in subjects}
+    for key, severity in AlarmSubjectState.objects.filter(
+            Q(open_alarm__isnull=False) | Q(pending_since__isnull=False), key__startswith=f'system:{UNIT}',
+            key__contains=f':{RAISED_MORTALITY}:').values_list('key', 'open_alarm__severity'):
+        if key not in named:
+            subjects.append(Subject(key, False, True, now, severity or key.rpartition(':')[2], None, cause=ClearCause.RESTORED))
+    return settle(subjects, now, rules)
 
 
 def device_clocks(now, rules):

@@ -92,6 +92,7 @@ VIEWER = Viewer(
         'health_event_units': _('Which units each health event concerns; none for the whole site.'),
         'health_events': _('What was seen or found of the fish’s health on a site: observations, visits, lab results '
                            'and rises in mortality.'),
+        'unit_rounds': _('That somebody looked for dead fish in a unit on a day and found none: which unit, which day, and by whom.'),
         'lice_counts': _('The sea lice counted in one cage on one day: how many fish were examined and how many lice '
                          'of each stage were found.'),
         'lice_rules': _('The sea-lice limits and how many fish to examine, per area and weeks of the year, and a '
@@ -100,6 +101,8 @@ VIEWER = Viewer(
                                   'degree-days, per species, with the farm’s safety margin.'),
         'medicines': _('The medicines and vaccines the farm uses: active substance, strength, maker and whether a '
                        'prescription is needed.'),
+        'mortality_limits': _('From which share of the fish in a unit their deaths are raised and from which they are '
+                              'critical, by the kind and the size of the fish.'),
         'opening_balances': _('The fish the farm already had when it started using the program: the document their '
                               'numbers come from.'),
         'probe_day_baselines': _('How each medicine withdrawal stood when the program began to catch up on unclosed '

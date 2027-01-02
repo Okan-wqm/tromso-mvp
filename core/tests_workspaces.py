@@ -31,7 +31,7 @@ PRODUCTION = [
     'Production departments', 'Systems', 'Equipment', 'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points',
     'Feeding protocols', 'Feeding protocol assignments', 'Water temperature profiles',
     'Temperature profile assignments', 'Species', 'Feeds', 'Water limits', 'Water value age limits', 'Medicines',
-    'Handling rules', 'Sea-lice limits', 'Health controls', 'Weight sources', 'Equipment types',
+    'Handling rules', 'Sea-lice limits', 'Health controls', 'Mortality limits', 'Weight sources', 'Equipment types',
     'Monitoring card templates', 'Monitoring card rules', 'Monitoring card pH scales', 'Slaughter facilities',
     'Suppliers',
 ]
@@ -221,6 +221,7 @@ class MenuPlacementTests(TestCase):
             'farm.HandlingRule': 'Production · Setup · Reference data',
             'farm.LiceRule': 'Production · Setup · Reference data',
             'farm.HealthControlRule': 'Production · Setup · Reference data',
+            'farm.MortalityLimit': 'Production · Setup · Reference data',
             'farm.WeightSource': 'Production · Setup · Reference data',
             'farm.EquipmentType': 'Production · Setup · Reference data',
             'monitoring.CardTemplate': 'Production · Setup · Reference data',

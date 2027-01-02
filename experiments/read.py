@@ -216,8 +216,10 @@ class ReplicateFigures:
 
     @property
     def gain_kg(self):
-        """The biomass gain its conversion is made of; None when there is no window to read one from."""
-        return self.conversion.gain_kg if self.conversion is not None and self.conversion.windows else None
+        """The biomass gain its conversion is made of; None when there is no window to read one from, or fish were moved
+        unweighed in it (Conversion.why_no_biological says which)."""
+        known = self.conversion is not None and self.conversion.windows and not self.conversion.moved_unweighed
+        return self.conversion.gain_kg if known else None
 
 
 def _counted(said):

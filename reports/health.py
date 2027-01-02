@@ -47,10 +47,11 @@ class DiseaseNotices:
 
     def start_url(self, event, user):
         """Where a person who may start reports goes to notify of the event: the new-notice page filled from it, or the page
-        of the notice it has already, a draft to file or a filed one to correct (a second notice is refused); '' for a
-        person who may not."""
+        of the notice it has already, a draft to file or a filed one to correct (a second notice is refused); where a person who
+        may only tell Mattilsynet of a health event records that they did (reports/notice.py); '' for a person who may neither."""
         if not user.has_perm('reports.add_report'):
-            return ''
+            return (f'{reverse("reports:notice")}?{urlencode({"health_event": event.pk})}'
+                    if user.has_perm('reports.notify_report') else '')
         standing = standing_notices([event]).get(event.pk)
         if standing is not None:
             return reverse('reports:report_detail', args=[standing.pk])

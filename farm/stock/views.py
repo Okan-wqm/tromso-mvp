@@ -38,6 +38,7 @@ from core.templatetags.dates import company_clock
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
 from ..health import arrival, cases, read as health_read, services as health_services, views as health_views
+from ..health.rises import beside
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
@@ -45,12 +46,12 @@ from ..forms.stock import (
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import onward, placements, recording, words
 from ..handling import check
-from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank
+from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank, UnitRound
 from ..models.feeding import FeedTarget
-from ..models.stock import AdjustmentReason, takes_fish
+from ..models.stock import AdjustmentReason, CullMethod, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
-from . import again, at_sea, loops, read, records, said, services
+from . import again, at_sea, looked, loops, raised, read, records, said, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -171,12 +172,16 @@ def production_units(request):
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
     dead = read.deaths_lately([unit for unit in shown if unit.pk not in sealed], stock)
+    # whose deaths are raised (farm/stock/raised.py), and what is done about the drawer's unit, also one the filters leave out
+    rises = raised.judged(shown, stock, dead)
+    of_drawer = ([] if drawer_unit is None else [found for found in [rises.get(drawer_unit.pk)] if found is not None]
+                 if drawer_unit in shown else list(raised.now([drawer_unit]).values()))
 
     context = _context(
         units=units, stocked=len(stock), tabs=records.tabs('units'),
         rows=[{'unit': unit, 'stock': stock.get(unit.pk), 'feeding': feeding.get(unit.pk),
                'water': water.get(unit.pk), 'withdrawal': withdrawals.get(unit.pk), 'placements': chips.get(unit.pk, ()),
-               'dead': said.dead_said(dead.get(unit.pk)), 'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
+               'dead': said.dead_said(dead.get(unit.pk)), 'rise': rises.get(unit.pk), 'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
                'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
         biomass=biomass, biomass_estimated=estimated,
@@ -201,7 +206,8 @@ def production_units(request):
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),
-                               params, recent, sealed=drawer_unit.pk in sealed))
+                               params, recent, sealed=drawer_unit.pk in sealed),
+                       drawer_rises=beside(request.user, of_drawer), **_looked_today(drawer_unit))
     if is_next(request):
         # the new look: the table on the shared list page, the drawer as the server draws it (farm/stock/units_next.py)
         from .units_next import units_props
@@ -308,6 +314,17 @@ def _fallow_said(unit):
         return ''
     fallow = found[site.pk]
     return at_sea.WITHHELD if fallow is None else fallow.said(services.local_today(unit))
+
+
+def _looked_today(unit):
+    """What is known of today's round of the drawer's unit (looked.py): the record that somebody looked and found none dead, or
+    whether nobody is known to have looked, and whether the hour for it has passed; and whether yesterday's was forgotten."""
+    today = services.local_today(unit)
+    row = looked.rounds([unit], today, today).get((unit.pk, today))
+    dead = -sum(line.count_delta for lines in read.deaths_on([unit.pk], today).values() for line in lines) if row is not None else 0
+    return {'drawer_round': row, 'drawer_round_said': looked.said(row, dead) if row is not None else '',
+            'drawer_unseen': bool(looked.missing([unit], early=True)), 'drawer_unseen_late': bool(looked.missing([unit])),
+            'drawer_forgotten': bool(looked.forgotten([unit]))}
 
 
 def _card_alerts(request, unit):
@@ -483,7 +500,10 @@ def _recorded(operation):
     if operation.kind == 'mortality':
         return _('Mortality recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
     if operation.kind == 'cull':
-        return _('Cull recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
+        text = _('Cull recorded: %(count)s fish of %(batch)s in %(unit)s.') % params
+        return text if operation.cull_method != CullMethod.NOT_STUNNED else text + ' ' + _(
+            'They were killed without being stunned: fish must be stunned first (akvakulturdriftsforskriften § 34). Tell whoever is '
+            'responsible for the fish’s health, and void the record and enter it again if it is not what happened.')
     if operation.kind in ('transfer', 'grading'):
         moved = [item for item in lines if item.kind == 'transfer_in']
         text = (_('Transfer recorded: %(count)s fish of %(batch)s from %(unit)s to %(units)s.')
@@ -499,7 +519,8 @@ def _recorded(operation):
                 _('Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s.'))
         return text % params
     if operation.kind == 'adjustment':
-        return _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.') % params
+        return (_('Suspected escape of %(batch)s from %(unit)s recorded.') if line.uncounted else
+                _('Escape recorded: %(count)s fish of %(batch)s from %(unit)s.')) % params
     if operation.kind == 'harvest':
         harvest = next(item for item in lines if item.kind == 'harvest')
         text = _('Harvest recorded: %(count)s fish of %(batch)s from %(unit)s, %(kilos)s kg weighed.') % {
@@ -622,7 +643,10 @@ def record_operation(request, pk, kind):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _then_now(request, operation))
+                # a mortality of 0 is the day's round of the unit, no operation (looked.py)
+                messages.success(request, looked.recorded_said(*operation) if isinstance(operation, tuple) else _then_now(request, operation))
+                if kind == 'escape':
+                    messages.warning(request, said.escape_notice(operation))
                 if getattr(form, 'sedation', None) is not None:
                     messages.warning(request, health_services.sedation_said(form.sedation))
                 return onward.answer(request, _back(request, unit), lambda then: reverse(f'farm:stock_{kind}', args=[then]))
@@ -635,8 +659,8 @@ def record_operation(request, pk, kind):
     planned_leg = plan is not None and plan.destination_unit_id
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
     if replaced is not None:
-        said, initial = again.initial(replaced)         # what the voided one said, to be put right
-        form.starts_from(said)
+        entered, initial = again.initial(replaced)      # what the voided one said, to be put right
+        form.starts_from(entered)
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                               'estimate': _estimate(unit, form, request.user)})
@@ -747,6 +771,26 @@ def void_operation(request, pk):
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': StockVoidForm()})
+
+
+@permission_required(VOID, raise_exception=True)
+def void_round(request, pk):
+    """Voids "looked, none dead" of a unit and day, with the reason (farm/stock/looked.py)."""
+    row = get_object_or_404(UnitRound.objects.select_related('unit__production_department__site', 'created_by'), pk=pk)
+    context = _context(row=row, row_said=looked.said(row), heading=_('Void round'), back_url=_back(request, row.unit))
+    if request.method == 'POST':
+        form = StockVoidForm(request.POST)
+        if form.is_valid():
+            try:
+                looked.void(request.user, row, form.cleaned_data['reason'])
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The round of %(date)s in %(unit)s is voided: nobody is recorded as having looked there.') % {
+                    'date': services.shown_date(row.date), 'unit': row.unit.code})
+                return done(request, context['back_url'])
+        return dialogs.page(request, 'farm/round_void.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/round_void.html', {**context, 'form': StockVoidForm()})
 
 
 def _voided_already(request, operation, back):

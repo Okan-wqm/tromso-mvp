@@ -48,7 +48,7 @@ class OutOfTheColumnTests(TypedWrongCase):
         leg = self.rows({'unit': self.t2.pk, 'count': TOO_MANY})
         graded = self.rows({'unit': self.t2.pk, 'count': TOO_MANY, 'avg_weight_g': '90'})
         cases = [('mortality', {'count': TOO_MANY, 'cause': 'disease'}, 'count'),
-                 ('cull', {'count': TOO_MANY, 'reason': 'injured'}, 'count'),
+                 ('cull', {'count': TOO_MANY, 'reason': 'injured', 'method': 'blow_bled'}, 'count'),
                  ('escape', {'count': TOO_MANY, 'cause': 'A hole'}, 'count'),
                  ('delivery', {'count': TOO_MANY, 'destination': 'A farm'}, 'count'),
                  ('count', {'count': TOO_MANY, 'direction': 'more', 'reason': 'Counted'}, 'count'),

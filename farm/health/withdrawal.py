@@ -211,6 +211,11 @@ class Rule:
     def of_the_vet(self):
         return self.row is None or self.row.basis == WithdrawalBasis.VET
 
+    @property
+    def stated(self):
+        """The dose and the length the row's product text is stated for (product_text.text_of); '' when neither is recorded."""
+        return product_text.text_of(self.row, self.row.medicine.administration)
+
     def _parts(self):
         """[(the row's value, the row's used, the prescription's, how its unit is said)], degree-days first."""
         row, course = self.row, self.treatment

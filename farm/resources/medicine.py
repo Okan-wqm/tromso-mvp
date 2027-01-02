@@ -138,13 +138,11 @@ class MedicineResource(Resource):
                                      'the degree-days set in Platform settings (180 days and 500 degree-days unless '
                                      'changed) after its last day; then they are free. Add the withdrawal before then.')])
             several = len(medicine.withdrawals.all()) > 1
-            stated = {rule.row.pk: product_text.text_of(rule.row, medicine.administration) for _who, rule in lines}
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
-                          sub=[*(_('Given %(dose)s') % {'dose': stated[rule.row.pk]} for _who, rule in lines
-                                 if stated[rule.row.pk]),
+                          sub=[*(_('Given %(dose)s') % {'dose': rule.stated} for _who, rule in lines if rule.stated),
                                *([_('The dose and the length of a course in the product text are not recorded: a treatment '
                                     'cannot be compared with them.')]
-                                 if any(not stated[rule.row.pk] and not rule.of_the_vet for _who, rule in lines) else []),
+                                 if any(not rule.stated and not rule.of_the_vet for _who, rule in lines) else []),
                                *(rule.row.note for _who, rule in lines),
                                *([_('Not said whether the product text or the vet gives it: open the medicine’s '
                                     'Withdrawal and say so.')] if any(not rule.row.basis for _who, rule in lines)

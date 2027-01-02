@@ -889,8 +889,6 @@ SEALED_JOINS = {
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('farm/stock/read.py:_read_lines', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
-    **_joins('farm/stock/read.py:production_changes', ('operation__opening_balance',),
-             'the days a site held production fish, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/read.py:day_counted', ('operation__opening_balance__isnull',),
              'the day the fish of a takeover count from, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/records.py:with_related', ('delivery_record', 'escape_record', 'harvest_record__facility',

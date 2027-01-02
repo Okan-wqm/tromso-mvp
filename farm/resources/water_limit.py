@@ -120,7 +120,8 @@ class WaterLimitResource(Resource):
             'how': [
                 L.how(_('Outside the warning bounds it is a warning, outside the critical bounds critical. On a bound it is still inside.'),
                       _('How a value is judged'), figures=False),
-                L.how(_('The one for the unit’s own water type, before the one for any water.'), _('Which row holds'), figures=False),
+                L.how(_('The one for the fish’s life stage, before the one for every stage; then the one for the unit’s own water type, '
+                        'before the one for any water.'), _('Which row holds'), figures=False),
                 L.how(_('Nothing is filled in for you: enter what your vet or guideline gives, and say where it comes from.'),
                       _('The values'), figures=False)],
         }

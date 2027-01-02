@@ -77,10 +77,10 @@ def record_round(user, *, day, rows, none_dead, token=None, answer=None):
     write, so that two rounds with each other's units, dead in the one and none in the other, take turns. `answer`: as
     `record_none_dead`; None when the rows ask it themselves."""
     from . import services
+    access.require(user, services.RECORD)
     none_dead = list(none_dead)
     with transaction.atomic():
         if rows and none_dead:
-            access.require(user, services.RECORD)
             ids = {row.unit.pk for row in rows} | {unit.pk for unit in none_dead}
             services.refuse_withheld(user, ids, dated=(StockMovement, day))
             services.lock_fish(ids, day, also={row.batch.pk for row in rows})

@@ -121,7 +121,8 @@ class DocumentResource(Resource):
             hit = ''
             if getattr(document, 'hit_text', ''):
                 hit = f"{gettext('p. %(page)s') % {'page': document.hit_label or document.hit_page}} {plain(document.hit_text)}"
-            return L.cell(document.short_title(), href=href, strong=True, sub=[cited, hit])
+            # in a search the passage found is what the row is read for: it stands, the citation goes to the fold-out
+            return L.cell(document.short_title(), href=href, strong=True, sub=[hit, cited], keep=1 if hit else None)
 
         def file(document):
             if not document.file:

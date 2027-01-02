@@ -6,16 +6,19 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
-{% list_bar %}<form method="get" class="ui-list-filters" aria-label="{% trans "Filter" %}">
-  <label><span>{% trans "Reason" %}</span><select name="reason">
+{% folded_filters %}<form method="get" class="toolbar toolbar-filter">
+  <label class="sr-only" for="reason-filter">{% trans "Reason" %}</label>
+  <select id="reason-filter" name="reason" data-autosubmit>
     <option value="">{% trans "Every reason" %}</option>
     {% for value, label in reasons %}<option value="{{ value }}"{% if value == reason %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select></label>
-  <label><span>{% trans "Show" %}</span><select name="show">
+  </select>
+  <label class="sr-only" for="show-filter">{% trans "Show" %}</label>
+  <select id="show-filter" name="show" data-autosubmit>
     <option value="">{% trans "Open ones" %}</option>
     <option value="all"{% if show == "all" %} selected{% endif %}>{% trans "Resolved ones too" %}</option>
-  </select></label>
-</form>{% endlist_bar %}
+  </select>
+  <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
+</form>{% endfolded_filters %}
 {% folded_intro %}<p class="panel-help">{% trans "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained message) that comes without a time of its own is here too, on its own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came." %}</p>{% endfolded_intro %}
 {% if rows %}
 <div class="table-wrap">

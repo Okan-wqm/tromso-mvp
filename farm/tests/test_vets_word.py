@@ -9,6 +9,7 @@ from config import attention
 from config.control import health as health_signs
 from core import access, roles
 from core.testing import delete_confirmed
+from tasks import services
 from tasks.models import Status, Task
 
 from ..health.services import void_event
@@ -103,6 +104,39 @@ class TaskTests(VetsWordCase):
         self.assertEqual({task.health_event_id: (task.status, task.cancel_reason, task.cancelled_by) for task in Task.objects.all()},
                          {closed.pk: ('cancelled', 'The health event was closed.', self.doctor),
                           voided.pk: ('cancelled', 'The health event was voided.', self.doctor)})
+
+    def open_tasks(self):
+        return [task.description for task in Task.objects.filter(status='open')]
+
+    def test_an_event_opened_again_is_a_task_again(self):
+        event = self.advise()
+        self.change(event, closed_on=self.today.isoformat())
+        self.assertEqual(self.open_tasks(), [])
+        self.change(event, closed_on='')                                # closed by mistake
+        self.assertEqual(self.open_tasks(), [ADVICE])
+        self.change(event, recommendations='')
+        self.change(event, recommendations=ADVICE)                      # the same words, written again
+        self.assertEqual(self.open_tasks(), [ADVICE])
+        self.assertEqual(Task.objects.filter(status='cancelled', cancelled_with_event=True).count(), 2)
+
+    def test_what_a_person_finished_or_cancelled_does_not_come_back_with_the_event(self):
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        for over in (lambda task: services.complete(self.keeper, task, ''), lambda task: services.cancel(boss, task, 'Not needed')):
+            event = self.advise()
+            over(Task.objects.get(health_event=event))
+            self.change(event, closed_on=self.today.isoformat())
+            self.change(event, closed_on='')
+            self.assertEqual(self.open_tasks(), [])
+
+    def test_reopened_by_a_person_it_is_theirs_to_end(self):
+        boss = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        event = self.advise()
+        self.change(event, closed_on=self.today.isoformat())
+        services.reopen(boss, Task.objects.get())
+        self.assertFalse(Task.objects.get().cancelled_with_event)
+        services.cancel(boss, Task.objects.get(), 'Not needed')
+        self.change(event, closed_on='')
+        self.assertEqual(self.open_tasks(), [])
 
     def test_without_a_recommendation_and_from_the_start_closed_there_is_none(self):
         self.advise('')

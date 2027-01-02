@@ -174,6 +174,7 @@ def follow_event(user, task, cancelled='', place=None, **fields):
     before = _before(task)
     if cancelled:
         task.status, task.cancelled_at, task.cancelled_by, task.cancel_reason = Status.CANCELLED, timezone.now(), user, cancelled
+        task.cancelled_with_event = True
         return _changed(user, task, before)
     was = task.place
     task.set_place(place)
@@ -278,6 +279,7 @@ def reopen(user, task):
         task.started_at = task.started_by = task.completed_at = task.completed_by = None
         task.cancelled_at = task.cancelled_by = None
         task.completion_note = task.cancel_reason = ''
+        task.cancelled_with_event = False
         return _changed(user, task, before)
 
 

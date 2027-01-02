@@ -2,7 +2,8 @@
 word where their work is. One open task an event, at its unit (or its site, when it names several units or none), for everyone who
 records what happens to the fish and can read Tasks; whoever does it, it is done for all. It follows the event: other words, or other
 units, change the open task; the recommendation taken away, the event closed or voided, cancel it, with that as the reason. Done or
-cancelled by a person it stays so, until other words are recommended."""
+cancelled by a person it stays so, until other words are recommended; cancelled with its event (Task.cancelled_with_event) it is made
+again when the event is opened again, or the same is recommended again."""
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
@@ -51,6 +52,6 @@ def follow(user, event):
     if standing:
         for task in standing:
             services.follow_event(user, task, title=title, description=event.recommendations, place=place)
-    elif not any(task.description == event.recommendations for task in made):
+    elif not any(task.description == event.recommendations and not task.cancelled_with_event for task in made):
         services.make_of_event(user, event, place, _keepers(), title=title, description=event.recommendations,
                                category=Category.HEALTH, priority=Priority.HIGH, due_date=site_today(event.site))

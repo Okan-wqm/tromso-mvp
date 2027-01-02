@@ -5641,8 +5641,9 @@ optionally a due time, and:
   with a recommendation makes one, "Fish health recommends: T-01", with the vet's words, due that day, priority high, for everyone
   who records on the fish (Create on the stock) and can read Tasks; whoever does it, it is done for all. It is at the event's unit, or at
   its site when it names several units or none. It follows the event (`Task.health_event`, tasks 0007): other words or other units
-  change the open task; the recommendation taken away, the event closed or voided, cancel it with that reason; done, cancelled or
-  deleted by a person it stays so until something else is recommended. The vet needs no right on the tasks for it. Its drawer links
+  change the open task; the recommendation taken away, the event closed or voided, cancel it with that reason
+  (`Task.cancelled_with_event`, tasks 0008), and it is made again when the event is opened again or the same is recommended again; done,
+  cancelled or deleted by a person it stays so until something else is recommended. The vet needs no right on the tasks for it. Its drawer links
   the event for who may read it. Recommendations written before 02.01.2027 get a task when they are next changed.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.

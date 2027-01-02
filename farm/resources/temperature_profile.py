@@ -118,6 +118,8 @@ class TemperatureProfileResource(Resource):
                      [('', str(words.ALL_STATUSES)), *context['statuses']]),
         ]
 
+    list_sorts = {'name': 'name', 'species': 'species__common_name', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
@@ -184,6 +186,7 @@ class ProfileAssignmentResource(AssignmentTab, Resource):
     search_fields = ['profile__name', 'unit__code', 'batch__code', 'notes']
     search_placeholder = _('Search by profile, unit or batch')
     empty_text = _('Which temperature profile applies to which fish, from which day.')
+    list_sorts = {'unit': 'unit__code', 'batch': 'batch__code', 'from': 'valid_from', 'until': 'valid_until'}
     list_rows = staticmethod(lists.assignments)
     list_filters = staticmethod(lists.assignment_filters)
     kind_words = {'label': words.TEMPERATURE_PROFILE, 'all': words.ALL_PROFILES, 'how': words.A_PROFILE_IS_ASSIGNED,

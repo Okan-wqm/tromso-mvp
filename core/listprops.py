@@ -42,8 +42,20 @@ def _icon(name):
     return name
 
 
-def column(key, label, numeric=False):
-    return {'key': key, 'label': str(label), 'numeric': bool(numeric)}
+def column(key, label, numeric=False, phone=None, folded=False, wide=None):
+    """A column: its name and whether it holds figures (right-aligned, never broken; their unit stands in the name). `phone`: whether it
+    stands on a phone's card at once (True), or with the card's further values (False); None: the first ones do (`on_a_phone`). `folded`: how a figure came about, which stands in the
+    row's fold-out under the column's name and not in the row, unless one of its cells says something to be seen at once (`table`).
+    `wide`: room for its words ('some', 'long'); False: they may wrap in a narrow column, where the figures beside it need the room;
+    None: the two columns with the longest words get it (`_wide`)."""
+    said = {'key': key, 'label': str(label), 'numeric': bool(numeric)}
+    if phone is not None:
+        said['phone'] = bool(phone)
+    if folded:
+        said['folded'] = True
+    if wide is not None:
+        said['wide'] = wide
+    return said
 
 
 def chip(kind, text):
@@ -52,14 +64,47 @@ def chip(kind, text):
     return {'kind': kind, 'text': str(text)}
 
 
-def cell(text=None, *, href=None, strong=False, sub=(), chip=None, chips=(), gauge=None, details=None, pips=None,
-         figure=False, more=None, alert=None):
-    """One cell: its text (a link to `href`), a sub-line per item of `sub` (empty items left out), or a `chip`; a `gauge`
-    (below) is drawn under the text; `details` (below) is drawn in place of the text, closed; `pips` (below) before it;
-    `figure`: the text is the row's figure, drawn large (the meal board's next meal); `more` (a `details` too) is drawn
-    closed under the text and its lines, for a long explanation the cell keeps (how a water value was worked out)."""
+# What one small line under a cell's value holds: a name and its place ("Test Hall A · Test Site North"). A line alone may be a
+# little longer before it is a sentence.
+LINE, ALONE = 38, 52
+PROSE = 80      # a value longer than this is prose (a question, why a ration cannot be worked out): its start stands in the cell
+
+
+def _kept(items):
+    """How many of a cell's `items` stand in the one line under its value; the others go to the row's fold-out."""
+    room, kept = LINE, 0
+    for item in items:
+        room -= len(item) + (3 if kept else 0)
+        if room < 0:
+            break
+        kept += 1
+    return kept or int(bool(items) and len(items[0]) <= ALONE)
+
+
+def _start(text):
+    """The start of a long text, cut at a word."""
+    return f"{text[:PROSE - 10].rsplit(' ', 1)[0].rstrip(' ,;:·–')}…"
+
+
+def cell(text=None, *, href=None, strong=False, sub=(), keep=None, chip=None, chips=(), gauge=None, details=None, pips=None,
+         figure=False, more=None, alert=None, cut=True):
+    """One cell, read in one glance: its text (a link to `href`) or its `chip`, and one line under it of the items of `sub` (empty
+    ones left out): as many as the line holds, or the first `keep` of them. The items after those go to the row's own fold-out
+    ("Details"), each cell's under its column's name, and so does `more` (`details` below: how a water value was worked out).
+    A text that is prose (PROSE) is cut, and the whole of it is the first thing the fold-out says (`whole`); one that must be read at
+    once (an alarm, a warning somebody went past) never is (`cut=False`).
+    What a person must not miss is never an item of `sub` that may be folded: it is the `chip`, one of `chips`, or the
+    `alert`, a line of its own in its kind's tone. A `gauge` (below) is the line under the text; `details` is drawn in place of the
+    text, closed; `pips` (below) before it; `figure`: the text is the row's figure, drawn large (the meal board's next meal)."""
     said = {'text': None if text is None else str(text), 'href': href or None, 'strong': bool(strong),
             'chip': chip, 'chips': list(chips), 'sub': [str(item) for item in sub if item not in (None, '')]}
+    if cut and said['text'] is not None and len(said['text']) > PROSE:
+        said['text'], said['whole'] = _start(said['text']), said['text']
+    stands = _kept(said['sub']) if keep is None else keep
+    if gauge is not None and keep is None:
+        stands = 0                     # its bar and its words are the line
+    if stands < len(said['sub']):
+        said['keep'] = stands
     if gauge is not None:
         said['gauge'] = gauge
     if details is not None:
@@ -107,23 +152,27 @@ def gauge(share, text, status=None):
     return {'value': round(value, 1), 'text': str(text), 'status': status}
 
 
-def link(href, label, icon, danger=False, labelled=False):
-    """A row action that opens a page (the record's edit, its delete confirmation); `labelled` draws its word beside the
-    icon (the meal board's Record meal, a record's Void)."""
-    said = {'kind': 'link', 'href': href, 'label': str(label), 'icon': _icon(icon), 'danger': bool(danger)}
+def _action(kind, href, label, icon, danger, labelled, word, **more):
+    said = {'kind': kind, 'href': href, 'label': str(label), 'icon': _icon(icon), 'danger': bool(danger), **more}
     if labelled:
         said['labelled'] = True
+    if word:
+        said['word'] = str(word)
     return said
 
 
-def post(href, label, icon, fields=(), danger=False, labelled=False):
-    """A row action that posts at once (with the page's CSRF token), as the classic page's small form does; `labelled`
-    draws its word beside the icon (an action that changes a safety state: Acknowledge, Resolve)."""
-    said = {'kind': 'post', 'href': href, 'label': str(label), 'icon': _icon(icon), 'danger': bool(danger),
-            'fields': [{'name': name, 'value': str(value)} for name, value in fields]}
-    if labelled:
-        said['labelled'] = True
-    return said
+def link(href, label, icon, danger=False, labelled=False, word=None):
+    """A row's action that opens a page (the record's edit, its delete confirmation). `labelled`: the next thing to do with the
+    row, which stands in it with its word (the meal board's Record meal): the first such one of a row does, one a row, and
+    never what deletes or voids (`danger`); every other stands in the row's menu, what deletes last (frontend/islands/ui/ListPage.tsx).
+    `word`: the word of its line there ("Edit"), where `label` says the record too ("Edit Tank 1") and is read out."""
+    return _action('link', href, label, icon, danger, labelled, word)
+
+
+def post(href, label, icon, fields=(), danger=False, labelled=False, word=None):
+    """A row's action that posts at once (with the page's CSRF token): Acknowledge, Resolve, an invitation. The rest as `link`."""
+    return _action('post', href, label, icon, danger, labelled, word,
+                   fields=[{'name': name, 'value': str(value)} for name, value in fields])
 
 
 def details(summary, lines):
@@ -147,6 +196,71 @@ def row(key, cells, actions=(), status=None, voided=False):
     return {'key': str(key), 'status': status, 'voided': bool(voided), 'cells': cells, 'actions': list(actions)}
 
 
+CARD = 4        # the values a phone's card shows at once besides its name
+AT_ONCE = {'critical', 'warning', 'stale', 'hold'}
+
+
+def _at_once(cell):
+    """Whether a cell says something a person must see without pressing anything: a critical or warning value, one that is too old, a
+    withdrawal that holds."""
+    marks = [cell.get('chip'), cell.get('alert'), *cell.get('chips', ())]
+    return any(mark and mark['kind'] in AT_ONCE for mark in marks) or (cell.get('gauge') or {}).get('status') in AT_ONCE
+
+
+def _blank(cell):
+    """Whether a cell has nothing to say in the row itself, or a dash for nothing."""
+    return not cell or cell.get('text') in (None, '', '–') and not cell.get('sub', [])[:cell.get('keep')] and not any(
+        cell.get(part) for part in ('chip', 'chips', 'details', 'alert', 'gauge', 'pips'))
+
+
+def on_a_phone(columns, rows):
+    """A phone's card is read in one glance too (rule R7): its name and the first CARD values, or those the list names (`column`'s
+    `phone`), and whatever is critical, a warning, too old or held, in whatever column it stands. A row's other values (`later`:
+    the keys of their columns) open with the row's fold-out; one with nothing but a dash waits there too."""
+    given = sum(each.get('phone') is True for each in columns[1:])
+    room, later = CARD - given, set()
+    for each in columns[1:]:
+        if each.get('phone') is None and room > 0:
+            room -= 1
+        elif not each.get('phone'):
+            later.add(each['key'])
+    for each in rows:
+        cells = each['cells']
+        each['later'] = [column['key'] for column in columns[1:]
+                         if _blank(cells.get(column['key'])) or column['key'] in later and not _at_once(cells[column['key']])]
+
+
+WIDE, LONG = 24, 45       # a cell that says more than this in its value or its line is the better for room, or for more of it
+
+
+def _wide(columns, rows):
+    """{key: 'some' or 'long'} of the (two at most) columns with the longest words, which the table gives room to, so that a reason is two
+    lines and not six: widths go by what the columns hold."""
+    def longest(key):
+        cells = [each['cells'].get(key) for each in rows]
+        return max((max(len(cell['text'] or ''), len(' · '.join(cell['sub'][:cell.get('keep')])), len((cell.get('alert') or {}).get('text', '')))
+                    for cell in cells if cell), default=0)
+    found = sorted(((longest(each['key']), each['key']) for each in columns[1:] if not each['numeric'] and each.get('wide') is None), reverse=True)
+    return {key: 'long' if said > LONG else 'some' for said, key in found[:2] if said > WIDE} | {
+        each['key']: each['wide'] for each in columns if each.get('wide')}
+
+
+def table(label, columns, rows, sorting=None):
+    """The table of a list: its name, its columns with their sorting (core.query.Sorting), its rows, and the words of their menus
+    and fold-outs."""
+    rows = list(rows)
+    columns = [{key: value for key, value in each.items() if key != 'folded'}
+               if each.get('folded') and any(_at_once(cell) for row in rows if (cell := row['cells'].get(each['key']))) else each for each in columns]
+    drawn = [each for each in columns if not each.get('folded')]
+    on_a_phone(drawn, rows)
+    wide = _wide(drawn, rows)
+    columns = [{**{key: value for key, value in each.items() if key != 'wide'}, **({'wide': wide[each['key']]} if each['key'] in wide else {})} for each in columns]
+    if sorting is not None:
+        columns = [{**each, 'sort': head} if (head := sorting.head(each['key'])) else each for each in columns]
+    return {'label': str(label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions'), 'moreLabel': _('More'),
+            'openLabel': _('Details')}
+
+
 def group(key, title, rows, chips=(), meta=None):
     """A group of a list's rows, drawn as a plate of its own with its own table of the shared columns (ListPage.tsx
     `groups`): its title, chips beside it, a meta line, and the keys of its rows (each a `row` of the table)."""
@@ -154,26 +268,32 @@ def group(key, title, rows, chips=(), meta=None):
             'rows': [str(each) for each in rows]}
 
 
-def choice(name, label, chosen, options, groups=()):
+def choice(name, label, chosen, options, groups=(), often=None):
     """A filter: a select named `name` (its label for a screen reader), `options` as (value, label) pairs (the first is
-    "All …"), `groups` as (group label, options) for options under a heading (an empty group left out)."""
+    "All …"), `groups` as (group label, options) for options under a heading (an empty group left out). `often`: whether it is one
+    of the two or three used most, which stand in the toolbar's one line (core.folded.often); None: the rule says."""
     pairs = lambda each: [{'value': str(value), 'label': str(text)} for value, text in each]   # noqa: E731
     return {'kind': 'select', 'name': name, 'label': str(label), 'value': str(chosen or ''), 'options': pairs(options),
-            'groups': [{'label': str(group), 'options': pairs(items)} for group, items in groups if items]}
+            'groups': [{'label': str(group), 'options': pairs(items)} for group, items in groups if items],
+            **_often(often)}
 
 
-def day(name, label, value):
+def _often(often):
+    return {} if often is None else {'often': bool(often)}
+
+
+def day(name, label, value, often=None):
     """A filter of one day, typed the European way: the box core.widgets.DayInput draws, with its example."""
     from django.utils import formats
     from .widgets import EXAMPLE
     return {'kind': 'day', 'name': name, 'label': str(label), 'value': formats.localize_input(value) if value else '',
-            'placeholder': formats.localize_input(EXAMPLE.date()), 'options': [], 'groups': []}
+            'placeholder': formats.localize_input(EXAMPLE.date()), 'options': [], 'groups': [], **_often(often)}
 
 
-def check(name, label, checked):
+def check(name, label, checked, often=None):
     """A filter that is on or off: a check box named `name` sending 1 when it is ticked ("Show voided")."""
     return {'kind': 'check', 'name': name, 'label': str(label), 'value': '1' if checked else '', 'options': [],
-            'groups': []}
+            'groups': [], **_often(often)}
 
 
 def tabs(label, items):
@@ -224,25 +344,25 @@ def pager(page, pager_query):
 
 
 def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, page=None, pager_query='', groups=None,
-               tabs=None, lines=(), add=None, keep=(), table_label=None, sections=(), charts=None, cards=None, across=False):
+               tabs=None, lines=(), add=None, others=(), keep=(), table_label=None, sections=(), charts=None, cards=None, across=False,
+               sorting=None, count=None):
     """The list-page island's props of a page that is not a tab (`list_props` is a tab's): its link tabs (`tabs`), filters
     (a GET form, `filters` as `choice`, `day`, `check`; what else the address holds is sent again, and `keep` (name,
-    value) whatever it says), its Add link (`add`: (href, label)), notices, lines above the table, the table (in `groups`
+    value) whatever it says), the page head's main action (`add`: (href, label)) and its `others` (ui/_head_actions.html), notices,
+    lines above the table, the table (in `groups`
     when given; `table_label` its accessible name, else `label`), what is said when there is no row (`empty`: a title, or
     the whole {title, text, link, add}), the pager, `sections` (`section`) drawn above the table, `charts`
     (core.chartprops.charts) drawn above the sections, `cards` (`cards`: the rows as cards), and `across`: the table is read
-    across (a day's figures against the day before's), so a phone keeps it a table instead of a card a row (ds.css)."""
-    shown = {each['name'] for each in filters} | {key for key, _value in keep} | {'page', ui.PARAM}
+    across (a day's figures against the day before's), so a phone keeps it a table instead of a card a row (ds.css).
+    `sorting` (core.query.Sorting) makes the heads it knows links; `count` is (rows shown, rows there are, and the page's own words for the first) (`counted`)."""
     return {
         'csrfToken': get_token(request),
         'tabs': tabs,
-        'toolbar': bar(request, label, filters,
-                       keep=[*keep, *((key, value) for key, value in request.GET.items() if key not in shown)],
-                       add={'href': add[0], 'label': str(add[1])} if add else None),
+        'head': head(add and {'href': add[0], 'label': str(add[1])}, others),
+        'toolbar': bar(request, label, filters, keep=keep, sorting=sorting, columns=columns, count=counted(*count) if count else None),
         'notices': list(notices),
         'lines': [str(line) for line in lines if line],
-        'table': {'label': str(table_label or label), 'columns': columns, 'rows': rows, 'actionsLabel': _('Actions'),
-                  **({'across': True} if across else {})},
+        'table': {**table(table_label or label, columns, rows, sorting), **({'across': True} if across else {})},
         'groups': groups,
         'empty': empty if isinstance(empty, dict) else {'title': str(empty), 'text': None, 'link': None, 'add': None},
         'pager': pager(page, pager_query),
@@ -252,35 +372,66 @@ def page_props(request, *, label, columns, rows, filters=(), notices=(), empty, 
     }
 
 
+def head(main, others=()):
+    """A page's actions in its head (templates/ui/_head_actions.html, drawn by the server: crud/list_next.html): its one main action
+    ({href, label}) and those beside it."""
+    return {'main': main or None, 'others': list(others)}
+
+
 def section(key, title, columns, rows, lines=()):
     """A table of its own above a page's list, in a plate of its title with its lines (Sea-lice counts' weekly averages
     over the counts): `columns` and `rows` as the list's (`column`, `row`)."""
+    on_a_phone(columns, rows)
     return {'key': key, 'title': str(title), 'lines': [str(line) for line in lines if line], 'columns': columns,
             'rows': rows}
 
 
-def bar(request, label, filters, search=None, keep=(), add=None):
-    """The toolbar of a list-page island (ListPage's ListToolbar): `label` its accessible name, its `filters` (`choice`, `day`,
-    `check`) with the button they stand behind on a phone (core/folded.py), the `search` and the `add` link when there is one, and
-    `keep` ((name, value)) sent again with them. Every island's toolbar is made here."""
-    return {'label': str(label), 'search': search, 'keep': [{'name': name, 'value': str(value)} for name, value in keep],
-            'filters': list(filters), 'fold': folded.filters(filters, request.GET), 'submit': _('Filter'), 'add': add}
+def counted(shown, there_are, said=None):
+    """How many rows a list shows (in the list's own words, if it has any: `said`), and how many its search and filters leave out,
+    never unsaid: both counted among what the person may see, so the figure tells of no record hidden from them."""
+    if said is not None:
+        left = there_are - shown
+        return {'text': _('%(said)s · %(left)s filtered away') % {'said': said, 'left': left} if left > 0 else str(said), 'left': left > 0}
+    if shown >= there_are:
+        return {'text': _('%(count)s in all') % {'count': shown}, 'left': False}
+    return {'text': _('Showing %(shown)s of %(count)s (%(left)s filtered away)') % {
+        'shown': shown, 'count': there_are, 'left': there_are - shown}, 'left': True}
 
 
-def toolbar(view, context, filters, keep=()):
-    """A list's toolbar (ListPage's ListToolbar): the search, `filters` (choice, day) and what the address holds besides
-    them sent again (a view, a tab; `keep`: (name, value) the form must send whatever the address says, a week), and the
-    Add link. The classic list's words (crud/list.html)."""
-    r, request = view.resource, view.request
-    plural, name = r.plural, r.name
-    shown = {'q', 'page', ui.PARAM, *(each['name'] for each in filters), *(key for key, _value in keep)}
-    search = _('Search %(plural)s') % {'plural': plural}
+def bar(request, label, filters, search=None, keep=(), sorting=None, columns=(), count=None):
+    """The toolbar of a list, one line (ListPage's ListToolbar; templates/ui/_toolbar.html on the server): `label` its accessible
+    name, the `search`, its `filters` (`choice`, `day`, `check`), those used most in the line and the others behind "Filters (n)",
+    what is in force as chips that can be taken off one by one (core/folded.py), and on a phone, whose cards have no heads, the
+    sorting of the `columns`. `keep` ((name, value)) and what else the address holds are sent again. `count`: `counted`. Every
+    list's toolbar is made here."""
+    filters = folded.often(list(filters))
+    shown = {'page', ui.PARAM, *(each['name'] for each in filters), *(key for key, _value in keep), *([search['name']] if search else ())}
+    order = sorting.choice(columns) if sorting is not None else None
+    if order is not None:
+        shown.add(order['name'])
+    fold = folded.toolbar(filters, request.GET, search)
+    if fold is not None and fold['label'] is None and order is not None:
+        fold['label'] = order['label']              # a phone's button for the sorting alone
+    kept = [*keep, *((key, value) for key, values in request.GET.lists() if key not in shown for value in values)]
+    return {'label': str(label), 'search': search, 'keep': [{'name': name, 'value': str(value)} for name, value in kept],
+            'filters': filters, 'fold': fold, 'sort': order, 'submit': _('Apply'),
+            'count': count}
+
+
+def toolbar(view, context, filters, keep=(), sorting=None, columns=(), count=None):
+    """A tab's toolbar (`bar`): the search of its records, and its filters."""
+    r = view.resource
+    search = _('Search %(plural)s') % {'plural': r.plural}
     return bar(
-        request, search, filters,
+        view.request, search, filters,
         search={'name': 'q', 'value': context.get('query', ''), 'label': search,
                 'placeholder': str(r.search_placeholder) if r.search_placeholder else search},
-        keep=[*keep, *((key, value) for key, value in request.GET.items() if key not in shown)],
-        add={'href': context['create_url'], 'label': _('Add %(name)s') % {'name': name}} if context.get('can_add') else None)
+        keep=keep, sorting=sorting, columns=columns, count=count)
+
+
+def main_action(view, context):
+    """A tab's main action, for the page's head: its New record, for who may make one."""
+    return {'href': context['create_url'], 'label': _('Add %(name)s') % {'name': view.resource.name}} if context.get('can_add') else None
 
 
 def empty(view, context):
@@ -304,18 +455,19 @@ def list_props(view, objects, context):
     """Everything the list-page island draws for `view` (a core.crud.ListView) over the rows it read (`objects`, this
     page's) and the context the classic page gets (`context`: query, page, pager_query and the tab's filter values)."""
     r, request = view.resource, view.request
-    table = r.list_rows(view, objects, context)
+    listed, sorting = r.list_rows(view, objects, context), context.get('sorting')
     return {
         'csrfToken': get_token(request),
-        'tabs': table.get('tabs'),
-        'toolbar': toolbar(view, context, r.list_filters(view, context)),
-        'notices': table.get('notices', []),
-        'lines': [str(line) for line in table.get('lines', ())],
-        'table': {'label': str(r.title(view.mount)), 'columns': table['columns'], 'rows': table['rows'],
-                  'actionsLabel': _('Actions')},
-        'timeline': table.get('timeline'),
+        'tabs': listed.get('tabs'),
+        'head': head(main_action(view, context), listed.get('others', ())),
+        'toolbar': toolbar(view, context, r.list_filters(view, context), sorting=sorting, columns=listed['columns'],
+                           count=counted(*context['shown_of']) if context.get('shown_of') else None),
+        'notices': listed.get('notices', []),
+        'lines': [str(line) for line in listed.get('lines', ())],
+        'table': table(r.title(view.mount), listed['columns'], listed['rows'], sorting),
+        'timeline': listed.get('timeline'),
         # a tab's rows in groups (Water limits: a plate per species) or as cards (Sites), only when it draws them so
-        **{key: table[key] for key in ('groups', 'cards') if table.get(key)},
+        **{key: listed[key] for key in ('groups', 'cards') if listed.get(key)},
         'empty': empty(view, context),
         'pager': pager(context.get('page'), context.get('pager_query', '')),
     }
@@ -334,14 +486,14 @@ def title(view, context, obj, text, sub=()):
 
 
 def edit_delete(view, context, obj, name):
-    """A row's Edit and Delete, each only for a person who may (the classic list's pencil and bin): the record's edit
+    """A row's Edit and Delete, each only for a person who may: the record's edit
     page and its delete confirmation. Before them Copy, on a tab whose records can be copied (Resource.copies)."""
     r, request = view.resource, view.request
     actions = []
     if context.get('can_add') and r.copies():
-        actions.append(link(view.copy_url(obj), _('Copy %(name)s') % {'name': name}, 'plus'))
+        actions.append(link(view.copy_url(obj), _('Copy %(name)s') % {'name': name}, 'plus', word=_('Copy')))
     if context.get('can_change') and r.allowed(request, obj, 'change'):
-        actions.append(link(view.url('edit', obj.pk), _('Edit %(name)s') % {'name': name}, 'pencil'))
+        actions.append(link(view.url('edit', obj.pk), _('Edit %(name)s') % {'name': name}, 'pencil', word=_('Edit')))
     if context.get('can_delete') and r.allowed(request, obj, 'delete'):
-        actions.append(link(view.url('delete', obj.pk), _('Delete %(name)s') % {'name': name}, 'trash', danger=True))
+        actions.append(link(view.url('delete', obj.pk), _('Delete %(name)s') % {'name': name}, 'trash', danger=True, word=_('Delete')))
     return actions

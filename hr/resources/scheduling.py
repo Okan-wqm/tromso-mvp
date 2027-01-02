@@ -59,6 +59,8 @@ class ShiftResource(Resource):
                                         'Breaks): %(shift)s has %(has)s.')
                              % {'least': minutes_said(least), 'shift': shift.name, 'has': minutes_said(shift.break_minutes)})
 
+    list_sorts = {'shift': 'name', 'hours': 'starts_at', 'break': 'break_minutes', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         hour = lambda moment: formats.time_format(moment, 'TIME_FORMAT')   # noqa: E731
@@ -127,6 +129,8 @@ class HolidayResource(Resource):
     page_size = 50
     search_placeholder = _('Search by name')
     empty_text = _('Add the public holidays and other days off of the company; a leave request is not charged for them.')
+
+    list_sorts = {'day': 'day', 'site': 'site__name'}
 
     @classmethod
     def list_rows(cls, view, objects, context):

@@ -64,10 +64,8 @@ def latest_props(request, context):
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), [_sites(context), _status(context)]),
         'notices': _sensors_failed(context), 'lines': [],
-        'table': {'label': _('Latest water values, scrolls sideways'),
-                  'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
-                              *_columns(context['columns'])],
-                  'rows': rows, 'actionsLabel': _('History')},
+        'table': L.table(_('Latest water values, scrolls sideways'), [
+            L.column('point', _('Sampling point')), L.column('status', _('Status')), *_columns(context['columns'])], rows),
         'empty': {'title': _('No %(plural)s match these filters') % {'plural': _('sampling points')}, 'text': None,
                   'link': {'href': context['latest_url'], 'label': _('Clear filters')}, 'add': None}
         if context['chosen_status'] else {'title': _('No units yet'), 'text': _(
@@ -87,15 +85,13 @@ def waiting_props(request, context):
         rows.append(L.row('-'.join(map(str, owner_key(owner))), {
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
                             sub=[point.name_and_kind if point else _('No sampling point'), place]),
-            'waits': L.cell(sub=row['waits']),
+            'waits': L.cell(row['asked'], sub=row['waits'], keep=0),        # when each was last measured: in the fold-out
         }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
         'notices': _sensors_failed(context), 'lines': [str(context['sampled_every'])],
-        'table': {'label': _('Waiting for a sample'),
-                  'columns': [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))],
-                  'rows': rows, 'actionsLabel': _('Actions')},
+        'table': L.table(_('Waiting for a sample'), [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))], rows),
         'empty': {'title': _('No unit waits for a sample today.'), 'text': None, 'link': None, 'add': None},
         'pager': None,
     }
@@ -156,10 +152,9 @@ def history_props(request, context):
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), filters, keep=[('view', 'history')]),
         'notices': notices, 'lines': [],
-        'table': {'label': _('Water samples, scrolls sideways'),
-                  'columns': [L.column('measured', _('Measured at')), L.column('point', _('Sampling point')),
-                              L.column('source', _('Source')), *_columns(context['columns']), L.column('by', _('By'))],
-                  'rows': rows, 'actionsLabel': _('Actions')},
+        'table': L.table(_('Water samples, scrolls sideways'), [
+            L.column('measured', _('Measured at')), L.column('point', _('Sampling point')), L.column('source', _('Source')),
+            *_columns(context['columns']), L.column('by', _('By'))], rows),
         'empty': {'title': _('No samples match these filters.'), 'text': _('From %(start)s to %(end)s.') % {
             'start': formats.date_format(context['start'], 'DATE_FORMAT'),
             'end': formats.date_format(context['end'], 'DATE_FORMAT')}, 'link': None, 'add': None},

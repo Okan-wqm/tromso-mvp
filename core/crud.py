@@ -747,6 +747,10 @@ class Resource:
     list_next_props = None    # its island's props, when the page is an island: (view, objects, context) -> dict
     search_placeholder = ''
     empty_text = ''
+    # What a person may sort the list by, pressing a column's head (core.query.Sorting): {the column's key in `list_rows`: a field's
+    # path, an expression or an annotation}. Empty where the order has a meaning (a tree, a ladder of limits).
+    list_heads = ()           # what the phone's choice calls the columns `list_sorts` names, [(key, label)], on a page the server draws
+    list_sorts = {}
     # For a list that opens on a part of its records (a tab, the last days): the query that shows them all, '' where no one
     # query does. None: it opens on all of them, so an empty one has none yet.
     all_at = None
@@ -974,6 +978,12 @@ class Resource:
             return False
         return everything.exists() if isinstance(everything, models.QuerySet) else bool(everything)
 
+    @classmethod
+    def counted(cls, everything, context):
+        """How many records there are before the search and the filters, of those the person may reach (and of the part of them the
+        page shows, for a tab with views: `context`)."""
+        return everything.count() if isinstance(everything, models.QuerySet) else len(everything)
+
     @staticmethod
     def filters_asked(request):
         return any(value for key, value in request.GET.items() if key not in ('q', 'page', LOOK))
@@ -1143,6 +1153,8 @@ class ListView(ResourceView):
         if query:
             objects = self.resource.search(objects, query)
         objects, filters = self.resource.filter_list(request, objects)
+        sorting = address.Sorting(request, self.resource.list_sorts)
+        objects = sorting.applied(objects)
         if isinstance(objects, models.QuerySet):
             # A tab that returns a list, e.g. in tree order, has put it in its order itself.
             objects = address.ordered(objects)
@@ -1157,15 +1169,21 @@ class ListView(ResourceView):
         context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
                                filtered_out=not objects and self.resource.filtered_out(request, everything),
                                way_back=self.resource.way_back(request, self.url('list')),
+                               sorting=sorting,
+                               sort_by=sorting.choice([listprops.column(key, str(label)) for key, label in self.resource.list_heads]),
                                kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.
+            context['shown_of'] = (len(objects) if page is None else page.paginator.count, self.resource.counted(everything, context))
             return render_page(request, 'crud/list_next.html',
                                {**context, 'props': listprops.list_props(self, objects, context),
                                 'list_above': self.resource.list_above_next})
         if self.resource.list_template_next and is_next(request):
             props = self.resource.list_next_props(self, objects, context) if self.resource.list_next_props else None
-            return render_page(request, self.resource.list_template_next, {**context, 'props': props})
+            if page is not None and context.get('sort_by') is not None:
+                context['count'] = listprops.counted(page.paginator.count, self.resource.counted(everything, context))
+            return render_page(request, self.resource.list_template_next, {
+                **context, 'props': props, 'head': listprops.head(listprops.main_action(self, context), context.get('head_others', ()))})
         return render_page(request, self.resource.list_template, context)
 
 

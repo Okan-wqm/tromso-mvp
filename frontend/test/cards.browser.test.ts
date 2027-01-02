@@ -2,7 +2,7 @@
 // looks: the REAL shell (frontend/test/pages/shell-next.html) with the real scripts and sheets, its content replaced by lists
 // as the templates write them. It holds what a person in the field must not have to look for: a row's warning, the words
 // behind its colour and its actions are in sight without scrolling sideways (frontend/cards.ts, static/css/ds.css
-// table[data-cards]), also in rows that come later; a table that is read across stays a table; from 640 px every list is the
+// table[data-cards]), also in rows that come later; a table that is read across stays a table; from 900 px every list is the
 // table it was, and a classic one keeps its actions at the frame's edge. Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,13 +69,17 @@ test('a cell that spans rows or columns names no value by another\'s column', { 
   });
 });
 
-test('a table that is read across stays a table on a phone, and from 640 px every list is the table it was', { skip: skipWithout(BROWSERS) }, async () => {
+test('a table that is read across stays a table on a phone, and from 900 px every list is the table it was', { skip: skipWithout(BROWSERS) }, async () => {
   await each(lists, async (look, open) => {
     const drawn = (tab: Page, id: string): Promise<string> => tab.evaluate((frame) => getComputedStyle(document.querySelector(`#${frame} tbody tr`) as Element).display, id);
     const phone = await open(390);
     assert.equal(await drawn(phone, 'across'), 'table-row', look);
     await phone.close();
-    const tablet = await open(820);
+    const upright = await open(820);          // a tablet held upright: a card too, for the last columns lay under the actions there
+    assert.equal(await drawn(upright, 'list'), 'grid', look);
+    assert.deepEqual(await hidden(upright, 'list', 'tbody :is(td, a, button)'), [], `${look}: nothing of a row is past the edge on a tablet held upright`);
+    await upright.close();
+    const tablet = await open(900);
     assert.equal(await drawn(tablet, 'list'), 'table-row', look);
     assert.ok(await tablet.evaluate(() => { const wrap = document.getElementById('list') as HTMLElement; return wrap.scrollWidth > wrap.clientWidth; }), `${look}: the list is wider than a tablet, or this proves nothing`);
     assert.deepEqual(await hidden(tablet, 'list', '.row-actions :is(a, button)'), [], `${look}: a row's action is past the edge on a tablet`);

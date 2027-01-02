@@ -14,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core import audit, csvfile, dialogs, navigation, query, sealing, stack
+from core import audit, csvfile, dialogs, listprops as L, navigation, query, sealing, stack
 from core.crud import DRAFT, done, mount_of, mounted_name
 from core.dates import read_day
 from core.models import AccessEvent
@@ -478,10 +478,13 @@ def hours_worked(request):
     found = read.hours_worked(request.user, first, last, searched, query.number(request.GET.get('page', ''), least=1) or 1,
                               realm=realm)
     place = navigation.page(mounted_name('hr:attendancerecord_list', mount_of(request)))
+    asked = {key: value for key, value in request.GET.items() if key in ('q', 'from', 'to')}
     return render(request, 'hr/hours_next.html' if is_next(request) else 'hr/hours.html', {
         'title': _('Hours worked'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
         'hours': found, 'first': found.weeks[0], 'last': found.last, 'query': searched, 'shortened': shortened,
-        'most': HOURS_MOST, 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
+        'most': HOURS_MOST, 'head': L.head(None, [
+            {'href': f'?{urlencode({**asked, "format": kind})}', 'label': label, 'icon': 'download'}
+            for kind, label in (('csv', _('Export CSV')), ('excel', _('For Excel')))]), 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
 
 
 def _hours_rows(found):

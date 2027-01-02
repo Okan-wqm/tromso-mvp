@@ -45,6 +45,8 @@ class ProductionDepartmentResource(Resource):
                          [('', _('All sites')), (context['none_value'], _('Without a site')),
                           *((site.pk, site.name) for site in context['sites'])])]
 
+    list_sorts = {'department': 'name', 'type': 'type', 'site': 'site__name', 'capacity': 'capacity'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         notices = []

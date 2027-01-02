@@ -100,6 +100,8 @@ class StorageLocationResource(Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'location': 'name', 'site': 'site__name', 'kind': 'kind', 'feeder': 'feeder__name', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from .templatetags.inventory import quantity

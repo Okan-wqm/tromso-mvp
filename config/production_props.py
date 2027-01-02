@@ -85,7 +85,7 @@ def value(reading, judged):
     sub = [reading.measured or '', getattr(reading, 'last_own_said', '') if reading.last_own else '',
            f"{said['origin']} · {said['age']}"]
     if reading.old_alert:
-        sub.insert(0, was_said(reading))
+        sub.insert(0, ' · '.join(was_said(reading)))
     return {'label': str(reading.parameter.short), 'figure': '?' if reading.value is None else str(reading_figure(reading)),
             'kind': VALUE_CHIP.get(judged) or VALUE_CHIP.get(reading.status) or 'neutral',
             'sub': [str(each) for each in sub if each]}

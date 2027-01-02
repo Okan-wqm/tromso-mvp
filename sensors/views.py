@@ -416,7 +416,7 @@ def dead_letters(request):
     if ui.is_next(request):
         return _next_list(request, 'sensors:dead_letters', pages.dead_letters_props(
             request, rows, page=page, reasons=DeadReason.choices, reason=reason, show=request.GET.get('show', ''),
-            pager_query=kept.urlencode(), can_resolve=request.user.has_perm('sensors.change_deadletter')))
+            pager_query=kept.urlencode(), can_resolve=request.user.has_perm('sensors.change_deadletter'), there_are=DeadLetter.objects.count()))
     return render_page(request, 'sensors/dead_letters.html', _context(
         'sensors:dead_letters', rows=rows, page=page, reasons=DeadReason.choices, reason=reason,
         show=request.GET.get('show', ''), pager_query=kept.urlencode(),

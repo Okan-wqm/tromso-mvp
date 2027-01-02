@@ -106,6 +106,8 @@ class DocumentResource(Resource):
             L.choice('year', _('Year'), context['chosen_year'], [('', _('All years')), *((year, year) for year in context['years'])]),
         ]
 
+    list_sorts = {'document': 'title', 'year': 'year', 'entries': 'entry_count'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each document: its short title (its read page, the search kept), its citation and venue, the best page of a
@@ -119,7 +121,8 @@ class DocumentResource(Resource):
             hit = ''
             if getattr(document, 'hit_text', ''):
                 hit = f"{gettext('p. %(page)s') % {'page': document.hit_label or document.hit_page}} {plain(document.hit_text)}"
-            return L.cell(document.short_title(), href=href, strong=True, sub=[cited, hit])
+            # in a search the passage found is what the row is read for: it stands, the citation goes to the fold-out
+            return L.cell(document.short_title(), href=href, strong=True, sub=[hit, cited], keep=1 if hit else None)
 
         def file(document):
             if not document.file:

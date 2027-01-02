@@ -90,7 +90,7 @@ def _by_device(rows):
                         'count': len(keys)}])) for device, keys in devices.items()]
 
 
-def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_query, can_resolve):
+def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_query, can_resolve, there_are):
     """Sensor messages not stored (the dead letters): what the ingest could not store, the payload as text (cut, and its first 4096 bytes with their hex
     and its size in a closed disclosure, as the classic page's; the whole message a download); the payload is whatever
     a device sent, drawn as text only (React escapes it, as the classic template does). Resolve says its word beside its
@@ -134,7 +134,7 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
         'newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the '
         'dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came.'))
     return page_props(request, label=_('Sensor messages not stored'), columns=columns, rows=table, filters=filters, notices=[notice],
-                      empty=_('No messages here.'), page=page, pager_query=pager_query)
+                      empty=_('No messages here.'), page=page, pager_query=pager_query, count=(page.paginator.count, there_are))
 
 
 def alarm_events_props(request, events, *, page, acknowledgeable):

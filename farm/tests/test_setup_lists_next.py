@@ -11,6 +11,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import QuerySet
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import gettext
 
 from core.island_props import keep, props_of
 from core.pagesays import unsaid
@@ -73,7 +75,9 @@ class SetupListsNextTests(FrozenClock, TestCase):
         # Sites' cards: the classic card repeats its facts' labels (Type, Location, …) on every card, as layout; the new
         # cards draw them from the columns' labels, each said once at least (`once`)
         once = {column['label'] for column in props['table']['columns']} if props.get('cards') else ()
-        self.assertEqual(unsaid(old, props, new_html=new, once=once), [])
+        with translation.override(language):        # a unit whose water volume is not known has no line for it
+            nothing = {gettext('Water volume (m³)') + ': –'} if name == 'setup-tanks' else set()
+        self.assertEqual(unsaid(old, props, new_html=new, once=once, ignore=nothing), [])
         main = new[new.index('<main'):new.index('</main>')]
         self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'nothing opens the classic dialog')
         return props

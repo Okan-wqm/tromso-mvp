@@ -56,6 +56,8 @@ class OfficeDepartmentResource(Resource):
     def list_filters(cls, view, context):
         return [L.choice('status', _('Status'), context['chosen_status'], [('', _('Any status')), *context['statuses']])]
 
+    list_sorts = {'department': 'name', 'status': 'status', 'site': 'site__name', 'people': 'head_count'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         def manager(row):

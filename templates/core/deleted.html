@@ -6,19 +6,15 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
-<div class="ui-toolbar">
-  <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="deleted-q">{% trans "Name or code" %}</label><input id="deleted-q" type="search" name="q" value="{{ asked.q }}" placeholder="{% trans "Name or code" %}"></div>{% folded_filters %}
+{% list_bar often="kind user" %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="deleted-q">{% trans "Name or code" %}</label><input id="deleted-q" type="search" name="q" value="{{ asked.q }}" placeholder="{% trans "Name or code" %}"></div>
     <label><span>{% trans "Area" context "access area" %}</span><select name="area"><option value="">{% trans "All areas" %}</option>{% for key, label in areas %}<option value="{{ key }}"{% if key == asked.area %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Kind of record" %}</span><select name="kind"><option value="">{% trans "All kinds" %}</option>{% for key, label in kinds %}<option value="{{ key }}"{% if key == asked.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Way back" %}</span><select name="back"><option value="">{% trans "Any" %}</option>{% for key, label in ways %}<option value="{{ key }}"{% if key == asked.back %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     <label><span>{% trans "Deleted by" %}</span><select name="user"><option value="">{% trans "Anyone" %}</option>{% for person in people %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"s" == asked.user %} selected{% endif %}>{{ person|recorder }}</option>{% endfor %}</select></label>
     <label><span>{% trans "From" %}</span>{% day_input "from" asked.from %}</label>
     <label><span>{% trans "To" %}</span>{% day_input "to" asked.to %}</label>
-    <button type="submit" class="ui-btn" data-variant="ghost">{% trans "Filter" %}</button>
-    {% if filtered %}<a class="ui-btn" data-variant="ghost" href="{% url 'core:deleted' %}">{% trans "Clear" %}</a>{% endif %}{% endfolded_filters %}
-  </form>
-</div>
+  </form>{% endlist_bar %}
 <p class="muted">{% trans "Nothing is lost when it is deleted. A record that was deleted comes back with what went along; one that was voided stays readable and is entered again on its page, where the checks run." %}</p>
 {% if rows %}
 <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">

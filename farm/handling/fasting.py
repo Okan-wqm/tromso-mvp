@@ -475,10 +475,14 @@ class Fast:
                  'rule asks for %(asks)s.') % {**params, 'hours': hours_text(hours_since(self.item.unit, self.on, last,
                                                                                      self.at))}
 
-    def why(self, day=None):
-        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
-        it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
-        start = self.start
+    def brief(self):
+        """The same for a list's cell: from when, and what the rule asks."""
+        if self.starts_at is None:
+            return _('Fast: %(asks)s') % {'asks': self.requirement.text()}
+        return _('Fast from %(start)s (%(asks)s)') % {'start': shown_moment(self.starts_at, self.item.unit), 'asks': self.requirement.text()}
+
+    def first(self):
+        """What `why` says first, before what it adds when there is more to know of this fast."""
         params = {'date': formats.date_format(self.on, 'DATE_FORMAT'), 'asks': self.requirement.text(),
                   'start': shown_moment(self.starts_at, self.item.unit) if self.starts_at is not None else '',
                   'time': shown_clock(self.at, self.item.unit)}
@@ -498,6 +502,12 @@ class Fast:
             text = _('Fasting before the harvest of %(date)s: from %(start)s (%(asks)s).') % params
         else:
             text = _('Fasting before the transport of %(date)s: from %(start)s (%(asks)s).') % params
+        return text
+
+    def why(self, day=None):
+        """Fasting before the harvest of 15 Nov 2026: from 12 Nov 2026, 00:00 (72 h). Of `day`, the fast's first day when
+        it starts inside it, the words say until when the fish may be fed: … (72 h). Feed until 23:00."""
+        start, text = self.start, self.first()
         if start.unknown:
             text += ' ' + _('Degree-days unknown: no temperature.')
         if start.unreached:

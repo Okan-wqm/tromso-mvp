@@ -138,6 +138,9 @@ class EmployeeResource(Resource):
             listprops.choice('status', _('Status'), context['chosen_status'], [('', _('Any status')), *context['statuses']]),
         ]
 
+    list_sorts = {'employee': by_name(), 'type': 'employment_type', 'department': 'department_name', 'title': 'current_title',
+                  'joined': 'joined_on'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         L, today, own = listprops, context['today'], context['own']
@@ -161,8 +164,8 @@ class EmployeeResource(Resource):
                 'title': L.cell(employee.current_title or '–'),
                 'joined': L.cell(formats.date_format(employee.joined_on, 'DATE_FORMAT')),
                 'status': L.cell(chip=status),
-            }, actions=[L.link(show, _('Show %(name)s') % {'name': name}, 'search'),
-                        *([L.link(edit, _('Edit %(name)s') % {'name': name}, 'pencil')] if edit else [])]))
+            }, actions=[L.link(show, _('Show %(name)s') % {'name': name}, 'search', word=_('Show')),
+                        *([L.link(edit, _('Edit %(name)s') % {'name': name}, 'pencil', word=_('Edit'))] if edit else [])]))
         return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Type')),
                             L.column('department', _('Department')), L.column('title', pgettext_lazy('job', 'Title')),
                             L.column('joined', _('Joined')), L.column('status', _('Status'))],

@@ -171,6 +171,67 @@
 .ui-search .icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 2; }
 :is(.ui-search, .ui-toolbar .ui-search, .toolbar .ui-search) input:not([type="hidden"]) { flex: 1; width: auto; min-width: 0; min-height: calc(var(--control-h) - 3px); padding: 0; border: 0; background: none; box-shadow: none; }
 
+/* ui-list-bar: a list's toolbar (core/listprops.py `bar`; islands/ui/ListPage.tsx ListToolbar, templates/ui/_toolbar.html), one
+   line: the search, the filters used most, "Filters (n)" that opens the others in place, and how many rows there are. Under it what is in
+   force, a chip each that a press takes off. On a phone: the search and "Filters (n)", which holds them all. The button is a <details>
+   that holds nothing: what follows it is hidden while it is closed. On paper what the list covers stands in words. */
+.ui-list-bar.ui-list-bar { flex-wrap: nowrap; align-items: flex-start; margin-bottom: var(--space-3); }
+.ui-list-bar.ui-list-bar > form.ui-list-filters { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; }
+.ui-week-ways { display: flex; flex: none; align-items: center; gap: var(--space-2); }
+.ui-week-ways .ui-head-range { font-size: var(--fs-body); }
+.ui-list-bar .ui-search { flex: 1 1 12rem; min-width: 10rem; max-width: 22rem; }
+.ui-list-bar .ui-list-filters select:not([multiple]) { min-width: 0; max-width: 13rem; }
+.ui-list-bar .ui-list-filters input[data-date-input] { width: 8.5rem; }
+.ui-filters-button.ui-filters-button > summary { margin: 0; padding-block: 0; list-style: none; }
+.ui-filters-button > summary::-webkit-details-marker { display: none; }
+.ui-filters-button[open] > summary { background: var(--action-tint); border-color: var(--action); color: var(--action); }
+.ui-filters-button[open] > summary .icon { transform: rotate(180deg); }
+.ui-filters-more { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line-hair); background: var(--plate, var(--surface-sheet)); }
+.ui-filters-button:not([open]) ~ .ui-filters-more { display: none; }
+.ui-filters-more > .ui-check { min-height: var(--control-h); display: inline-flex; align-items: center; gap: var(--space-2); }
+.ui-list-count { flex: none; margin: 0 0 0 auto; align-self: flex-start; color: var(--text-2); font-size: var(--fs-small); font-weight: 600; line-height: var(--h, var(--control-h)); font-variant-numeric: tabular-nums; }
+.ui-in-force { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-1)) 0 var(--space-3); padding: 0; list-style: none; font-size: var(--fs-small); }
+.ui-in-force :is(a:not(.ui-in-force-clear), li > span) { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; padding: 2px var(--space-2); border: 1px solid var(--action); background: var(--action-tint); color: var(--text-1); font-weight: 600; text-decoration: none; }
+.ui-in-force li > span { border-color: var(--line-hair); background: var(--surface-sunken); }
+.ui-in-force a .icon { width: 14px; height: 14px; color: var(--action); }
+.ui-in-force a:hover { border-color: var(--crit-text); }
+.ui-in-force-clear { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-2); color: var(--action); font-weight: 600; }
+@media (pointer: coarse) { .ui-in-force :is(a, li > span) { min-height: 44px; } }
+@media (min-width: 900px) {
+  .ui-list-filters > .ui-filters-button[data-phone], .ui-filters-all, .ui-sort-choice { display: none !important; }
+  .ui-filters-button[data-phone] ~ .ui-filters-more { display: none; }
+  /* a choice says what it is by its first line ("All sites"); a day by its name beside it */
+  .ui-list-filters > label[data-often] { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .ui-list-filters > label[data-often]:has(> select) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* for the keyboard: a choice made by hand applies by itself (frontend/filters.ts); in sight when it is reached, or where no script runs */
+  .ui-filters-enter:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 900px) and (scripting: none) { .ui-filters-enter.ui-filters-enter { position: static; width: auto; height: auto; min-height: var(--h); padding: 0 var(--space-4); clip-path: none; } }
+@media (max-width: 899px) {
+  .ui-week-ways { flex: 1 1 100%; flex-wrap: wrap; }
+  .ui-week-ways > .ui-head-range { order: -1; flex: 1 1 100%; }
+  .ui-week-ways > .ui-btn { flex: 1 1 auto; }
+  .ui-filters-rest, .ui-filters-enter { display: none; }
+  .ui-list-bar.ui-list-bar { flex-wrap: wrap; gap: var(--space-2); }
+  .ui-list-bar.ui-list-bar > form.ui-list-filters { flex: 1 1 100%; }
+  .ui-list-bar .ui-search { order: 1; flex: 1 1 8rem; min-width: 0; max-width: none; }
+  .ui-filters-button { order: 2; }
+  .ui-list-filters > label[data-often] { order: 3; flex: 1 1 100%; }
+  .ui-list-filters > .ui-filters-more { order: 4; }
+  .ui-filters-button:not([open]) ~ .ui-filters-more, .ui-list-filters:has(> .ui-filters-button:not([open])) > label[data-often] { display: none; }
+  .ui-list-bar .ui-list-filters :is(label, .ui-filters-more > label) { flex: 1 1 100%; }
+  .ui-list-bar .ui-list-filters :is(select:not([multiple]), input[data-date-input]) { width: 100%; max-width: none; }
+  .ui-filters-more { padding: 0; border: 0; background: none; }
+  .ui-filters-more > .ui-btn { flex: 1 1 100%; }
+  .ui-list-count { margin: 0; line-height: 1.3; }
+  .ui-list-count:not([data-left]) { display: none; }      /* all of them: the foot says it */
+}
+@media print {
+  .ui-list-bar > form, .ui-in-force { display: none !important; }
+  .ui-list-bar.ui-list-bar { margin-bottom: 0; }
+}
+main[data-going] :is(.ui-table-wrap, .ui-list-cards) { opacity: .55; transition: opacity .15s .1s; }
+
 /* On a phone (core/folded.py) a list's filters stand behind one button, and a long introduction is cut after its second line.
    Each button is a <details> that holds nothing: the filters after it are hidden, the text before it is cut, while it is
    closed; the filters in force stand beside it in words then. From 640 px, and on paper, neither is there. */
@@ -437,7 +498,7 @@
 [data-ui="next"] .icon-button { width: var(--h); height: var(--h); border-color: var(--line-hair); color: var(--text-2); }
 [data-ui="next"] .icon-button .icon { width: 18px; height: 18px; stroke-width: 1.5; }
 [data-ui="next"] .icon-button-danger { color: var(--crit-text); }
-.ui-row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.ui-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 [data-ui="next"] .ui-row-actions .icon-button { width: 36px; height: 36px; }
 
 /* Menu: the further actions of a row or a page behind one button, each a line with its icon and its word (templates/ui/_menu.html,
@@ -702,7 +763,13 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-cell-more[open] { max-width: 28rem; }
 .ui-cell-strong { font-weight: 600; }
 /* a row's name stays readable on a phone: the table scrolls inside its frame rather than squeeze it to a word a line */
-.ui-table tbody th[scope="row"] { min-width: 7.5rem; }
+.ui-table tbody th[scope="row"] { min-width: 9.5rem; }
+@media (min-width: 640px) {
+  .ui-table thead th[data-wide] { min-width: 9.5rem; }
+  .ui-table thead th[data-wide="long"] { min-width: 12.5rem; }          /* the column of the longest words (core/listprops.py _wide) */
+  .ui-table tbody td:has(> .ui-cell-sub) { min-width: 6.75rem; }
+  .ui-table tbody td.num:has(.ui-cell-sub) { min-width: 5.5rem; }
+}
 /* An office screen (1280 px: 966 px of table beside the menu): what is decided on, a row's water, alarms, withdrawal, last
    feeding and status, stands in sight without a sideways scroll. So a table takes its words' room before its frame's: a
    chip, a gauge's words, a place's name and every small line wrap; and where the screen is not wide, its cells stand a
@@ -721,19 +788,25 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   [data-ui="next"] :is(.ui-table-wrap, .table-wrap) { --cell-px: 10px; }
   [data-ui="next"] .ui-table-wrap:has(thead th:nth-child(8)) { --cell-px: 8px; }                       /* eight columns and more */
   html:not([data-ui="next"]) .ui-table:has(thead th:nth-child(8)) :is(th, td) { padding-inline: 10px; }
-  .ui-table .ui-row-actions:has(.ui-btn) { flex-wrap: wrap; }
-  .ui-table :is(.ui-row-actions, .sticky-end) .ui-btn { padding-inline: var(--space-3); white-space: normal; overflow-wrap: normal; }
+  .ui-table :is(.ui-row-actions, .sticky-end) .ui-btn:not(.ui-menu-open) { padding-inline: var(--space-3); white-space: nowrap; }
   .ui-table tbody th[scope="row"]:not(:has(.ui-cell-sub)) { min-width: 5rem; }              /* a number or a code alone */
-  .ui-table .ui-row-actions:not(:has(.ui-btn ~ .ui-btn)) .ui-btn { white-space: nowrap; }     /* one alone: its words on one line */
-  .ui-table .ui-row-actions .ui-btn .icon { display: none; }
+  .ui-table .ui-row-actions :is(.ui-row-actions > a, .ui-row-actions > form > button).ui-btn .icon { display: none; }
   .ui-table .ui-readout { font-size: var(--fs-h2); }
   .data-table td.row-actions:has(.button, .ui-btn) { white-space: normal; }
   .data-table td.row-actions:has(.button, .ui-btn) > * { margin: 0 0 var(--space-1) var(--space-1); }
   .data-table td.row-actions :is(.button, .ui-btn) { padding-inline: var(--space-3); overflow-wrap: normal; white-space: nowrap; }
 }
+/* a tablet held sideways (1024 px): the same columns, closer still */
+@media screen and (min-width: 900px) and (max-width: 1199px) {
+  [data-ui="next"] :is(.ui-table-wrap, .table-wrap):is(*, :has(thead th:nth-child(8))) { --cell-px: 6px; }
+  .ui-table thead th[data-wide] { min-width: 8rem; }
+  .ui-table thead th[data-wide="long"] { min-width: 10rem; }
+  .ui-table tbody td:has(> .ui-cell-sub) { min-width: 5.5rem; }
+}
 .ui-table :is(th, td).ui-actions { position: sticky; right: 0; padding-top: var(--space-1); padding-bottom: var(--space-1); background: var(--plate, var(--surface-sheet)); box-shadow: -1px 0 0 var(--line-hair); vertical-align: middle; }
 .ui-table thead th.ui-actions { background: var(--surface-sunken); }
 .ui-table .ui-actions { width: 1%; white-space: nowrap; }
+.ui-table:has(.ui-actions):not(:has(td.ui-actions :is(a, button))) .ui-actions { display: none; }      /* a reader who may do nothing to any row: no empty column */
 /* On a phone a row's actions scroll with their row: kept at the frame's right edge, a column of labelled actions (Growth
    plan, Plan harvest, Delete) covered most of every row at 390 px and hid its name (COVERAGE.md backlog;
    frontend/test/listactions.browser.test.ts). From 640 px they stay at the edge while a wide table scrolls. */
@@ -744,6 +817,43 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   .data-table > tbody > tr > .row-actions { position: sticky; right: 0; background: var(--surface-sheet); box-shadow: -1px 0 0 var(--line-hair); }
 }
 .ui-table-foot { padding: 6px var(--cell-px, var(--space-3)); border-top: 1px solid var(--line-hair); color: var(--text-3); font-size: var(--fs-caption); }
+/* A head a person may sort by (islands/ui/Table.tsx; the server sorts): its words are the link, its arrow says which way. */
+.ui-sort { display: inline-flex; align-items: flex-end; gap: 2px; color: inherit; text-decoration: none; }
+.ui-sort .icon { flex: none; width: 14px; height: 14px; stroke-width: 2; opacity: .35; }
+.ui-sort:hover { color: var(--action); text-decoration: underline; }
+.ui-sort[data-sort] { color: var(--action); }
+.ui-sort[data-sort] .icon, .ui-sort:hover .icon { opacity: 1; }
+.ui-sort[data-sort="ascending"] .icon { transform: rotate(180deg); }
+/* A table its frame has room for (frontend/scrolls.ts): its heads stay in sight under the page's bar while the page scrolls. */
+@media screen { .ui-table-wrap[data-fits] { overflow: visible; background: none; } .ui-table-wrap[data-fits] > .ui-table > thead th { top: var(--topbar-h); } }
+/* What a row has more to say (a cell's further lines, how a figure was worked out): a row under it, opened by the arrow before the
+   row's name; on paper it is there. A phone's card opens with the same button, and its further values with it (data-later). */
+.ui-row-open { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); border: 0; background: none; color: var(--action); font: inherit; font-size: var(--fs-small); font-weight: 600; cursor: pointer; }
+.ui-row-open .icon { flex: none; width: 18px; height: 18px; stroke-width: 2; transition: transform .12s; }
+.ui-row-open:hover { background: var(--action-tint); }
+.ui-row-open[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.ui-table .ui-pips { margin-right: var(--space-2); }
+.ui-row-fold[hidden] { display: none; }
+.ui-table .ui-row-fold.ui-row-fold > td { padding: 0 var(--cell-px, var(--space-3)) var(--space-3); border-top: 0; }
+.ui-row-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2) var(--space-5); margin: 0; font-size: var(--fs-small); font-weight: 400; }
+.ui-row-parts > div { min-width: 0; }
+.ui-row-parts dt { color: var(--text-3); font-size: var(--fs-caption); }
+.ui-row-parts dd { margin: 0; color: var(--text-1); overflow-wrap: anywhere; white-space: pre-wrap; }
+@media screen and (min-width: 900px) {
+  .ui-row-open[data-phone], .ui-row-open-word { display: none; }
+  .ui-table[data-folds] > :is(thead, tbody) > tr:not(.ui-row-fold) > :first-child { padding-left: 38px; }
+  .ui-table[data-folds] > tbody > tr:not(.ui-row-fold) > :first-child { position: relative; }
+  .ui-row-open { position: absolute; top: calc(var(--cell-py, 10px) - 5px); left: 6px; width: 30px; height: 30px; }
+  .ui-table[data-folds] > tbody > tr > th[scope="row"] { min-width: 9.75rem; }        /* the arrow, the status and a date stand on one line */
+  .ui-table .ui-row-fold.ui-row-fold > td { padding-left: 38px; }
+  tr[data-open]:has(+ .ui-row-fold) > *, .ui-table .ui-row-fold:hover > * { background: var(--surface-sunken); }
+  .ui-row-fold > td { background: var(--surface-sunken); }
+}
+@media screen and (min-width: 900px) and (pointer: coarse) {
+  .ui-row-open { top: 0; left: 0; width: 44px; height: 44px; }
+  .ui-table[data-folds] > :is(thead, tbody) > tr:not(.ui-row-fold) > :first-child { padding-left: 46px; }
+}
+@media print { .ui-row-fold[hidden] { display: table-row; } .ui-row-open { display: none; } }
 /* A list of rows in a form (the design's drawer rows: a record's row list, a feeding table, a design's groups): one size for
    every such list. The table's head, a cell a space-1 round, every field --control-h-row high, a box --icon-inline, the add
    button under the table at the left; a row whose Remove box is ticked fades (it goes when the list is saved). */
@@ -766,25 +876,58 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    that says so (data-cards: every list, frontend/cards.ts and ui/Table.tsx; RowGrid's rows of a form over four columns) shows
    each value under its column's name (data-label). So a row's warning, the word behind its colour and its actions, which stand
    in its last columns, are in sight without a sideways scroll. The head stays for a screen reader. From 640 px, and on paper,
-   it is the table it always was. The name is said three times to outrank the table's and the columns' own widths and places. */
-@media screen and (max-width: 639px) {
-  table[data-cards][data-cards][data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr,
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
-  table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
-  table[data-cards] > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
-  table[data-cards][data-cards] > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
-  table[data-cards] .ui-row-actions { flex-wrap: wrap; }
-  table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
-  /* the rows of a form: a card each, a field on each line */
-  table.grid-table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
+   it is the table it always was. A list's rows are cards up to 899 px: on a tablet held upright and at 200 % on an office screen
+   its last columns, a withdrawal among them, lay under its actions; the rows of a form stay a table there. The name is said three times to outrank the table's and the columns' own widths and places. */
+@media screen and (max-width: 899px) {
+  table[data-cards][data-cards][data-cards]:not(.grid-table), table[data-cards]:not(.grid-table) > tbody, table[data-cards]:not(.grid-table) > tbody > tr,
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
+  table[data-cards]:not(.grid-table) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
+  table[data-cards]:not(.grid-table) > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
+  table[data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
+  table[data-cards]:not(.grid-table) .ui-row-actions { flex-wrap: wrap; }
+  table[data-cards]:not(.grid-table) > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
   /* the rows of a list: its name over the whole width, its values two on a line, its actions at the foot, a line between two rows */
   table[data-cards]:not(.grid-table) > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding: var(--space-2) 0; border-bottom: 1px solid var(--line-control); }
   table[data-cards]:not(.grid-table) > tbody:last-child > tr:last-child { border-bottom: 0; }
   table[data-cards]:not(.grid-table) > tbody > tr > :is([data-label=""], [data-wide], [colspan]:not([colspan="1"])) { grid-column: 1 / -1; }
+  /* the card's further values, and its fold-out, open with its button, which stands at the right of its name */
+  table[data-cards]:not(.grid-table) > tbody > tr:not([data-open]) > td[data-later], table[data-cards]:not(.grid-table) > tbody > tr > td[data-later][data-later]:empty { display: none; }
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr.ui-row-fold[hidden] { display: none; }
+  table[data-cards]:not(.grid-table) > tbody > tr[data-open]:has(+ .ui-row-fold:not([hidden])) { border-bottom: 0; }
+  table[data-cards]:not(.grid-table) > tbody > tr:not(.ui-row-fold) { position: relative; }
+  .ui-row-open { position: absolute; top: 2px; right: 0; z-index: 1; min-height: 44px; padding: 0 var(--space-3); }
+  table[data-cards][data-cards][data-cards] > tbody > tr > th:has(> .ui-row-open) { padding-right: 7rem; }
+  /* a thumb on the card opens the record: its name's link reaches over the whole of it, under what else can be pressed */
+  table[data-cards] > tbody > tr > th .ui-cell-strong > a::after { content: ""; position: absolute; inset: 0; }
+  table[data-cards] > tbody > tr :is(.ui-row-actions, td a, td summary, td button) { position: relative; z-index: 1; }
+  /* a menu alone stands at the right of the card's name, not on a row of its own */
+  table[data-cards][data-cards][data-cards] > tbody > tr > td.ui-actions:has(> .ui-row-actions > .ui-menu-open:first-child) { position: absolute; top: 2px; right: var(--space-1); z-index: 1; width: auto; padding: 0; }
+  td.ui-actions > .ui-row-actions > .ui-menu-open:first-child { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: none; }
+  td.ui-actions > .ui-row-actions > .ui-menu-open:first-child .ui-menu-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  tr:has(> .ui-actions > .ui-row-actions > .ui-menu-open:first-child) .ui-row-open { right: 46px; padding: 0 var(--space-1); }
+  table[data-cards][data-cards][data-cards] > tbody > tr:has(> .ui-actions > .ui-row-actions > .ui-menu-open:first-child) > th { padding-right: 52px; }
+  table[data-cards][data-cards][data-cards] > tbody > tr:has(> .ui-actions > .ui-row-actions > .ui-menu-open:first-child) > th:has(> .ui-row-open) { padding-right: 9rem; }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="critical"] { box-shadow: var(--edge-crit); }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="warning"] { box-shadow: var(--edge-warn); }
+}
+@media screen and (min-width: 640px) and (max-width: 899px) {
+  table[data-cards]:not(.grid-table) > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  table[data-cards]:not(.grid-table) > tbody > tr > [data-wide][data-wide]:not([data-label=""]) { grid-column: span 3; }
+  .ui-list-bar .ui-list-filters :is(label, .ui-filters-more > label):is(label) { flex: 1 1 40%; }
+}
+@media screen and (max-width: 639px) {
+  table.grid-table[data-cards][data-cards][data-cards], table.grid-table[data-cards] > tbody, table.grid-table[data-cards] > tbody > tr,
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
+  table.grid-table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
+  table.grid-table[data-cards] > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
+  table.grid-table[data-cards][data-cards] > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
+  table.grid-table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
+  /* the rows of a form: a card each, a field on each line */
+  table.grid-table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
 }
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
 /* ======================================================================================================= Plate ===

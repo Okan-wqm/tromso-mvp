@@ -108,7 +108,7 @@ def growth_url(stay):
 # ---- the page's words -------------------------------------------------------------------------------------------
 def columns():
     return [L.column('feed', _('Feed')), L.column('on_hand', _('On hand'), numeric=True),
-            L.column('today', _('Need today'), numeric=True), L.column('need', _('Need to the horizon'), numeric=True),
+            L.column('today', _('Need today'), numeric=True, phone=False), L.column('need', _('Need to the horizon'), numeric=True, phone=False),
             L.column('runs_out', _('Runs out on')), L.column('order_by', _('Order by')),
             L.column('order', _('To order'), numeric=True), L.column('status', _('Status'))]
 
@@ -134,7 +134,7 @@ def order_by_cell(line, user):
         return L.cell(_day(line.order_by) if line.order_by else DASH,
                       sub=[_('Delivery time: %(days)s, %(source)s') % {'days': days, 'source': lead.source_label}])
     edit = line.to_order.why == feed_plan.NO_DELIVERY_TIME and user.has_perm(EDIT_FEED) and not line.feed.is_deleted
-    return L.cell(_('Set the delivery time') if edit else DASH, sub=[_('Delivery time: not set')],
+    return L.cell(_('Set the delivery time') if edit else DASH, sub=[_('Delivery time: not set')], keep=int(not edit),
                   href=reverse('farm:feed_edit', args=[line.feed.pk]) if edit else None)
 
 
@@ -415,7 +415,7 @@ def eaters_section(request, line):
         columns += [L.column('fish', _('Fish'), numeric=True), L.column('weight', _('Average now'), numeric=True),
                     L.column('target', _('Target'))]
     columns += [L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
-                L.column('kg', _('Need of it'), numeric=True)]
+                L.column('kg', _('Need of it'), numeric=True, phone=True)]
     return L.section('eaters', _('Batches in units that eat it'), columns, rows,
                      lines=[] if rows else [_('No batch in stock here eats it within the horizon.')])
 

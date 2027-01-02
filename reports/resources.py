@@ -139,6 +139,8 @@ class OpenQuestionResource(Resource):
     def list_filters(cls, view, context):
         return [L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])]
 
+    list_sorts = {'authority': 'authority', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         day = lambda value: formats.date_format(value, 'DATE_FORMAT')     # noqa: E731
@@ -148,7 +150,7 @@ class OpenQuestionResource(Resource):
                 'the rule is unverified: the report says so when it is filed. Send the questions, write down who asked '
                 'and when, and record the answer here.'))],
             'columns': [L.column('number', _('Number')), L.column('question', _('Question')),
-                        L.column('authority', _('Asked of')), L.column('affects', _('The report rule it affects')),
+                        L.column('authority', _('Asked of'), phone=False), L.column('affects', _('The report rule it affects'), folded=True),
                         L.column('status', _('Status')), L.column('answer', _('Answer'))],
             'rows': [L.row(question.pk, {
                 'number': L.title(view, context, question, question.code),
@@ -189,7 +191,7 @@ class LossCategoryResource(Resource):
         return {
             'notices': [L.notice('how', 'info', LOSS_HOW)],
             'columns': [L.column('name', _('Category')), L.column('kind', _('Kind of loss')),
-                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it')),
+                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it'), folded=True),
                         L.column('code', _('The authority’s code'))],
             'rows': [L.row(category.pk, {
                 'name': L.title(view, context, category, str(category)),
@@ -258,6 +260,8 @@ class ReportResource(Resource):
     detail_template = 'reports/report_detail.html'
     # The new look: the same context drawn by the server (every kind, its notices, its due list and its reports)
     list_template_next = 'reports/report_list_next.html'
+    list_sorts = {'report': 'kind', 'for': ('period_start', 'occurred_on'), 'status': 'submitted_at'}
+    list_heads = (('report', _('Report')), ('for', _('For')), ('status', _('Status')))
     form_template = 'reports/report_form.html'
     icon = 'file-text'
     page_size = 50
@@ -338,7 +342,13 @@ class ReportResource(Resource):
                                                                if line.status in ('overdue', 'due_soon')],
                          'tabs': _tabs(request, owed.rows, chosen_kind),
                          'kind_start_url': f'{start_url}?kind={chosen_kind}' if start_url and chosen_kind else '',
-                         'start_url': start_url}
+                         'start_url': start_url, 'head_others': [
+                             {'href': reverse('reports:year') + (f'?site={chosen_site}' if chosen_site else ''),
+                              'label': _('A site’s reports of a year')}]}
+
+    @classmethod
+    def counted(cls, everything, context):
+        return (everything.filter(kind=context['chosen_kind']) if context['chosen_kind'] else everything).count()
 
     @staticmethod
     def standing(report, user):

@@ -431,17 +431,18 @@ class BoardTests(PeopleTestCase):
         sites, showed a dash at the site they were on and at the others."""
         from config import company, company_props
         root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        everyone = 'Everyone clocked in, all teams'           # its people are not parted by site: the line says who is counted
         annex = Site.objects.create(name='Annex', code='AN', timezone='UTC')
 
         def said():
             found = company.overview(root, at(10))
             tile = next(tile for tile in company_props._tiles(root, found, at(10)) if tile['key'] == 'on_site')
-            return {row['site'].name: row['on_site'] for row in found['sites']['rows']}, tile['figure'], tile['sub2']
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 0}, '0', None))
+            return {row['site'].name: row['on_site'] for row in found['sites']['rows']}, tile['figure'], tile['sub']
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 0}, '0', everyone))
         punch(self.in_a, at(7))
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 1}, '1', None))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 1}, '1', everyone))
         punch(self.in_fin, at(7))
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 2}, '2', None))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 2}, '2', everyone))
         there = employee('E-90', 'Annexen')
         place(there, ProductionDepartment.objects.create(site=annex, name='Hall', code='AN-H'))
         punch(there, at(8))

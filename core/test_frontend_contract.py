@@ -72,8 +72,10 @@ class PollContractTests(SimpleTestCase):
 
     def test_the_menu_badge_is_still_a_plain_poll(self):
         shell = (ROOT / 'templates' / 'app_base.html').read_text(encoding='utf-8')
-        self.assertIn('data-poll="{{ entry.badge.url }}" data-poll-every="30"', shell)
-        self.assertNotIn('data-poll-merge', shell)
+        polled = [tag for tag in re.findall(r'<span class="rail-badge"[^>]*>', shell) if 'data-poll=' in tag]
+        self.assertEqual(len(polled), 1)                                    # the strip in the same bar is polled item by item
+        self.assertIn('data-poll="{{ entry.badge.url }}" data-poll-every="30"', polled[0])
+        self.assertNotIn('data-poll-merge', polled[0])
 
     def test_watch_is_exported_and_the_one_visibility_listener_is_shared(self):
         text = code()

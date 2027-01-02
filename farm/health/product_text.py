@@ -59,7 +59,8 @@ def _lengths(course):
     when they were moved in the middle of it (farm/health/courses.py)."""
     length, minutes = length_of(course)
     return [(length, minutes, None), *(((move.operation.date - course.start_date).days + 1, False, move.operation.date)
-                                       for move in courses.live_moves(course) if not move.goes_on and not minutes)]
+                                       for move in courses.live_moves(course)
+                                       if not move.goes_on and not minutes and move.operation.date >= course.start_date)]
 
 
 def _off_length(row, course):

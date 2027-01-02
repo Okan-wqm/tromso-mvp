@@ -5310,6 +5310,14 @@ it; a move nobody was asked about (recorded before this, or a course entered aft
 says "nobody has said whether it goes on here". The Treatments list and the stock record say the answer, the list's unit filter finds
 the course from the new unit too, and a treatment entered again in its place keeps it.
 
+**A course planned for a day still to come** (the vet's finding 13 of 02.01.2027: a prescription could not be entered before its first
+day): the first day may be up to 28 days ahead, as the last day already could. The list marks it **Planned** (and filters by it) with
+the withdrawal it will put on the fish that are in its units now; Needs attention says the day before what begins tomorrow. Until it begins it
+holds nothing and stops nobody from handling the fish (a harvest for food before it goes ahead); a harvest planned for a day after it is
+told of its withdrawal. Fish moved before it begins: the move asks whether it is given where they come to, and who gives it
+(`farm/health/courses.py`). From its first day it counts as given; "Given as planned?" asks on its last day, and the sea-lice report
+warns of one nobody has said was given (`read.never_said_given`). One that was never given is voided.
+
 **The same substance to the same fish again** (`farm/health/repeated.py`, the vet's finding 10 of 02.01.2027: azamethiphos in one cage on
 19., 26. and 31.12., and no question): the dialog asks when some of these fish had the same active substance (by its name, or its
 lice-report code) within **The same substance again is asked about within (days)** (Platform settings, 1 to 730, 90: no rule gives a

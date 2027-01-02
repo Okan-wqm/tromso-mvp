@@ -328,7 +328,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         help_texts = {
             'method': _('A bath, medicated feed, injection or dip is given with a medicine, the way the medicine '
                         'is given; the others without one.'),
-            'start_date': _('The first day of the course.'),
+            'start_date': _('The first day of the course, planned up to 28 days ahead.'),
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
             **PAPERWORK_HELP,
             'dose_value': _('As prescribed, in mg of the active substance or in mL of the medicine.'),

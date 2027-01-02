@@ -14,7 +14,7 @@ way the medicine is (its administration), so the lice report's method follows fr
 medicine names none; "other" (method or reason) says what it was in the notes; a vaccination uses a vaccine
 and a vaccine is a vaccination; a dose and an amount come with their units (the model's checks). All units on
 one site, each holding fish on the first day; the first day follows the date rule of every daily record, the
-last day may be planned up to PLANNED_DAYS ahead.
+last day, and the first, may be planned up to PLANNED_DAYS ahead.
 
 Before a treatment the fish fast (the shared handling check, farm/handling/check.py, kind treatment: a
 withdrawal is no reason to warn before one): every unit is checked on the first day, except for medicated feed,
@@ -108,9 +108,10 @@ def _no_fish(unit, day):
 
 
 def _check_first_day(start_date, units):
-    """Never in the future; how long ago it was does not matter (farm.health.late asks about it)."""
-    if start_date > earliest_today(units):
-        raise ValidationError({'date': _('The date cannot be in the future.')})
+    """A prescription may be entered before its first day (the vet's finding 13), up to PLANNED_DAYS ahead; how long ago the day was
+    does not matter (farm.health.late asks about it)."""
+    if start_date > earliest_today(units) + timedelta(days=PLANNED_DAYS):
+        raise ValidationError({'date': _('The first day can be planned at most %(days)d days ahead.') % {'days': PLANNED_DAYS}})
 
 
 def _check_last_day(start_date, end_date, units):
@@ -334,6 +335,9 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
     off, unchecked = dose.compare(units, day, last_day, method, medicine, dose_value, dose_unit, amount, amount_unit)
     reported += [off] if off is not None else []
     said += [unchecked] if unchecked else []
+    if day is not None and units and day > earliest_today(units):
+        said.append(_('Planned: it begins on %(date)s. The fast is checked as the fish were fed until now, and not again on that day.') % {
+            'date': shown_date(day)})
     if method in MEDICINAL:
         course = Treatment(method=method, medicine=medicine, start_date=day, end_date=last_day or day,
                            dose_value=dose_value, dose_unit=dose_unit or '', bath_minutes=bath_minutes,

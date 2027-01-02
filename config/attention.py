@@ -1,11 +1,12 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the harvests found inside a
 medicine withdrawal and not dealt with, the plans whose day passed,
-the courses nobody has said were given as planned, the treatments whose effect nobody has evaluated, the units whose fish wait out degree-days with no water temperature of
+the treatments that begin tomorrow, the courses nobody has said were given as planned, the treatments whose effect nobody has evaluated, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
 absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -16,7 +17,7 @@ from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import cases, effect, read as health_read
-from farm.health.views import EFFECT, LAST_DAY
+from farm.health.views import EFFECT, LAST_DAY, PLANNED
 from farm.models import Treatment
 from farm.stock.dates import earliest, local_today, shown_date
 from farm.water import due, parameters
@@ -113,6 +114,23 @@ def courses(user):
                 title)]
 
 
+def planned(user):
+    """The courses that begin today or tomorrow and were planned before (farm.health.read.begins_by), for a person who reads the
+    treatments: whoever gives them is told the day before."""
+    if not (user.has_perm('farm.view_treatment') and ui.may_open(user, 'farm:treatments')):
+        return []
+    found = health_read.begins_by(local_today() + timedelta(days=1))
+    if not found:
+        return []
+    title = ngettext('%(count)s planned treatment begins tomorrow', '%(count)s planned treatments begin tomorrow', len(found)) % {
+        'count': len(found)}
+    names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.start_date)}" for each in found[:LISTED]]
+    return [Ask('planned', 'planned', 'calendar', str(words.PLANNED), title, _(
+        '%(treatments)s. See that the medicine is there and that whoever gives it knows the dose.') % {
+            'treatments': _named(names, len(found))},
+        f"{reverse('farm:treatments')}?{urlencode({'show': PLANNED})}", _('Treatments'), title)]
+
+
 def effects(user):
     """The treatments whose effect nobody has said, so many days after their last (farm.health.effect.waiting): for a person who may
     say it."""
@@ -189,7 +207,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
+    return [*inside(user), *shifts(user), *_temperatures(user, holds, here), *planned(user), *courses(user), *effects(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

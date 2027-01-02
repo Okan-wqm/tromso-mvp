@@ -25,7 +25,7 @@ from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
-from . import courses, diseases, lice
+from . import courses, diseases, late, lice
 
 STAGES = ('adult_females', 'mobile', 'attached')
 ZERO = Decimal(0)
@@ -35,16 +35,20 @@ RECENT_DAYS = 90       # a unit's treatments the drawer and the cards list
 def dated_records(unit_ids, since=None):
     """[(kind, record, unit id, day)] of the live health records that need fish in a unit on a day: a
     treatment on its first day in each of its units, a lice count on its day; `since` leaves out older ones.
-    The stock service refuses an operation that would leave one without fish, as it does for a feeding."""
+    The stock service refuses an operation that would leave one without fish, as it does for a feeding. Not of a course planned for
+    a day still to come, which binds nobody who handles the fish before it, nor of the unit its fish were moved out of before it
+    began: where it is given instead was said at the move (farm.health.courses)."""
     found = []
     # What fish were given before they came needs no fish here on its day (`before_batch`).
     treatments = (Treatment.objects.filter(units__in=unit_ids, before_batch__isnull=True).distinct()
-                  .prefetch_related('units'))
+                  .prefetch_related(*courses.PLACES))
     counts = LiceCount.objects.filter(unit_id__in=unit_ids)
     if since is not None:
         treatments, counts = treatments.filter(start_date__gte=since), counts.filter(date__gte=since)
     wanted = set(unit_ids)
     for treatment in treatments:
+        if courses.planned(treatment) or any(move.operation.date < treatment.start_date for move in courses.live_moves(treatment)):
+            continue
         found += [('treatment', treatment, unit.pk, treatment.start_date) for unit in treatment.units.all()
                   if unit.pk in wanted]
     found += [('lice_count', count, count.unit_id, count.date) for count in counts]
@@ -329,6 +333,22 @@ def ever_given(medicine):
 def running(treatment):
     """Whether a live treatment has days still to come: its last day is after today on the clock of its units' site."""
     return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
+
+
+def never_said_given(treatment):
+    """Whether a live course was planned before its first day, which has come, and nobody has said that it was given (`last_day_open`
+    asks it from its last day on)."""
+    units = list(treatment.units.all())
+    return (not treatment.is_deleted and treatment.before_batch_id is None and treatment.end_confirmed_at is None
+            and late.recorded_day(treatment) < treatment.start_date <= earliest_today(units))
+
+
+def begins_by(day):
+    """The courses still to begin (`courses.planned`) whose first day is no later than `day`, among those the person looking may see,
+    the first to begin first."""
+    found = (Treatment.objects.filter(before_batch__isnull=True, start_date__gte=local_today() - timedelta(days=1), start_date__lte=day)
+             .select_related('medicine').prefetch_related('units__production_department__site').order_by('start_date', 'created_at'))
+    return [treatment for treatment in found if courses.planned(treatment)]
 
 
 def last_day_open(treatment):

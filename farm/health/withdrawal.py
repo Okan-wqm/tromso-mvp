@@ -1256,7 +1256,10 @@ def of_treatments(treatments):
     was given in as stored (`_as_stored`): asked by the units the person reads, a course given in a tank that is in a confidential trial
     today reached nobody, unless another course of the page had the farm read (HLT-LATE-1). What is said of them is the person's: a lot
     in a unit they may not see is not there, a batch whose fish are all in such units is said as one whose fish are nowhere any more,
-    and a batch they may not see that lies in a unit they do is held there without its code (`Reached.code`)."""
+    and a batch they may not see that lies in a unit they do is held there without its code (`Reached.code`).
+
+    A course planned for a day still to come holds nothing today: the fish in its units are shown with the withdrawal it will put on
+    them, read on its first day as the check of a harvest planned for then reads it."""
     treatments = _as_stored(treatments)
     found = {treatment.pk: [] for treatment in treatments}
     given = {treatment.pk: set(courses.places(treatment)) for treatment in treatments}
@@ -1269,7 +1272,17 @@ def of_treatments(treatments):
     units = Tank.all_objects.select_related('production_department__site').in_bulk()
     today_of = {pk: local_today(unit) for pk, unit in units.items()}
     readers = {today: Reader(batch_ids, today, spans, only=treatments) for today in sorted(set(today_of.values()))}
+    planned = {treatment.pk for treatment in treatments if courses.planned(treatment)}
+    for day in sorted({treatment.start_date for treatment in treatments if treatment.pk in planned}):
+        begins = [treatment for treatment in treatments if treatment.pk in planned and treatment.start_date == day]
+        reader = Reader(batch_ids, day, spans, only=begins)
+        for treatment in begins:
+            found[treatment.pk] = sorted((Reached(
+                reader.batches[batch_id], reader.of_treatment(treatment, batch_id) if treatment.medicine_id else None, False, day)
+                for batch_id in reader.treated(treatment)), key=lambda each: each.batch.code)
     for treatment in treatments:
+        if treatment.pk in planned:
+            continue
         live = bool(treatment.medicine_id or treatment.before_batch_id) and not treatment.is_deleted
         gone = earliest_today(units[unit_id] for unit_id in given[treatment.pk] if unit_id in units)
         rows, exposed, listed = [], {}, set()

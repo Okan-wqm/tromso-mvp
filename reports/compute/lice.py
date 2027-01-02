@@ -245,6 +245,9 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
         elif ambiguous:
             problems.append(_('Say whether the treatment of %(date)s was given before the count (the Treatments tab): '
                               'the count was taken on the day it ended.') % {'date': shown_date(treatment.start_date)})
+        if health_read.never_said_given(treatment):
+            warnings.append(_('The treatment of %(date)s was planned before that day, and nobody has said that it was given: say it on '
+                              'Treatments, or void it if it was not.') % {'date': shown_date(treatment.start_date)})
         row = {'treatment': str(treatment.pk), 'start': treatment.start_date.isoformat(),
                'end': treatment.end_date.isoformat(), 'whole_site': whole, 'cages': cages,
                'before_count': before, 'combination': answer.combination if answer is not None else None}

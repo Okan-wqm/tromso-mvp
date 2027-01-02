@@ -34,14 +34,14 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, running, unconfirmed=False):
-    """The first and the last day, whether it still runs, and, from the last day of a course planned ahead on, that nobody has
+def _days(treatment, running, unconfirmed=False, planned=False):
+    """The first and the last day, whether it still runs or has not begun yet, and, from the last day of a course planned ahead on, that nobody has
     said yet that it was given as planned (read.last_day_open), or who did."""
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
     sub.append(confirmed(treatment))
-    chips = [L.chip('accent', str(words.RUNNING))] if running else []
+    chips = [L.chip('accent', str(words.PLANNED if planned else words.RUNNING))] if running or planned else []
     if unconfirmed:
         chips.append(L.chip('warning', str(words.GIVEN_AS_PLANNED)))
     if said := recorded_late(treatment):
@@ -159,7 +159,7 @@ def treatments_props(request, context):
         elif row['again_url']:
             actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, row['running'], row['last_day_open'])
+        days = _days(treatment, row['running'], row['last_day_open'], row['planned'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
@@ -179,6 +179,7 @@ def treatments_props(request, context):
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
                                                      (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
+                                                     (context['planned'], str(words.PLANNED)),
                                                      (context['effect'], str(words.EFFECT_NOT_EVALUATED)),
                                                      (context['by_a_floor'], str(words.HELD_BY_A_FLOOR)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),

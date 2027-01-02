@@ -34,9 +34,9 @@ from ..forms.stock import VoidForm
 from ..handling import passed
 from ..handling.withdrawal import harvest_from
 from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, StockOperation, Tank, Treatment, WithdrawalFloor
-from ..models.health import MedicineKind, MedicineSource
+from ..models.health import PLANNED_DAYS, MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
-from ..stock.dates import earliest, earliest_today, shown_date
+from ..stock.dates import earliest, earliest_today, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
@@ -45,7 +45,8 @@ from . import cases, courses, dose, effect, lice, lice_due, notices, pages, read
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR, EFFECT = 'withdrawal', 'vaccinations', 'last-day', 'floor', 'effect'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY, FLOOR, EFFECT, PLANNED = (
+    'withdrawal', 'vaccinations', 'last-day', 'floor', 'effect', 'planned')
 
 
 def _context(perm, **extra):
@@ -152,6 +153,8 @@ def _filtered_treatments(params, request):
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
     elif params['show'] == LAST_DAY:
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
+    elif params['show'] == PLANNED:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.begins_by(local_today() + timedelta(days=PLANNED_DAYS + 1))])
     elif params['show'] == EFFECT:
         treatments = treatments.filter(pk__in=[treatment.pk for treatment in effect.waiting()])
     elif params['show'] == FLOOR:
@@ -247,7 +250,8 @@ def treatments(request):
         return dialog_url('farm:treatment_paperwork', here, args=[treatment.pk])
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
-        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
+        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment) and not courses.planned(treatment),
+               'planned': courses.planned(treatment),
                'moves': courses.moves_said(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
@@ -272,7 +276,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR, effect=EFFECT,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY, by_a_floor=FLOOR, effect=EFFECT, planned=PLANNED,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),

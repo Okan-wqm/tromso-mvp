@@ -59,6 +59,8 @@ All under Operations › Health (config/navigation.py:128-132).
   on in the new unit and who goes on with it. Goes on: the course was given there from the day of the move (the withdrawal, the
   medicated feed it covers). Stops: its withdrawal is that of another length than the product text's. The new unit's health part
   says the course, its end and who goes on with it, or that nobody has said.
+- **A course may be planned** up to 28 days ahead (its first day too): it holds nothing and binds nobody until it begins, goes with the
+  fish at a move (asked), and counts as given from its first day; "Given as planned?" asks on its last day.
 - **The same substance again** to some of the same fish within the platform's days (90) is asked about, with how the last one worked
   (farm/health/repeated.py).
 - **Its effect** (farm/health/effect.py; farm/models/treatment_effect.py): an open item from 14 days (the platform's) after its last day

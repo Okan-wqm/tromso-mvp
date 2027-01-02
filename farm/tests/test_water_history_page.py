@@ -4,16 +4,18 @@ each side of an alarm), one chart per parameter on that window with the fish's l
 sample, the events each for the person who may read them, the Deffeyes replay of the same window; a system's points
 side by side. A time that is not one is refused, never read as another window; the old fragment is unchanged."""
 import re
-from datetime import timedelta
+from datetime import time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 
 from alarms.models import Alarm
 
-from ..models import WaterMeasurement
+from ..feeding import services as feeding
+from ..models import Feed, WaterMeasurement
+from ..stock.dates import local_today
 from ..water import services
 from .helpers import point_of, role
 from .test_water import WaterTestCase
@@ -59,6 +61,20 @@ class HistoryPageTests(WaterTestCase):
         oxygen = next(chart for chart in place['charts'] if chart['quantity']['code'] == 'oxygen_mg_l')
         self.assertEqual([(each['value'], each['status'], each['point']) for each in oxygen['samples']],
                          [(6.5, 'warning', 'Middle'), (4.3, 'critical', 'Middle'), (8.6, 'ok', 'Bottom drain')])
+
+    def test_a_feeding_without_a_time_is_its_own_days(self):
+        """It was marked at the end of its day, the next day's first moment: every feeding stood a day late, and today's not at all."""
+        self.user.groups.add(role('Feed reader', 'view_feedingrecord', 'add_feedingrecord'))
+        today, pellets = local_today(self.t1), Feed.objects.create(name='Grower 4', code='GR-4', feed_type='grower')
+        for back, kilos in ((0, '1.5'), (1, '1')):
+            feeding.record_feeding(self.user, unit=self.t1, day=today - timedelta(days=back), feed=pellets, amount_kg=Decimal(kilos))
+        timed = feeding.record_feeding(self.user, unit=self.t1, day=today - timedelta(days=1), time=time(8), feed=pellets,
+                                       amount_kg=Decimal('2'))
+        found = [(each['when'], each['label'].split(' of ')[0], each['all_day'])
+                 for each in self.history(range='7d')['events'] if each['kind'] == 'feeding']
+        before, now = (formats.date_format(day, 'DATE_FORMAT') for day in (today - timedelta(days=1), today))
+        self.assertEqual(found, [(before, 'Fed 1.000 kg', True), (f'{before} 08:00', 'Fed 2.000 kg', False), (now, 'Fed 1.500 kg', True)])
+        self.assertEqual(timed.time, time(8))
 
     def test_the_presets_and_a_custom_window(self):
         week = self.history(range='7d')

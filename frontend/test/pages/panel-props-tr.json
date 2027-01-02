@@ -26,6 +26,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/operations/tasks/recurring/new/",
+    "label": "Yeni yinelenen görev"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Ara: yinelenen görevler",
    "search": {
@@ -55,46 +62,101 @@
        "label": "Duraklatıldı"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filtreler",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Kaldır",
     "covered": "Durum: Etkin ve duraklatılmış"
    },
-   "submit": "Filtrele",
-   "add": {
-    "href": "/operations/tasks/recurring/new/",
-    "label": "Yeni yinelenen görev"
+   "sort": {
+    "name": "sort",
+    "label": "Sırala",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Olağan sıra"
+     },
+     {
+      "value": "title",
+      "label": "Yinelenen görev ↑"
+     },
+     {
+      "value": "-title",
+      "label": "Yinelenen görev ↓"
+     },
+     {
+      "value": "next",
+      "label": "Sonraki ↑"
+     },
+     {
+      "value": "-next",
+      "label": "Sonraki ↓"
+     },
+     {
+      "value": "status",
+      "label": "Durum ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Durum ↓"
+     }
+    ]
+   },
+   "submit": "Uygula",
+   "count": {
+    "text": "Toplam 3",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "plan",
-    "tone": "neutral",
-    "text": "Yinelenen bir görev, görevlerini 14 gün öncesinden planlar; bunlar Görevler sayfasındadır. Onu değiştirmek veya duraklatmak, bugünden itibaren kimsenin dokunmadığı görevleri yeniden planlar; diğerleri olduğu gibi kalır."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Bu sayfa hakkında",
+   "parts": [
+    {
+     "title": "Ne kadar ileriye",
+     "text": "Yinelenen bir görev 14 gün ileriye planlanır. O görevler Görevler sayfasındadır.",
+     "items": []
+    },
+    {
+     "title": "Değiştirilince ya da duraklatılınca",
+     "text": "Bugünden sonraki, kimsenin dokunmadığı görevler yeniden planlanır. Diğerleri olduğu gibi kalır.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Yinelenen görevler",
    "columns": [
     {
      "key": "title",
      "label": "Yinelenen görev",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=title",
+      "direction": null
+     }
     },
     {
      "key": "repeats",
      "label": "Yinelenme",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "place",
      "label": "Konum",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "assignees",
@@ -104,23 +166,31 @@
     {
      "key": "next",
      "label": "Sonraki",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=next",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Durum",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "54458692-5ded-4bcf-99be-366737366e74",
+     "key": "ea429a63-81c8-4d4b-b25d-69d5c0451ecd",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -183,21 +253,26 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/delete/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/delete/",
        "label": "Sil: Test filter wash",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "next",
+      "status"
      ]
     },
     {
-     "key": "66c471fc-b4a2-496d-b133-76b394b8b471",
+     "key": "4ed5d3a0-cdda-49a4-8685-074c2589fa88",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -261,21 +336,25 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/delete/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/delete/",
        "label": "Sil: Test oxygen round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "cbe53c36-a65f-4354-9977-1f21f53cc9d0",
+     "key": "94ce915c-4c83-47b7-a034-74b66871f7e1",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -338,15 +417,21 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/delete/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/delete/",
        "label": "Sil: Test round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "status"
      ]
     }
    ],
-   "actionsLabel": "İşlemler"
+   "actionsLabel": "İşlemler",
+   "moreLabel": "Diğer",
+   "openLabel": "Ayrıntılar"
   },
   "timeline": null,
   "empty": {
@@ -363,6 +448,13 @@
  "questions": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/authority-questions/new/",
+    "label": "Yeni açık soru"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Ara: açık sorular",
    "search": {
@@ -396,29 +488,70 @@
        "label": "Yanıtlandı: farklı"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filtreler",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Kaldır",
     "covered": "Durum: Tüm durumlar"
    },
-   "submit": "Filtrele",
-   "add": {
-    "href": "/authority-questions/new/",
-    "label": "Yeni açık soru"
+   "sort": {
+    "name": "sort",
+    "label": "Sırala",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Olağan sıra"
+     },
+     {
+      "value": "authority",
+      "label": "Sorulan kurum ↑"
+     },
+     {
+      "value": "-authority",
+      "label": "Sorulan kurum ↓"
+     },
+     {
+      "value": "status",
+      "label": "Durum ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Durum ↓"
+     }
+    ]
+   },
+   "submit": "Uygula",
+   "count": {
+    "text": "Toplam 20",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "unverified",
-    "tone": "neutral",
-    "text": "Yalnızca kurumun yanıtlayabileceği ve bir rapor kuralının dayandığı sorular. Bir soru yanıtlanana kadar kural doğrulanmamıştır: rapor sunulurken bunu söyler. Soruları gönderin, kimin ne zaman sorduğunu yazın ve yanıtı buraya kaydedin."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Bu sayfa hakkında",
+   "parts": [
+    {
+     "title": "Bu sorular neden var",
+     "text": "Yalnızca kurumun yanıtlayabileceği ve bir rapor kuralının dayandığı sorular. Yanıtlanana kadar kural doğrulanmamıştır; rapor sunulurken bunu belirtir.",
+     "items": []
+    },
+    {
+     "title": "Ne yapılır",
+     "text": "Soruyu gönderin, kimin ne zaman sorduğunu yazın ve yanıtı buraya kaydedin.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Kuruma sorular",
    "columns": [
@@ -430,22 +563,34 @@
     {
      "key": "question",
      "label": "Soru",
-     "numeric": false
+     "numeric": false,
+     "wide": "long"
     },
     {
      "key": "authority",
      "label": "Sorulan kurum",
-     "numeric": false
+     "numeric": false,
+     "phone": false,
+     "wide": "some",
+     "sort": {
+      "href": "?sort=authority",
+      "direction": null
+     }
     },
     {
      "key": "affects",
      "label": "Etkilediği rapor kuralı",
-     "numeric": false
+     "numeric": false,
+     "folded": true
     },
     {
      "key": "status",
      "label": "Durum",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "answer",
@@ -455,25 +600,26 @@
    ],
    "rows": [
     {
-     "key": "431294e2-02f2-4caa-9aed-0abc156a06ae",
+     "key": "33d9ba39-461a-48bb-b4b1-d48b3d759b97",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q1",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "virkestoff.mengde içindeki miktar, ürünün miktarı mı yoksa etken maddenin miktarı mı? styrke neyle çarpılır?",
+       "text": "virkestoff.mengde içindeki miktar, ürünün miktarı mı yoksa etken…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "virkestoff.mengde içindeki miktar, ürünün miktarı mı yoksa etken maddenin miktarı mı? styrke neyle çarpılır?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -516,40 +662,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "label": "Düzenle: Q1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/delete/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/delete/",
        "label": "Sil: Q1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "41dab990-da5e-4770-bb9b-299d97625796",
+     "key": "22cc22c4-b158-471a-8b2e-b1ac2d317a9a",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q10",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Karadaki bir araştırma sahası (annen produksjon, § 3 l) nasıl sınıflandırılır ve hangi yükümlülükler doğar?",
+       "text": "Karadaki bir araştırma sahası (annen produksjon, § 3 l) nasıl…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Karadaki bir araştırma sahası (annen produksjon, § 3 l) nasıl sınıflandırılır ve hangi yükümlülükler doğar?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -592,40 +745,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "label": "Düzenle: Q10",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/delete/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/delete/",
        "label": "Sil: Q10",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "b24f54f6-3a98-4c50-a530-79457663c3e1",
+     "key": "091e3db2-fbcd-479b-bc69-67bb76fc40fc",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q11",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Alp alabalığı, bit yükümlülüğü bakımından “laksefisk” sayılır mı (lakselusforskriften § 2)?",
+       "text": "Alp alabalığı, bit yükümlülüğü bakımından “laksefisk” sayılır mı…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Alp alabalığı, bit yükümlülüğü bakımından “laksefisk” sayılır mı (lakselusforskriften § 2)?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -668,40 +828,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "label": "Düzenle: Q11",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/delete/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/delete/",
        "label": "Sil: Q11",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "57347d0b-121e-4ab4-9f87-283688d57ca8",
+     "key": "77391943-3dc5-4af9-ada2-202faf3a77c7",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q12",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Ayın 7’si veya salı günü hafta sonuna ya da tatile denk gelirse kayar mı? 1 Ocak’ı içine alan bir hafta için hangi yıl geçerlidir?",
+       "text": "Ayın 7’si veya salı günü hafta sonuna ya da tatile denk gelirse kayar…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Ayın 7’si veya salı günü hafta sonuna ya da tatile denk gelirse kayar mı? 1 Ocak’ı içine alan bir hafta için hangi yıl geçerlidir?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -744,40 +911,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "label": "Düzenle: Q12",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/delete/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/delete/",
        "label": "Sil: Q12",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9cd61ac2-3953-48a4-a17e-dc88a7a630a7",
+     "key": "bb64ced5-2d27-473e-91ab-c4c63e759c24",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q2",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "FORBEHANDLING, BADEBEHANDLING ve ANNEN_BEHANDLING tanımları: bir enjeksiyon ANNEN_BEHANDLING midir, ilaçlı yem FORBEHANDLING midir?",
+       "text": "FORBEHANDLING, BADEBEHANDLING ve ANNEN_BEHANDLING tanımları: bir…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "FORBEHANDLING, BADEBEHANDLING ve ANNEN_BEHANDLING tanımları: bir enjeksiyon ANNEN_BEHANDLING midir, ilaçlı yem FORBEHANDLING midir?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -820,40 +994,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "label": "Düzenle: Q2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/delete/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/delete/",
        "label": "Sil: Q2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "a4fa8e87-a638-40cb-b7ec-c73638c97b91",
+     "key": "e3b7aa5a-9feb-48b8-b35a-f34100b414b6",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q3",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Settefisk: ay içinde boşaltılan bir birimin ay sonu sayısı nedir ve aynı karId iki tür için iki kez yer alabilir mi?",
+       "text": "Settefisk: ay içinde boşaltılan bir birimin ay sonu sayısı nedir ve…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Settefisk: ay içinde boşaltılan bir birimin ay sonu sayısı nedir ve aynı karId iki tür için iki kez yer alabilir mi?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -896,40 +1077,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "label": "Düzenle: Q3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/delete/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/delete/",
        "label": "Sil: Q3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "fbfe01d7-f328-4295-a63f-f24fbb62033d",
+     "key": "9f6b8a84-6de1-49a6-be35-a8b18cf5fe70",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q4",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Rensefisk: şirket dışına teslim edilen veya kesime gönderilen balıklar nereye yazılır (antallFlyttetUt mu, antallKanIkkeGjøresRedeFor mu)? Yem yalnızca temizleyici balık partilerinin mi, yoksa birimin bütün yemi mi?",
+       "text": "Rensefisk: şirket dışına teslim edilen veya kesime gönderilen…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Rensefisk: şirket dışına teslim edilen veya kesime gönderilen balıklar nereye yazılır (antallFlyttetUt mu, antallKanIkkeGjøresRedeFor mu)? Yem yalnızca temizleyici balık partilerinin mi, yoksa birimin bütün yemi mi?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -972,40 +1160,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "label": "Düzenle: Q4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/delete/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/delete/",
        "label": "Sil: Q4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "63d4fa12-3b15-411c-8f81-e513d5a1d7b1",
+     "key": "92f175e1-fa1b-4a4d-9383-ed09a06ce1c3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q5",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Planlı kesimi bildiren olarak bir çiftlik kabul edilir mi ve kilo canlı ağırlık mı, iç temizlenmiş ağırlık mı? Haftanın günü kesim günü anlamına mı gelir?",
+       "text": "Planlı kesimi bildiren olarak bir çiftlik kabul edilir mi ve kilo…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Planlı kesimi bildiren olarak bir çiftlik kabul edilir mi ve kilo canlı ağırlık mı, iç temizlenmiş ağırlık mı? Haftanın günü kesim günü anlamına mı gelir?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1048,40 +1243,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "label": "Düzenle: Q5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/delete/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/delete/",
        "label": "Sil: Q5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "032394a7-7c6b-4120-87a1-22d2014a63f1",
+     "key": "21213be0-63ef-4319-a227-3553109c0c61",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q6",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Driftsplan ve lakselusforskriften § 4 planı yalnızca Altinn 3 üzerinden mi sunulur, yoksa API üzerinden de mi? Geç kalmış bir 2027-28 planı hâlâ kabul edilir mi ve sonucu nedir?",
+       "text": "Driftsplan ve lakselusforskriften § 4 planı yalnızca Altinn 3…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Driftsplan ve lakselusforskriften § 4 planı yalnızca Altinn 3 üzerinden mi sunulur, yoksa API üzerinden de mi? Geç kalmış bir 2027-28 planı hâlâ kabul edilir mi ve sonucu nedir?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1124,40 +1326,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "label": "Düzenle: Q6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/delete/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/delete/",
        "label": "Sil: Q6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "70a4e718-fc4e-40b1-8598-c1803412d682",
+     "key": "a5501f8c-8575-4dc3-be11-2fca9d44db58",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q7",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Kara sahasının yıllık stoku ile kullanıma alınan veya boşaltılan saha bildirimleri bir formla mı, yoksa bir API üzerinden mi sunulur ve nereye?",
+       "text": "Kara sahasının yıllık stoku ile kullanıma alınan veya boşaltılan saha…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Kara sahasının yıllık stoku ile kullanıma alınan veya boşaltılan saha bildirimleri bir formla mı, yoksa bir API üzerinden mi sunulur ve nereye?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1200,40 +1409,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "label": "Düzenle: Q7",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/delete/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/delete/",
        "label": "Sil: Q7",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1728f1bc-921e-44e4-bc08-68616d6342e3",
+     "key": "5056d423-081e-41ec-ada6-a5c592d15ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q8",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Temizleyici balık damızlıklarının (stamfisk) yıllık raporu: form, son tarih ve sunma yolu.",
+       "text": "Temizleyici balık damızlıklarının (stamfisk) yıllık raporu: form, son…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Temizleyici balık damızlıklarının (stamfisk) yıllık raporu: form, son tarih ve sunma yolu."
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1276,40 +1492,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "label": "Düzenle: Q8",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/delete/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/delete/",
        "label": "Sil: Q8",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c5dbb354-6d32-42a9-b6ed-d4043641973a",
+     "key": "1b5e4083-5163-43ff-be8a-9cb50b621345",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q9",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Statsforvalter’e verilen yıllık rapor bizim iznimiz ve ilimiz için geçerli mi ve son tarihi nedir?",
+       "text": "Statsforvalter’e verilen yıllık rapor bizim iznimiz ve ilimiz için…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Statsforvalter’e verilen yıllık rapor bizim iznimiz ve ilimiz için geçerli mi ve son tarihi nedir?"
       },
       "authority": {
        "text": "Statsforvalteren",
@@ -1352,40 +1575,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "label": "Düzenle: Q9",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/delete/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/delete/",
        "label": "Sil: Q9",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "4267b0f0-f5ed-4974-8213-bfd3547791f4",
+     "key": "eb218227-06dd-4142-8d16-9b14e9cbb1de",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T1",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Nedeni bilinmeyen ya da nedeni stres, açlık, yamyamlık veya genetik olan ölü bir balık hangi kategoriye girer? Peki boylamada küçük, deforme ya da zayıf büyüdüğü için itlaf edilen bir balık?",
+       "text": "Nedeni bilinmeyen ya da nedeni stres, açlık, yamyamlık veya genetik…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Nedeni bilinmeyen ya da nedeni stres, açlık, yamyamlık veya genetik olan ölü bir balık hangi kategoriye girer? Peki boylamada küçük, deforme ya da zayıf büyüdüğü için itlaf edilen bir balık?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1398,12 +1628,13 @@
        ]
       },
       "affects": {
-       "text": "Ocak 2027’den itibaren aylık biyokütle: nedeni kategorilerde olmayan bir kayıp (LAW-1)",
+       "text": "Ocak 2027’den itibaren aylık biyokütle: nedeni kategorilerde olmayan…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Ocak 2027’den itibaren aylık biyokütle: nedeni kategorilerde olmayan bir kayıp (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1428,40 +1659,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "label": "Düzenle: T1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/delete/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/delete/",
        "label": "Sil: T1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c2a8b79e-84f0-4f0c-8174-770810ba623a",
+     "key": "4bd7e925-9f5b-449f-93a5-b17ab96fd7af",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T2",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Yeniden sayımda veya boşaltılan bir birimde eksik çıkan balıkları (önceden: tellefeil ve uforklarlig) ve kayıttan fazla bulunan balıkları çiftlik tap altında mı, yoksa başka bir yerde mi bildirir?",
+       "text": "Yeniden sayımda veya boşaltılan bir birimde eksik çıkan balıkları…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Yeniden sayımda veya boşaltılan bir birimde eksik çıkan balıkları (önceden: tellefeil ve uforklarlig) ve kayıttan fazla bulunan balıkları çiftlik tap altında mı, yoksa başka bir yerde mi bildirir?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1474,12 +1712,13 @@
        ]
       },
       "affects": {
-       "text": "Ocak 2027’den itibaren aylık biyokütle: sayım düzeltmeleri ve açıklanamayan balık (LAW-1)",
+       "text": "Ocak 2027’den itibaren aylık biyokütle: sayım düzeltmeleri ve…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Ocak 2027’den itibaren aylık biyokütle: sayım düzeltmeleri ve açıklanamayan balık (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1504,40 +1743,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "label": "Düzenle: T2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/delete/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/delete/",
        "label": "Sil: T2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "f253611e-9ef6-4142-a15c-fa0371621caa",
+     "key": "48cbdb36-d090-401a-b7e2-04c24f623ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T3",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Kesilip sonra imha edilen veya silaj yapılan bütün partiler, nedenleriyle birlikte “avliving” midir, yoksa “utkast slakteri” mi? Ocak 2027’den önceki formda “utkast” (antall kasserte fisk) mıdırlar?",
+       "text": "Kesilip sonra imha edilen veya silaj yapılan bütün partiler…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Kesilip sonra imha edilen veya silaj yapılan bütün partiler, nedenleriyle birlikte “avliving” midir, yoksa “utkast slakteri” mi? Ocak 2027’den önceki formda “utkast” (antall kasserte fisk) mıdırlar?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1580,40 +1826,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "label": "Düzenle: T3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/delete/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/delete/",
        "label": "Sil: T3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9f0d8041-df71-433e-8e45-6ae3f6a853d7",
+     "key": "9866eda7-b5c0-4e1e-837b-96b39ac1070e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T4",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Ocak 2027’den itibaren önceki aylık form (stok, hasat, yem), günlük kayıpların ve mevcutların yanında hâlâ sunulur mu, yoksa “tap” ve “beholdning” onun yerini mi alır?",
+       "text": "Ocak 2027’den itibaren önceki aylık form (stok, hasat, yem), günlük…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Ocak 2027’den itibaren önceki aylık form (stok, hasat, yem), günlük kayıpların ve mevcutların yanında hâlâ sunulur mu, yoksa “tap” ve “beholdning” onun yerini mi alır?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1656,40 +1909,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "label": "Düzenle: T4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/delete/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/delete/",
        "label": "Sil: T4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1f03a974-b632-46c8-a22e-5d1b5c4a5412",
+     "key": "6de1ef3c-06c4-4cee-b5f4-e73a29932745",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T5",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Kuluçkahaneler ve diğer kara sahaları ile bir deniz sahasının temizleyici balıkları da kayıpları ve mevcutları gün gün bildirir mi?",
+       "text": "Kuluçkahaneler ve diğer kara sahaları ile bir deniz sahasının…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Kuluçkahaneler ve diğer kara sahaları ile bir deniz sahasının temizleyici balıkları da kayıpları ve mevcutları gün gün bildirir mi?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1702,12 +1962,13 @@
        ]
       },
       "affects": {
-       "text": "Ocak 2027’den itibaren aylık biyokütle: kara sahaları, kuluçkahaneler ve temizleyici balık (LAW-1)",
+       "text": "Ocak 2027’den itibaren aylık biyokütle: kara sahaları, kuluçkahaneler…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Ocak 2027’den itibaren aylık biyokütle: kara sahaları, kuluçkahaneler ve temizleyici balık (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1732,40 +1993,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "label": "Düzenle: T5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/delete/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/delete/",
        "label": "Sil: T5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "e059bc5e-a625-4df0-ac50-bef2d5cd386d",
+     "key": "5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T6",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Bir günün ortalama ağırlığı, ay sonundaki biyokütle gibi, çiftliğin iki tartım arasındaki yemlemeden çıkardığı tahmin olabilir mi?",
+       "text": "Bir günün ortalama ağırlığı, ay sonundaki biyokütle gibi, çiftliğin…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Bir günün ortalama ağırlığı, ay sonundaki biyokütle gibi, çiftliğin iki tartım arasındaki yemlemeden çıkardığı tahmin olabilir mi?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1808,28 +2076,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "label": "Düzenle: T6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/delete/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/delete/",
        "label": "Sil: T6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "af5f954d-4f13-431c-98dd-ad18b5d0cfb3",
+     "key": "8e08518c-237c-4f8f-8da6-826e2d55478e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1884,28 +2158,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "label": "Düzenle: TQ1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/delete/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/delete/",
        "label": "Sil: TQ1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "aebfe35d-a497-44fd-ab09-c5e52273584b",
+     "key": "14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1962,22 +2242,29 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "label": "Düzenle: TQ2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/delete/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/delete/",
        "label": "Sil: TQ2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "authority"
      ]
     }
    ],
-   "actionsLabel": "İşlemler"
+   "actionsLabel": "İşlemler",
+   "moreLabel": "Diğer",
+   "openLabel": "Ayrıntılar"
   },
   "timeline": null,
   "empty": {
@@ -2013,6 +2300,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Yeni deney"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Ara: deneyler",
    "search": {
@@ -2046,7 +2340,8 @@
        "label": "Kapatıldı"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2059,11 +2354,12 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2076,90 +2372,211 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtreler",
-    "open": false,
-    "said": "",
+    "rest": "Filtreler",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Kaldır",
     "covered": "Durum: Tüm durumlar · Saha: Tüm sahalar · Balık türü: Tüm balık türleri"
    },
-   "submit": "Filtrele",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Yeni deney"
+   "sort": {
+    "name": "sort",
+    "label": "Sırala",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Olağan sıra"
+     },
+     {
+      "value": "experiment",
+      "label": "Deney ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Deney ↓"
+     },
+     {
+      "value": "status",
+      "label": "Durum ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Durum ↓"
+     },
+     {
+      "value": "site",
+      "label": "Saha ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Saha ↓"
+     },
+     {
+      "value": "species",
+      "label": "Balık türü ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Balık türü ↓"
+     },
+     {
+      "value": "day0",
+      "label": "0. gün ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "0. gün ↓"
+     },
+     {
+      "value": "days",
+      "label": "Günler ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Günler ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Gruplar ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Gruplar ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Tekrarlar ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Tekrarlar ↓"
+     }
+    ]
+   },
+   "submit": "Uygula",
+   "count": {
+    "text": "5 kaydın 4 tanesi gösteriliyor (1 tanesi filtre dışında)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Tek bir saha ve tek bir tür üzerinde deney: grupları, tekrarları ve her birinin ayrıldığı tanklar ve günler. Taslak tanklarını ayırır; başlatmak tasarımı sabitler ve rakamlar çiftliğin kendi kayıtlarından okunur."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Bu sayfa hakkında",
+   "parts": [
+    {
+     "title": "Deney nedir",
+     "text": "Tek sahada tek türle yapılan bir deneme: grupları, tekrarları ve her birine ayrılan tanklar ve günler.",
+     "items": []
+    },
+    {
+     "title": "Taslaktan başlatmaya",
+     "text": "Taslak, tanklarını ayırır. Başlatınca tasarımı kesinleşir. Rakamları çiftliğin kendi kayıtlarından okunur.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Deneyler",
    "columns": [
     {
      "key": "experiment",
      "label": "Deney",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Durum",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Saha",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Balık türü",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "0. gün",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Günler",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Gruplar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Tekrarlar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "31c5ebc8-f431-447e-8c1c-8eb99f653058",
+     "key": "c48dcfa0-b1e0-48f0-983d-767c2606c01e",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/view/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2230,21 +2647,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/",
        "label": "Düzenle: Test started trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2315,28 +2738,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "0b5c6e1d-bb33-40bf-92a2-f04bc70f9472",
+     "key": "7713ceaa-ae69-4e41-91b3-794e8642eddf",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/view/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2407,28 +2837,36 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/",
        "label": "Düzenle: Test light trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/delete/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/delete/",
        "label": "Sil: Test light trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2499,22 +2937,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "İşlemler"
+   "actionsLabel": "İşlemler",
+   "moreLabel": "Diğer",
+   "openLabel": "Ayrıntılar"
   },
   "timeline": null,
   "empty": {
@@ -2549,6 +2996,13 @@
      "current": false
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Yeni deney"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Ara: deneyler",
@@ -2588,7 +3042,8 @@
        "label": "Kapatıldı"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2601,11 +3056,12 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2618,90 +3074,211 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtreler",
-    "open": false,
-    "said": "",
+    "rest": "Filtreler",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Kaldır",
     "covered": "Durum: Tüm durumlar · Saha: Tüm sahalar · Balık türü: Tüm balık türleri"
    },
-   "submit": "Filtrele",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Yeni deney"
+   "sort": {
+    "name": "sort",
+    "label": "Sırala",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Olağan sıra"
+     },
+     {
+      "value": "experiment",
+      "label": "Deney ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Deney ↓"
+     },
+     {
+      "value": "status",
+      "label": "Durum ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Durum ↓"
+     },
+     {
+      "value": "site",
+      "label": "Saha ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Saha ↓"
+     },
+     {
+      "value": "species",
+      "label": "Balık türü ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Balık türü ↓"
+     },
+     {
+      "value": "day0",
+      "label": "0. gün ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "0. gün ↓"
+     },
+     {
+      "value": "days",
+      "label": "Günler ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Günler ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Gruplar ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Gruplar ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Tekrarlar ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Tekrarlar ↓"
+     }
+    ]
+   },
+   "submit": "Uygula",
+   "count": {
+    "text": "5 kaydın 2 tanesi gösteriliyor (3 tanesi filtre dışında)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Tek bir saha ve tek bir tür üzerinde deney: grupları, tekrarları ve her birinin ayrıldığı tanklar ve günler. Taslak tanklarını ayırır; başlatmak tasarımı sabitler ve rakamlar çiftliğin kendi kayıtlarından okunur."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Bu sayfa hakkında",
+   "parts": [
+    {
+     "title": "Deney nedir",
+     "text": "Tek sahada tek türle yapılan bir deneme: grupları, tekrarları ve her birine ayrılan tanklar ve günler.",
+     "items": []
+    },
+    {
+     "title": "Taslaktan başlatmaya",
+     "text": "Taslak, tanklarını ayırır. Başlatınca tasarımı kesinleşir. Rakamları çiftliğin kendi kayıtlarından okunur.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Deneyler",
    "columns": [
     {
      "key": "experiment",
      "label": "Deney",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Durum",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Saha",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Balık türü",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "0. gün",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Günler",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Gruplar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Tekrarlar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2772,28 +3349,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2864,22 +3448,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "İşlemler"
+   "actionsLabel": "İşlemler",
+   "moreLabel": "Diğer",
+   "openLabel": "Ayrıntılar"
   },
   "timeline": null,
   "empty": {
@@ -2914,6 +3507,13 @@
      "current": true
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Yeni deney"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Ara: deneyler",
@@ -2953,7 +3553,8 @@
        "label": "Kapatıldı"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2966,11 +3567,12 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2983,90 +3585,211 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtreler",
-    "open": false,
-    "said": "",
+    "rest": "Filtreler",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Kaldır",
     "covered": "Durum: Tüm durumlar · Saha: Tüm sahalar · Balık türü: Tüm balık türleri"
    },
-   "submit": "Filtrele",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Yeni deney"
+   "sort": {
+    "name": "sort",
+    "label": "Sırala",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Olağan sıra"
+     },
+     {
+      "value": "experiment",
+      "label": "Deney ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Deney ↓"
+     },
+     {
+      "value": "status",
+      "label": "Durum ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Durum ↓"
+     },
+     {
+      "value": "site",
+      "label": "Saha ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Saha ↓"
+     },
+     {
+      "value": "species",
+      "label": "Balık türü ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Balık türü ↓"
+     },
+     {
+      "value": "day0",
+      "label": "0. gün ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "0. gün ↓"
+     },
+     {
+      "value": "days",
+      "label": "Günler ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Günler ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Gruplar ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Gruplar ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Tekrarlar ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Tekrarlar ↓"
+     }
+    ]
+   },
+   "submit": "Uygula",
+   "count": {
+    "text": "5 kaydın 1 tanesi gösteriliyor (4 tanesi filtre dışında)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Tek bir saha ve tek bir tür üzerinde deney: grupları, tekrarları ve her birinin ayrıldığı tanklar ve günler. Taslak tanklarını ayırır; başlatmak tasarımı sabitler ve rakamlar çiftliğin kendi kayıtlarından okunur."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Bu sayfa hakkında",
+   "parts": [
+    {
+     "title": "Deney nedir",
+     "text": "Tek sahada tek türle yapılan bir deneme: grupları, tekrarları ve her birine ayrılan tanklar ve günler.",
+     "items": []
+    },
+    {
+     "title": "Taslaktan başlatmaya",
+     "text": "Taslak, tanklarını ayırır. Başlatınca tasarımı kesinleşir. Rakamları çiftliğin kendi kayıtlarından okunur.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Deneyler",
    "columns": [
     {
      "key": "experiment",
      "label": "Deney",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Durum",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Saha",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Balık türü",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "0. gün",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Günler",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Gruplar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Tekrarlar",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "a097b322-7f34-4869-a597-c85cf3a755ea",
+     "key": "9214e063-cd2c-432c-8d97-4024d74287e0",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/view/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -3142,22 +3865,32 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/",
        "label": "Düzenle: Test design kept",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Düzenle"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/delete/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/delete/",
        "label": "Sil: Test design kept",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Sil"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "İşlemler"
+   "actionsLabel": "İşlemler",
+   "moreLabel": "Diğer",
+   "openLabel": "Ayrıntılar"
   },
   "timeline": null,
   "empty": {

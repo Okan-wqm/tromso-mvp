@@ -13,6 +13,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import gettext
 
 from core.pagesays import says, unsaid
 
@@ -80,12 +82,12 @@ class WorldTestCase(TestCase):
     def before_each_look(self):
         """What a test puts back before each look's page is read (nothing here)."""
 
-    def assertDrawnByTheServer(self, old, new):
+    def assertDrawnByTheServer(self, old, new, **said):
         """A server-drawn page: the design system's plates (or its empty state), no classic table, all the classic page
-        says, no style attribute (the policy refuses it) and no link to the classic dialog."""
+        says, no style attribute (the policy refuses it) and no link to the classic dialog. `said`: as `unsaid` takes it."""
         self.assertRegex(new, r'class="ui-(plates|empty)"')
         self.assertNotIn('class="data-table', new)
-        self.assertEqual(unsaid(old, {}, new_html=new), [])
+        self.assertEqual(unsaid(old, {}, new_html=new, **said), [])
         main = main_of(new)
         self.assertIsNone(re.search(r'\sstyle=', main), 'no style attribute: the policy refuses it')
         self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'no link opens the classic dialog')
@@ -110,7 +112,6 @@ class ListPagesTests(WorldTestCase):
         Norwegian the bare word is found inside the longer label). The button's address is still compared exactly."""
         if route != 'tasks:taskseries_list' or language != 'tr':
             return ()
-        from django.utils import translation
         with translation.override(language):
             return (translation.gettext('Delete'),)
 
@@ -196,7 +197,9 @@ class TasksPageTests(WorldTestCase):
         for name, query in views.items():
             for language in LANGUAGES:
                 with self.subTest(view=name, language=language):
-                    self.assertDrawnByTheServer(*self.pages('tasks:task_list', query, language))
+                    with translation.override(language):        # a list's main action is called the same on every list
+                        new_task = {gettext('New task'): gettext('Add %(name)s') % {'name': gettext('task')}}
+                    self.assertDrawnByTheServer(*self.pages('tasks:task_list', query, language), said_as=new_task)
 
     def test_the_drawer_posts_to_the_tasks_own_addresses_and_comes_back(self):
         from tasks.models import Task
@@ -246,7 +249,10 @@ class StoragePageTests(WorldTestCase):
         for query in queries:
             for language in LANGUAGES:
                 with self.subTest(query=query, language=language):
-                    self.assertDrawnByTheServer(*self.pages('inventory:storage', query, language))
+                    old, new = self.pages('inventory:storage', query, language)
+                    # the classic tab without a count offers it in its toolbar and again under "none yet"; now once, in the head
+                    count = {each for kind, each in says(old) if kind == 'href' and each.startswith(reverse('inventory:count'))}
+                    self.assertDrawnByTheServer(old, new, once=count)
 
     def test_the_overview_warns_of_low_stock_and_the_expiring_lot(self):
         new = self.pages('inventory:storage')[1]

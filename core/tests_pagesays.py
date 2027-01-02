@@ -74,6 +74,15 @@ class SaysTests(FrozenClock, SimpleTestCase):
         self.assertEqual(unsaid(old, page('Unit: TT-01 · Hall A', 'Open only', submit='')), [('text', 'Filtrer'), line, void])
         self.assertEqual(unsaid(old, {}), [('text', 'Filtrer'), line, void])
 
+        # one the server draws
+        from django.template.loader import render_to_string
+
+        def drawn(*chips):
+            fold = {'label': 'Filters', 'rest': None, 'takeOff': 'Take off', 'chips': [{'label': each, 'href': href} for each, href in chips]}
+            return f"<main>{render_to_string('ui/_toolbar.html', {'form': '', 'fold': fold})}</main>"
+        self.assertEqual(unsaid(old, {}, new_html=drawn(('Unit: TT-01 · Hall A', '?'), ('Open only', None))), [void])
+        self.assertEqual(unsaid(old, {}, new_html=drawn(('Open only', '?'))), [line, void])
+
     def test_a_dropped_column_link_or_repeated_figure_is_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},
                    'columns': ['Location'],

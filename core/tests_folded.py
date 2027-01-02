@@ -175,7 +175,7 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
                 # a filter in force is a chip, in sight whether the button is open or not; one the address sets can be taken off
                 fold, = (each['fold'] for each in toolbars)
                 found.append((True, any(chip['href'] for chip in fold['chips']), fold['label'], ' · '.join(chip['label'] for chip in fold['chips']), fold['covered']))
-            elif page is new and (drawn := BAR.findall(main)):
+            elif drawn := BAR.findall(main):                # (a page whose classic look is this one too: what opens most)
                 label, = drawn
                 chips = ''.join(re.findall(r'<ul class="ui-in-force">.*?</ul>', main, re.DOTALL))
                 found.append((True, 'href=' in chips, label, unescape(' · '.join(one or other for one, other in CHIP.findall(chips.replace('ui-in-force-clear', '')))),
@@ -186,7 +186,7 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
             else:
                 found.append((False, False, '', '', ''))
         main = old[old.index('<main'):old.index('</main>')]
-        body = main[main.index('<details class="ui-filters"'):] if found[0][0] else ''
+        body = main[re.search(r'<details class="ui-filters"|<div class="ui-toolbar ui-list-bar"', main).start():] if found[0][0] else ''
         return found, folded.read(body[:body.index('</form>')] if '</form>' in body else body)
 
     def test_every_page_of_the_menu_has_the_same_button_in_both_looks_and_opens_it_for_a_filter_set(self):

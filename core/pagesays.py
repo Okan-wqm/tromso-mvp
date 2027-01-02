@@ -141,6 +141,8 @@ ALL_OF_THEM = r'<a class="button button-ghost" href="{}" data-modal-close>.*?</a
 # (core.listprops.bar) a button of its own (`submit`) and a chip for each, which takes it off
 SENDS = re.compile(r'<button type="submit"[^>]*>([^<]*)</button>')
 IN_FORCE = re.compile(r'<p class="ui-filters-said">([^<]*)</p>')
+DRAWN_TOOLBAR = '<div class="ui-toolbar ui-list-bar">'
+DRAWN_CHIP = re.compile(r'<li>(?:<a href="[^"]*" title="[^"]*"><span class="sr-only">[^<]*</span>([^<]*)|<span>([^<]*)</span>)')
 
 
 def _toolbars(payload):
@@ -157,19 +159,24 @@ def _toolbars(payload):
                 yield from _toolbars(each)
 
 
-def _filters_said(old_html, payload):
-    """The old page without its filters' button and without its line of what is in force, when a toolbar of the new one has its own
-    button and every filter of that line as a chip; the filters themselves are compared as every control is."""
+def _filters_said(old_html, payload, new_html=None):
+    """The old page without its filters' button and without its line of what is in force, when a toolbar of the new one (an island's,
+    or one the server draws: templates/ui/_toolbar.html) has its own button and every filter of that line as a chip; the filters
+    themselves are compared as every control is."""
     from django.conf import settings
     from django.utils.translation import gettext, override
     toolbars = [each for each in _toolbars(payload) if each['submit']]
-    if not toolbars:
+    drawn = DRAWN_TOOLBAR in (new_html or '')
+    if not toolbars and not drawn:
         return old_html
     words = set()
     for code, _name in settings.LANGUAGES:
         with override(code):
             words.add(gettext('Filter'))
-    chips = sorted((chip['label'] for each in toolbars for chip in (each['fold'] or {}).get('chips') or ()), key=len, reverse=True)
+    chips = [chip['label'] for each in toolbars for chip in (each['fold'] or {}).get('chips') or ()]
+    if drawn:
+        chips += [html.unescape(one or other) for one, other in DRAWN_CHIP.findall(new_html)]
+    chips.sort(key=len, reverse=True)
 
     def in_chips(found):
         left = html.unescape(found[1])
@@ -198,7 +205,7 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
         old_html = ALARM_STATE.sub('', old_html)
     if new_html is not None and (back := WAY_BACK.search(new_html)):
         old_html = re.sub(ALL_OF_THEM.format(re.escape(back.group(1))), '', old_html, flags=re.S)
-    old_html = _filters_said(old_html, payload)
+    old_html = _filters_said(old_html, payload, new_html)
     carried = strings(payload) + ([value for _kind, value in says(new_html)] if new_html is not None else [])
     left = Counter(carried)
     # a control's name is carried as a value of the payload (a widget's name) or a control of the new page's own markup,

@@ -74,9 +74,9 @@ class WaterLimitResource(Resource):
             nitrite = any(parameter.code == 'nitrite_n_mg_l' for entry in missing for parameter in entry.parameters)
             notices.append(L.notice('missing', 'warning', ngettext(
                 '%(count)s kind of fish with a value no limit judges', '%(count)s kinds of fish with a value no limit judges', len(missing))
-                % {'count': len(missing)} + '.', detail=' '.join([_(
+                % {'count': len(missing)} + '.', detail=' '.join([str(_(
                     'These fish are kept today, and no limit judges these values for them: their water does '
-                    'not read OK while it has such a value. Add the limits your vet or guideline gives.'),
+                    'not read OK while it has such a value. Add the limits your vet or guideline gives.')),
                     *([str(starts.NITRITE)] if nitrite else [])]),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')

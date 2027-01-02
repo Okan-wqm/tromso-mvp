@@ -4000,11 +4000,11 @@ msgstr "%(date)s tarihinde %(weight)s tartıldı"
 
 #, python-format
 msgid "%(what)s, %(percent)s %% (critical above %(limit)s %%)"
-msgstr "%(what)s, %% %(percent)s (%% %(limit)s üstü kritik)"
+msgstr "%(what)s, %%%(percent)s (%%%(limit)s üstü kritik)"
 
 #, python-format
 msgid "%(what)s, %(percent)s %% (raised above %(limit)s %%)"
-msgstr "%(what)s, %% %(percent)s (%% %(limit)s üstü artmış)"
+msgstr "%(what)s, %%%(percent)s (%%%(limit)s üstü artmış)"
 
 #, python-format
 msgid "%(when)s (%(here)s on the clock of %(unit)s)"
@@ -13073,11 +13073,11 @@ msgid ""
 "(akvakulturdriftsforskriften § 4 no. 8 and § 44) and does not say which figure to file (question "
 "%(question)s): ask Fiskeridirektoratet, or weigh the fish near the month’s end."
 msgstr ""
-"Ay sonundan önceki %(days)d günde tartılan balıklar o tartımla bildirilir: %(filed)s kg. O günden"
-" beri yedikleriyle yaklaşık %(now)s kg gelirler; yoğunluk ve izin verilen biyokütle bunu okur. "
-"Yönetmelik herhangi bir andaki canlı balığı sorar (akvakulturdriftsforskriften § 4 no. 8 ve § 44)"
-" ve hangi rakamın bildirileceğini söylemez (soru %(question)s): Fiskeridirektoratet’e sorun ya da"
-" balıkları ay sonuna yakın tartın."
+"Ay sonundan önceki %(days)d günde tartılan balıklar rapora o tartımla yazılır: %(filed)s kg. O "
+"günden beri yedikleriyle yaklaşık %(now)s kg gelirler; yoğunluk ve izin verilen biyokütle bunu "
+"okur. Yönetmelik herhangi bir andaki canlı balığı sorar (akvakulturdriftsforskriften § 4 no. 8 ve"
+" § 44) ve hangi rakamın sunulacağını söylemez (soru %(question)s): Fiskeridirektoratet’e sorun ya"
+" da balıkları ay sonuna yakın tartın."
 
 msgid "Fish weight"
 msgstr "Balık ağırlığı"
@@ -16974,12 +16974,12 @@ msgid ""
 "Mattilsynet is told at once of what had serious consequences for the fish: many of them dead, "
 "weakened or hurt, by disease, handling, a treatment, the water or a failure, whether or not the "
 "cause is known, and of a slow worsening too (akvakulturdriftsforskriften § 14). Yes puts it first"
-" on the overviews until the notice is filed."
+" on the overviews until the notice is recorded."
 msgstr ""
 "Balıklar için ciddi sonuçları olan her olay Mattilsynet’e hemen bildirilir: hastalık, elleçleme, "
 "tedavi, su ya da arıza yüzünden çok sayıda balığın ölmesi, zayıflaması ya da yaralanması, nedeni "
 "bilinsin bilinmesin, yavaş kötüleşme de dahil (akvakulturdriftsforskriften § 14). Evet, bildirim "
-"yapılana kadar olayı genel bakışlarda en üste koyar."
+"kaydedilene kadar olayı genel bakışlarda en üste koyar."
 
 msgid "Mattilsynet notified at"
 msgstr "Mattilsynet’e bildirim zamanı"
@@ -21837,7 +21837,7 @@ msgstr ""
 "Bir günde artmış: Mattilsynet, “Helsebesøk ved mistanke om sykdom” (24.05.2023): 0,5 kg üstü "
 "balık bulunan bir kafes ya da tankta 0,25 ‰ üstü. 7 günde: böyle yedi gün. Bir günde kritik: "
 "artışın on katı, programın kendi sayısı. 7 günde kritik: kafesin tümünün itlafının "
-"değerlendirildiği 1 % (Mattilsynet, itiraz 2025/119130)."
+"değerlendirildiği %1 (Mattilsynet, itiraz 2025/119130)."
 
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
@@ -21850,7 +21850,7 @@ msgstr ""
 "Bir günde artmış: Mattilsynet, “Helsebesøk ved mistanke om sykdom” (24.05.2023): 0,5 kg altı "
 "balık bulunan bir kafes ya da tankta 0,5 ‰ üstü. 7 günde: böyle yedi gün. Bir günde kritik: "
 "artışın on katı, programın kendi sayısı. 7 günde kritik: kafesin tümünün itlafının "
-"değerlendirildiği 1 % (Mattilsynet, itiraz 2025/119130)."
+"değerlendirildiği %1 (Mattilsynet, itiraz 2025/119130)."
 
 msgid "Ran out"
 msgstr "Süresi doldu"

@@ -229,7 +229,7 @@ class HealthEventForm(TabbedForm):
             'serious_welfare': _('Mattilsynet is told at once of what had serious consequences for the fish: many of them dead, '
                                  'weakened or hurt, by disease, handling, a treatment, the water or a failure, whether or not the '
                                  'cause is known, and of a slow worsening too (akvakulturdriftsforskriften § 14). Yes puts it '
-                                 'first on the overviews until the notice is filed.'),
+                                 'first on the overviews until the notice is recorded.'),
             'lab': _('A supplier of laboratory analyses.'),
         }
 

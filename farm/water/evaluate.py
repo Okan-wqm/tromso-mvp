@@ -27,6 +27,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from . import freshness
+from .parameters import SAME_QUANTITY
 
 # The water type of a limit row for any water (farm.models.water.WaterLimit).
 ANY_WATER = 'any'
@@ -146,10 +147,17 @@ def _suits(row, least, most):
             and (row.min_weight_g is None or most is None or most >= row.min_weight_g))
 
 
+def _beside(row, first, least, most):
+    """Whether some weight from `least` to `most` g in the range of `row` is not in the range of `first`."""
+    from_g, upper = max(least or 0, row.min_weight_g or 0), first.max_weight_g
+    return from_g < (first.min_weight_g or 0) or (
+        upper is not None and (most is None or most >= upper) and _suits(row, max(least or 0, upper), most))
+
+
 def _cover(rows, least, most):
-    """Whether every weight from `least` to `most` g is in the range of one of `rows`, in the order of their lower weights."""
+    """Whether every weight from `least` to `most` g is in the range of one of `rows`."""
     reached = least or 0
-    for row in rows:
+    for row in sorted(rows, key=lambda row: row.min_weight_g or 0):
         if (row.min_weight_g or 0) > reached:
             return False
         if row.max_weight_g is None:
@@ -181,30 +189,41 @@ class Limits:
     def judging(self, parameter, fish):
         """THE rows that judge `parameter` for the fish of an Exposure, strictest to win (`assess`): for eggs and alevins the row of each
         stage they may be in, for fish that feed the row of every weight they may have; the species' own for a stage or a weight that
-        has none, so what is not set for a stage is judged as it was before there were stages."""
+        has none, so what is not set for a stage is judged as it was before there were stages. The oxygen is one quantity: a row of the
+        stage in its other unit is the stage's (it judges the value there, read.Context.judge), and the species' own stays out."""
         fish = Exposure(*fish)
         if (parameter, fish) in self._judging:
             return self._judging[(parameter, fish)]
         species_id, water_type = fish.species_id, fish.water_type
-        own = self.applying(species_id, parameter, water_type)
+        own, other = self.applying(species_id, parameter, water_type), SAME_QUANTITY.get(parameter)
         if fish.young:
-            found = [self.applying(species_id, parameter, water_type, stage) or own for stage in fish.young]
+            found = [self.applying(species_id, parameter, water_type, stage)
+                     or (None if other and self.applying(species_id, other, water_type, stage) else own) for stage in fish.young]
         else:
-            rows = [self.applying(species_id, parameter, water_type, stage)
-                    for stage in self.weighed.get((species_id, parameter), ())]
-            found = sorted((row for row in rows if row is not None and _suits(row, fish.least, fish.most)),
-                           key=lambda row: (row.min_weight_g or 0, row.stage))
-            if not _cover(found, fish.least, fish.most):
+            found = self._of_weight(parameter, fish)
+            if not _cover([*found, *(self._of_weight(other, fish) if other else ())], fish.least, fish.most):
                 found.append(own)
         rows = self._judging[(parameter, fish)] = [row for at, row in enumerate(found) if row is not None and row not in found[:at]]
         return rows
 
-    def borrowed(self, parameter, exposures, other=None):
-        """Whether eggs or alevins among `exposures` are judged by the species' own row, which is the grown fish's, as they have none of
-        their own (nor for `other`, the quantity in its other unit): said beside the status (read.PointWater.why_borrowed)."""
-        return any(self.applying(fish.species_id, parameter, fish.water_type) is not None
-                   and not any(self.applying(fish.species_id, code, fish.water_type, stage) for code in (parameter, other) if code)
-                   for fish in starmap(Exposure, exposures) for stage in fish.young)
+    def _of_weight(self, parameter, fish):
+        """The rows by weight of `parameter` for every weight the fish may have, in the order of their weights: of a stage the row for the
+        water type, and the one for any water only for a weight that one is not for."""
+        found = []
+        for stage in self.weighed.get((fish.species_id, parameter), ()):
+            rows = [row for row in (self.rows.get((fish.species_id, parameter, kind, stage)) for kind in (fish.water_type, ANY_WATER))
+                    if row is not None and _suits(row, fish.least, fish.most)]
+            found += rows[:1] + [row for row in rows[1:] if _beside(row, rows[0], fish.least, fish.most)]
+        return sorted(found, key=lambda row: (row.min_weight_g or 0, row.stage))
+
+    def borrowed(self, parameter, exposures):
+        """The stages (`EGGS_ALEVINS`, in their order) of eggs or alevins among `exposures` that the species' own row judges, which is the
+        grown fish's, as no row is set for them: said beside the status (read.PointWater.why_borrowed)."""
+        other = SAME_QUANTITY.get(parameter)
+        lack = {stage for fish in starmap(Exposure, exposures) for stage in fish.young
+                if self.applying(fish.species_id, parameter, fish.water_type) is not None
+                and not any(self.applying(fish.species_id, code, fish.water_type, stage) for code in (parameter, other) if code)}
+        return tuple(stage for stage in EGGS_ALEVINS if stage in lack)
 
     def rows_for(self, parameter, exposures):
         """The rows that judge `parameter` for the fish of `exposures`, each once: what `assess` and `assess_range` judge

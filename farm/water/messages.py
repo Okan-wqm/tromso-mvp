@@ -265,10 +265,14 @@ def point_said(status, old, not_judged, borrowed=False):
     return str(Status(status).label)
 
 
-def borrowed(readings):
-    """What a page says of eggs or alevins that the species' own limits judge (read.PointWater.why_borrowed)."""
-    return _('Eggs or alevins in the unit: %(values)s judged by the limits of grown fish, as none are set for eggs and alevins. '
-             'Eggs and alevins need limits of their own: ask your vet.') % {'values': ', '.join(str(reading.parameter.label) for reading in readings)}
+def borrowed(readings, stages):
+    """What a page says of eggs or alevins that the species' own limits judge (read.PointWater.why_borrowed): the values and the stages
+    (evaluate.EGGS_ALEVINS) that have no limit of their own."""
+    from farm.models.water import FishStage         # (which reads this package's parameters)
+    return _('Eggs or alevins in the unit: %(values)s judged by the limits of grown fish. No limit is set for: %(stages)s. '
+             'They need limits of their own: ask your vet.') % {
+        'values': ', '.join(str(reading.parameter.label) for reading in readings),
+        'stages': ', '.join(str(FishStage(stage).label) for stage in stages)}
 
 
 def not_judged(reading, why, moment=None):

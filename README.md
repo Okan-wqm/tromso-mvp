@@ -3048,19 +3048,23 @@ are in the bug document, not in the database).
 
 **A limit can be for one life stage** (2027-01-02; the finding: eggs at 10 °C read "OK" by a limit of 18 °C that was set for the grown fish).
 A row without a stage is the species' own and judges every fish that has no row for its stage, as before; a row for a stage wins over it
-for the fish of that stage (`Limits.judging`, the one place that picks the rows; the row for the water type wins within a stage). Which
-fish are of which stage is what the farm has recorded anyway (`farm/water/stages.py`):
-- **eggs and alevins**: a batch stocked as eggs, or as larvae (alevins), until its first recorded feeding, or until its fish average a
-  gram, which no egg or alevin of any species weighs (an opening balance of fish stocked as eggs long ago). The day of hatching is not
-  recorded, so a batch stocked as eggs is judged by both rows;
+for the fish of that stage (`Limits.judging`, the one place that picks the rows; within a stage the row for the water type wins for the
+weights it is for). Which fish are of which stage is what the farm has recorded anyway (`farm/water/stages.py`):
+- **eggs and alevins**: the fish of a batch stocked as eggs, or as larvae (alevins), until their first recorded feeding, or until they
+  average a gram, which no egg or alevin of any species weighs (an opening balance of fish stocked as eggs long ago). The feeding is
+  **per unit and batch**: one in the start-feeding tank says nothing of the alevins still in the trays, and fish that are moved take with
+  them whether they were fed. Fed and unfed fish of one batch put together are judged as both. Fish moved on the very day of the first
+  feeding may have left before it, so they stay young where they come to. The day of hatching is not recorded, so a batch stocked as eggs
+  is judged by both rows;
 - **fry, parr, smolt and post-smolt, on-growing**: by the average weight in the unit that day, from the stock ledger, and the weights the
   row itself gives (from, up to but not including). Where two stages meet is the farm's to say, so the product gives an example and sets
-  none. A weight measured longer ago than the farm's own "Weigh now" (Platform settings › Feeding) is a least weight: fish only grow, so
-  every row above it counts too. The feed-based estimate is not used: it reads the water's temperature, and a limit must not hang on
+  none. A weight so old that the pages say "Weigh soon" (the farm's days, Platform settings › Feeding) is a least weight: fish only grow,
+  so every row above it counts too. The feed-based estimate is not used: it reads the water's temperature, and a limit must not hang on
   what it judges. An unknown weight is judged by every row.
 
 Where several rows apply (two batches, hatched or not, weights that overlap, an old weight) the strictest decides, and the species' own
-counts beside them for whatever none of them covers, so a stage nobody set is never judged by nothing. Every reader of a limit gets the
+counts beside them for whatever none of them covers, so a stage nobody set is never judged by nothing. An oxygen limit of the stage in
+either unit (mg/L or %) is the stage's: the species' own in the other unit does not judge those fish as well. Every reader of a limit gets the
 same rows: the status, the history (by the stage of that day), the curves' bands, the calculator's limits, the calculated CO₂, the cards,
 the alarms, the effect of a limit and the meal board. The sensors' own rules (Sensors › Alarm rules) hold the numbers set in them and read no
 water limit. **Eggs or alevins judged by the species' own limits are said so**: an OK reads "OK, by the limits of grown fish", the water

@@ -81,10 +81,34 @@ class WhichRowTests(SimpleTestCase):
         limits = Limits([self.own, self.eggs])
         young = Exposure(1, 'freshwater', young=EGGS_ALEVINS)
         self.assertEqual(limits.judging(TEMP, young), [self.eggs, self.own])
-        self.assertTrue(limits.borrowed(TEMP, [young]))
+        self.assertEqual(limits.borrowed(TEMP, [young]), ('alevins',))
         self.assertFalse(self.limits.borrowed(TEMP, [young]))
         self.assertFalse(limits.borrowed(TEMP, [Exposure(1, 'freshwater', least=D(3), most=D(3))]))      # grown fish: nothing to say
         self.assertEqual(Limits([self.parr]).uncovered(TEMP, [young]), (1,))
+
+    def test_the_row_for_any_water_judges_the_weights_the_water_types_row_is_not_for(self):
+        """The check of 2027-01-02, 6: fry up to 2 g have a row for fresh water, fish of 3 g were judged by the species' own 18."""
+        fresh = row(stage='fry', water_type='freshwater', high=2, critical_high=13)
+        limits = Limits([self.own, self.fry, self.parr, fresh])
+        for least, most, expected in (('3', '3', [self.fry]), ('1', '1', [fresh]), ('2', '2', [self.fry]), ('1', '4', [self.fry, fresh]),
+                                      ('1', None, [self.fry, fresh, self.parr, self.own]), ('0.1', '0.1', [fresh])):
+            with self.subTest(least, most=most):
+                found = self.rows(least=D(least), most=None if most is None else D(most), limits=limits)
+                self.assertCountEqual(found, expected)
+        whole = row(stage='fry', water_type='freshwater', low='0.2', high=5, critical_high=15)
+        self.assertEqual(self.rows(least=D(1), limits=Limits([self.fry, whole])), [whole])              # it is for each of its weights
+
+    def test_a_row_of_the_stage_in_the_other_oxygen_unit_leaves_the_species_own_out(self):
+        own, eggs = row(parameter=O2, critical_low=9), row(parameter=O2_PCT, stage='eggs', critical_low=60)
+        fry = row(parameter=O2_PCT, stage='fry', high=5, critical_low=70)
+        limits = Limits([own, eggs, fry])
+        young = Exposure(1, 'freshwater', young=EGGS_ALEVINS)
+        self.assertEqual((limits.judging(O2, young), limits.judging(O2_PCT, young)), ([own], [eggs]))   # the alevins have none
+        self.assertEqual(limits.borrowed(O2, [young]), ('alevins',))
+        for fish, expected in ((Exposure(1, 'freshwater', young=('eggs',)), []), (Exposure(1, 'freshwater', least=D(3), most=D(3)), []),
+                               (Exposure(1, 'freshwater', least=D(6), most=D(6)), [own])):
+            with self.subTest(fish):
+                self.assertEqual(limits.judging(O2, fish), expected)
 
 
 class StageCase(WaterTestCase):
@@ -101,6 +125,10 @@ class StageCase(WaterTestCase):
     def eggs(self, unit=None, days_ago=10, **fields):
         return stock_fish(self.user, unit or self.t1, 20000, '0.15', days_ago, species=self.salmon,
                           **{'input_stage': 'eggs', **fields})
+
+    def move(self, batch, source, target, count, days_ago):
+        stock.record_transfer(self.user, source=source, batch=batch, day=self.now.date() - timedelta(days=days_ago),
+                              legs=[(target, count)], reason='density')
 
     def feed(self, unit=None, days_ago=0):
         if not self.user.groups.filter(name='Feeder').exists():
@@ -128,8 +156,8 @@ class EggsTests(StageCase):
         for stage in ('', 'eggs', 'alevins'):
             self.staged(stage, O2, critical_low=6)
         self.sample(temperature_c=10, oxygen_mg_l=9)
-        said = ('Eggs or alevins in the unit: Temperature (°C) judged by the limits of grown fish, as none are set for eggs and alevins. '
-                'Eggs and alevins need limits of their own: ask your vet.')
+        said = ('Eggs or alevins in the unit: Temperature (°C) judged by the limits of grown fish. No limit is set for: Eggs, Alevins (yolk sac). '
+                'They need limits of their own: ask your vet.')
         self.assertEqual(self.unit_water().why_borrowed, [said])
         self.assertEqual(self.unit_water().said, 'OK, by the limits of grown fish')
         for look in ('classic', 'next'):
@@ -137,7 +165,8 @@ class EggsTests(StageCase):
                 with self.subTest(name, look=look):
                     self.assertContains(self.client.get(reverse(name), {**asked, 'ui': look}), 'judged by the limits of grown fish')
         self.staged('eggs', critical_high=12)
-        self.assertEqual(len(self.unit_water().why_borrowed), 1)                # hatched or not is not known: the alevins have none
+        # hatched or not is not known: the alevins have none, and only they are named
+        self.assertEqual(self.unit_water().why_borrowed, [said.replace('Eggs, Alevins', 'Alevins')])
         self.staged('alevins', critical_high=12)
         self.assertEqual((self.unit_water().why_borrowed, self.unit_water().said), ([], 'OK'))
 
@@ -173,6 +202,81 @@ class EggsTests(StageCase):
         self.staged('eggs', critical_high=8)
         self.sample(temperature_c=10)
         self.assertEqual(self.status(), Status.CRITICAL)
+
+    def young_limits(self, **bounds):
+        for stage in ('eggs', 'alevins'):
+            self.staged(stage, **(bounds or {'critical_high': '9.5'}))
+
+    def test_a_feeding_in_one_unit_says_nothing_of_the_fish_still_in_another(self):
+        """The check of 2027-01-02, 1: half the batch moved to a start-feeding tank and fed there, the eggs left in the trays at 12 °C read OK."""
+        batch = self.eggs(days_ago=30)
+        self.move(batch, self.t1, self.t2, 10000, days_ago=20)
+        self.young_limits()
+        for unit in (self.t1, self.t2):
+            self.sample(unit, temperature_c=12)
+        self.assertEqual((self.status(), self.status(unit=self.t2)), (Status.CRITICAL, Status.CRITICAL))
+        self.feed(self.t2, days_ago=1)
+        self.assertEqual((self.status(), self.status(unit=self.t2)), (Status.CRITICAL, Status.OK))
+
+    def test_fish_take_with_them_whether_they_were_fed(self):
+        """Fed in the tank they leave: not young in the next, which has no feeding of its own yet. Unfed: young there, whatever its fish ate
+        before they came, and until they are fed there."""
+        t3 = make_unit('T-03', self.hall, system=self.ras)
+        fed, unfed = self.eggs(days_ago=30), self.eggs(self.t2, days_ago=30)
+        self.young_limits()
+        self.feed(days_ago=12)
+        self.move(fed, self.t1, t3, 20000, days_ago=10)
+        self.sample(t3, temperature_c=12)
+        self.assertEqual(self.status(unit=t3), Status.OK)
+        self.move(unfed, self.t2, self.t1, 20000, days_ago=8)
+        self.sample(temperature_c=12)
+        self.assertEqual(self.status(), Status.CRITICAL)
+        self.feed(days_ago=3)
+        self.assertEqual(self.status(), Status.OK)
+
+    def test_fed_and_unfed_fish_of_one_batch_together_are_judged_as_both(self):
+        batch = self.eggs(days_ago=30)
+        self.move(batch, self.t1, self.t2, 10000, days_ago=20)
+        self.young_limits()
+        self.staged('fry', low='0.1', high=5, critical_low=7)
+        self.feed(days_ago=10)
+        self.move(batch, self.t2, self.t1, 10000, days_ago=5)            # those of T-02 were never fed
+        for hours, celsius, expected in ((3, 12, Status.CRITICAL), (2, 6, Status.CRITICAL), (1, 8, Status.OK)):
+            with self.subTest(celsius):
+                self.sample(hours=hours, temperature_c=celsius)
+                self.assertEqual(self.status(), expected)
+
+    def test_fish_moved_on_the_day_of_the_first_feeding_may_have_left_before_it(self):
+        batch = self.eggs(days_ago=30)
+        self.young_limits()
+        self.move(batch, self.t1, self.t2, 10000, days_ago=10)
+        self.feed(days_ago=10)
+        for unit in (self.t1, self.t2):
+            self.sample(unit, temperature_c=12)
+        self.assertEqual((self.status(), self.status(unit=self.t2)), (Status.OK, Status.CRITICAL))
+
+    def test_a_voided_feeding_makes_them_young_again(self):
+        self.eggs(days_ago=30)
+        self.young_limits()
+        record = self.feed(days_ago=2)
+        self.sample(temperature_c=12)
+        self.assertEqual(self.status(), Status.OK)
+        self.user.groups.add(role('Feeding keeper', 'delete_feedingrecord'))
+        feeding.void_feeding(self.user, record, 'the wrong tank')
+        self.assertEqual(self.status(), Status.CRITICAL)
+
+    def test_as_many_statements_for_many_units_of_eggs_as_for_one(self):
+        units = [make_unit(f'T-1{number}', self.hall, system=self.ras) for number in range(5)]
+        for unit in units:
+            self.move(self.eggs(unit, days_ago=30), unit, self.t2, 5000, days_ago=20)
+            self.sample(unit, temperature_c=10)
+
+        def asked(units):
+            with CaptureQueriesContext(connection) as queries:
+                read.unit_water(units)
+            return len(queries)
+        self.young_limits()
+        self.assertEqual(asked(units), asked(units[:1]))
 
     def test_fish_of_a_gram_are_past_the_yolk_whatever_was_recorded(self):
         """An opening balance of fish stocked as eggs years ago, or a farm that weighs its fish and records no feed."""
@@ -210,10 +314,11 @@ class WeightTests(StageCase):
         self.assertEqual(bands_of(read.limits_now(self.t1))[O2], {'critical_low': 8.0})
 
     def test_a_weight_measured_long_ago_counts_as_a_least_one(self):
-        """Weighed longer ago than the farm's own "Weigh now": the fish may have grown past the row, so what comes after it counts too."""
+        """Weighed so long ago that the pages say "Weigh soon" (the check of 2027-01-02, 9: 28 days counted as today): the fish may have
+        grown past the row, so what comes after it counts too."""
         self.staged('parr', O2, low=5, high=100, critical_low=5)
         self.staged('smolt', O2, low=100, high=1000, critical_low=7)
-        _soon, days = platform.weigh_days()
+        days, _now = platform.weigh_days()
         stock_fish(self.user, self.t1, 1000, '50', days_ago=days, species=self.salmon)
         stock_fish(self.user, self.t2, 1000, '50', days_ago=days + 1, species=self.salmon)
         self.sample(self.t1, oxygen_mg_l=6)
@@ -259,7 +364,7 @@ class WeightTests(StageCase):
         self.assertEqual(asked(units[:1]), without)
         self.staged('fry', O2, high=5, critical_low=8)
         self.assertEqual(asked(units), asked(units[:1]))
-        self.assertLessEqual(asked(units), without + 2)                                     # the ledger of the fish, "Weigh now"
+        self.assertLessEqual(asked(units), without + 2)                                     # the ledger of the fish, "Weigh soon"
 
 
 class RowTests(StageCase):

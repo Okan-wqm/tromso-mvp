@@ -59,7 +59,7 @@ from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
 from farm.stock.read import (
     Measured as stock_measured, batches_ever_in, batches_of, batches_since, batches_since_each, day_unread,
-    how_measured, ledger, live_lines, there_before,
+    how_measured, ledger, live_lines,
 )
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
@@ -1022,21 +1022,16 @@ def fed_moment(record):
     return on_clock_or_later(datetime.combine(record.date, record.time), zone_of(record.unit.production_department.site))
 
 
-def first_fed(batch_ids):
-    """{batch id: the day of its first feeding}, of the batches that have been fed: the earliest recorded feeding of a unit on a day the
-    batch had fish there at the start of. One query, however many batches. Fish of one batch hatch and start feeding together: a feeding
-    of any of its units is the batch's. Read as the system, as the ledger is (farm.stock.read._read_lines): what it decides, which water
-    limits count (farm/water/stages.py), is the same whoever looks."""
+def first_fed_after(batch_ids):
+    """{(unit id, day): the day of the first feeding in the unit after it, None while there is none} for each day on which fish of these
+    batches came into a unit: fish that came in on a day have been fed there from then on (a feeding of the day they came may have been
+    given before them). One query, however many batches. Read as the system, as the ledger is (farm.stock.read._read_lines): what it
+    decides, which water limits count (farm/water/stages.py), is the same whoever looks."""
     fed = FeedingRecord.objects.filter(unit_id=OuterRef('unit_id'), date__gt=OuterRef('operation__date')).order_by('date')
     came = (live_lines().filter(batch_id__in=batch_ids, count_delta__gt=0).order_by()
-            .annotate(fed=Subquery(fed.values('date')[:1]))
-            .annotate(there=there_before(OuterRef('unit_id'), OuterRef('batch_id'), OuterRef('fed')))
-            .filter(there__gt=0))
-    found = {}
+            .annotate(fed=Subquery(fed.values('date')[:1])).values_list('unit_id', 'operation__date', 'fed').distinct())
     with sealing.system('the first feeding of a batch: which water limits count for it'):
-        for batch_id, day in came.values_list('batch_id', 'fed'):
-            found[batch_id] = min(day, found.get(batch_id, day))
-    return found
+        return {(unit_id, day): first for unit_id, day, first in came}
 
 
 @dataclass(frozen=True)

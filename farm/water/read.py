@@ -1423,8 +1423,9 @@ class PointWater:
     @property
     def why_borrowed(self):
         """['Eggs or alevins in the unit: Temperature (°C) judged by the limits of the grown fish, …'] where a value is (`borrowed`): what
-        every page says beside the status."""
-        return [messages.borrowed(self.borrowed)] if self.borrowed else []
+        every page says beside the status; a sentence each where other stages have no limit for other values."""
+        lacking = dict.fromkeys(reading.borrowed for reading in self.borrowed)
+        return [messages.borrowed([reading for reading in self.borrowed if reading.borrowed == stages], stages) for stages in lacking]
 
     @property
     def why_calculated(self):
@@ -1549,9 +1550,10 @@ class SpeciesBook:
         as far as `limits` (evaluate.Limits) has rows that ask it."""
         self._reach(day)
         if self._stages is None or self._stages[0] is not limits:
-            self._stages = limits, Stages(self.batches, limits.by_weight)
-        return list(dict.fromkeys(Exposure(self.species[batch_id], unit.water_type, *self._stages[1].of(unit.pk, batch_id, day))
-                                  for batch_id in self.presence.batches_in(unit.pk, day)))
+            self._stages = limits, Stages(self.batches, limits.by_weight, self.presence.timelines)
+        return list(dict.fromkeys(Exposure(self.species[batch_id], unit.water_type, *stage)
+                                  for batch_id in self.presence.batches_in(unit.pk, day)
+                                  for stage in self._stages[1].of(unit.pk, batch_id, day)))
 
     @cached_property
     def withheld(self):
@@ -2668,7 +2670,7 @@ class Context:
         reading.limits = own_rows(reading, rows)
         reading.uncovered = self.limits.uncovered(reading.code, exposures)
         other = parameters.SAME_QUANTITY.get(reading.code)
-        reading.borrowed = self.limits.borrowed(reading.code, exposures, other)
+        reading.borrowed = self.limits.borrowed(reading.code, exposures)
         # The oxygen is one quantity (owner, 2026-11-07): a MEASURED value is judged through its other unit's rows for
         # every fish that has one, beside its own unit's (review 3 of water-owner-keys, R3-1: a row past in the unit not
         # measured is said on the value measured, with its figure, its alarm and its card); a worked-out one only for the
@@ -4301,7 +4303,7 @@ def borrowed_limits():
     """[Missing] of the eggs and alevins kept today: the parameters they are judged for by the species' own limits, the grown fish's, as
     they have none of their own (`Limits.borrowed`). As `missing_limits` counts and orders them."""
     return _limits_by_kept(lambda limits, code, other, fish: any(
-        limits.borrowed(each, [fish], twin) for each, twin in ((code, other), (other, code)) if each))
+        limits.borrowed(each, [fish]) for each in (code, other) if each))
 
 
 def _limits_by_kept(lacking):

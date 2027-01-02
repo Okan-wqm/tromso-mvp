@@ -8121,9 +8121,10 @@ from which device, how late) is logged. The server side is built; the push trans
   another point's newer OK value ends it; an own full OK sample ends it only when the other values are clear too; an
   own TAN without its pH changes nothing; the bad sample voided ends it only where a value taken after it is clear.
   Either way another bad value holds it, a refused value is never evidence, a
-  value that only goes stale ends nothing, and the limit removed or no fish end it with that cause. Every combination is
-  a test: `alarms/tests/test_who_ends_a_level.py`. 0014 decides nothing for the levels open when it lands: the first
-  pass works out who holds each (F3-8).
+  value that only goes stale ends nothing, and the limit removed or no fish end it with that cause (fish that left the one life
+  stage a limit is set for end it as a limit removed, and the log says that none was: "the fish are not of that stage any more").
+  Every combination is a test: `alarms/tests/test_who_ends_a_level.py`. 0014 decides nothing for the levels open when it lands: the
+  first pass works out who holds each (F3-8).
   **Decision (2026-11-19, F3-9, under the owner's standing rule):** a critical or warning measured on the unit is
   confirmed over only by measuring the unit again. When the unit's own bad value goes stale and its loop's OK value
   stands in, the level stays open and keeps escalating, and the page, the card and the alarm agree: the unit is

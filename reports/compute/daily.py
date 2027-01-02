@@ -18,6 +18,8 @@ from django.utils.translation import gettext as _
 from core.dates import read_day
 from farm.models.harvest import SLAUGHTER_REJECT
 from farm.models.stock import MovementKind
+from farm.stock import looked
+from farm.stock.dates import local_today
 
 from ..models import LossPlacement
 from .common import note, species_code, unit_number, whole, year_class
@@ -114,8 +116,25 @@ def add(content, *, units, lines, batches, not_food, held, figures, questions, p
     content['categories'] = {key: {'category': str(category), 'official_code': category.official_code or None}
                              for key, category in used.items()}
     _say(content, units, batches, unplaced, adjusted, stale, problems, warnings)
+    _unseen(held, units, warnings)
     if adjusted:
         questions.append(ADJUSTMENTS)
+
+
+def _unseen(held, units, warnings):
+    """Says on how many days of a unit with fish nobody is recorded as having looked for dead fish (farm/stock/looked.py): no fish
+    lost is then what was recorded, not what was seen. Today is not over and is left out. Nothing of it is in the report's own
+    figures: the authority asks for the fish lost alone."""
+    with_fish = {day: {unit.pk for unit in units if now.get(unit.pk) and day < local_today(unit)}
+                 for day, now in list(sorted(held.items()))[1:]}
+    days = sum(len(ids) for ids in with_fish.values())
+    unseen = looked.unseen(with_fish)
+    if unseen:
+        numbers = {unit.pk: unit_number(unit) for unit in units}
+        warnings.append(_('No round is recorded on %(unseen)d of the month’s %(days)d unit days with fish (%(units)s): 0 fish lost there says '
+                          'that none were recorded, not that somebody looked and found none (akvakulturdriftsforskriften § 16).') % {
+            'unseen': sum(map(len, unseen.values())), 'days': days,
+            'units': ', '.join(f'{number}: {count}' for number, count in sorted((numbers[pk], len(on)) for pk, on in unseen.items()))})
 
 
 def _count(row, name, key, fish):

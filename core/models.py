@@ -569,6 +569,7 @@ SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
 CALIBRATION_SOON_DAYS = (0, 90)      # 0: from the day itself
+ROUND_BY_HOUR = (0, 23)               # an hour of the day on the site's clock
 SERVER_SILENT_MINUTES = (10, 1440)   # two runs of the server's heartbeat at least (it comes every five minutes), a day at most
 SEA_UNIT_MAX_FISH = (1, 10_000_000)
 CAGE_MAX_DENSITY = (1, 300)
@@ -627,6 +628,9 @@ class PlatformSettings(AuditedModel):
       last days (7), the first and the last more than some hours apart (24).
     - Sensors: how many of its expected intervals a device may miss before it is offline (3); and how many days before a
       probe's calibration day it is said (7: a week, so that somebody can be planned and the buffers bought).
+    - The daily round (farm/stock/looked.py): the hour of a site's day by which somebody has looked for dead fish in every unit
+      with fish (12: § 12 and § 16 of akvakulturdriftsforskriften ask it of every day and name no hour; by noon there is half a day
+      left to do it in).
     - The server (core/server.py): how many minutes after its heartbeat's last word the Server page says that it is silent and
       no longer how it is (20: four runs missed in a row).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
@@ -756,6 +760,9 @@ class PlatformSettings(AuditedModel):
     calibration_soon_days = models.PositiveSmallIntegerField(
         _('A probe’s calibration is said ahead (days)'), default=7,
         validators=[MinValueValidator(CALIBRATION_SOON_DAYS[0]), MaxValueValidator(CALIBRATION_SOON_DAYS[1])])
+    round_by_hour = models.PositiveSmallIntegerField(
+        _('The daily round is done by (hour of the day)'), default=12,
+        validators=[MinValueValidator(ROUND_BY_HOUR[0]), MaxValueValidator(ROUND_BY_HOUR[1])])
     server_silent_minutes = models.PositiveSmallIntegerField(
         _('The server is silent after (minutes)'), default=20,
         validators=[MinValueValidator(SERVER_SILENT_MINUTES[0]), MaxValueValidator(SERVER_SILENT_MINUTES[1])])
@@ -852,7 +859,7 @@ class PlatformSettings(AuditedModel):
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
                                         ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
                                         ('calibration_soon_days', CALIBRATION_SOON_DAYS),
-                                        ('server_silent_minutes', SERVER_SILENT_MINUTES),
+                                        ('round_by_hour', ROUND_BY_HOUR), ('server_silent_minutes', SERVER_SILENT_MINUTES),
                                         ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
                                         ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],
             models.CheckConstraint(

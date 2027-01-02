@@ -346,6 +346,15 @@ SCREENS = {
         delete=no('the rows stay with the treatment, voided with it'),
         read=(health.treatments,),
     ),
+    'UnitRound': Screen(
+        create=(mortality_round.mortality_round, stock.record_operation),
+        edit=no('a wrong one is voided with its reason and recorded again'),
+        delete=(stock.void_round,),
+        read=(mortality_round.mortality_round, stock.production_units),
+        forms=(stock_forms.MortalityRoundForm, stock_forms.MortalityForm),
+        fills={'StockVoidForm.reason': 'void_reason'},
+        columns={'void_reason': VOIDED},
+    ),
     'LiceCount': Screen(
         create=(health.record_lice_count,),
         edit=no('a correction is a void and a new count, never an overwrite (HLT-19)'),

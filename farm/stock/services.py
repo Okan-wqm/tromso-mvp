@@ -1703,7 +1703,8 @@ def record_mortality_round(user, *, day, rows, token=None):
     the row it is about (as in a dialog, after whatever else a row is refused for or asked)."""
     access.require(user, RECORD)
     if not rows:
-        raise ValidationError({NON_FIELD_ERRORS: _('Enter the number of dead fish on at least one row.')})
+        raise ValidationError({NON_FIELD_ERRORS: _('Enter the number of dead fish on at least one row, or 0 where '
+                                                  'you looked and found none.')})
     if len(rows) > ROUND_ROWS:
         raise ValidationError({NON_FIELD_ERRORS: _('A round takes at most %(rows)d rows.') % {'rows': ROUND_ROWS}})
     if len({(row.unit.pk, row.batch.pk) for row in rows}) != len(rows):

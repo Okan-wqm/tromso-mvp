@@ -29,7 +29,7 @@ from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef,
 from django.db.models.functions import Coalesce
 
 from core import platform, sealing
-from farm.models import Batch, Site, StockMovement, StockOperation, Tank
+from farm.models import Batch, Site, StockMovement, StockOperation, Tank, UnitRound
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
 
@@ -212,7 +212,8 @@ DEAD_DAYS = 7            # the days `deaths_lately` goes back to, today among th
 @dataclass(frozen=True)
 class Dead:
     """The fish of one kind recorded dead in a unit on its last days (`deaths_lately`), today the last of them."""
-    days: tuple              # how many on each day, the oldest first; None: none recorded that day, which does not say none died
+    days: tuple              # how many on each day, the oldest first; 0: somebody looked and found none (farm/stock/looked.py);
+                             # None: nothing recorded that day, which does not say none died
     fish: int                # the fish in the unit on those days: those there at the end of today and those that left since
     fish_today: int          # the same of today alone
     withheld: bool = False   # an earlier day has a line the person may not read: `days` is today alone
@@ -261,11 +262,14 @@ def deaths_lately(units, stock, until=None):
                       left=Sum('count_delta', filter=Q(count_delta__lt=0) & ~Q(reason=AdjustmentReason.COUNT_CORRECTION)))):
         lines[unit_id, FeedTarget.CLEANER_FISH if cleaner else FeedTarget.PRODUCTION].append(line)
     shut = _days_with_hidden_lines([(unit_id, day - back) for unit_id, day in today.items() for back in span])
+    looked = set(UnitRound.objects.filter(unit__in=list(today), date__gte=min(today.values()) - span[-1])
+                 .values_list('unit_id', 'date'))
     found = {}
     for unit_id, day in today.items():
         item = stock.get(unit_id)
         own, cleaner = (_dead(lines[unit_id, target], item.of(target).shares if item else [], [day - back for back in span],
-                              {at for at in span if (unit_id, day - at) in shut})
+                              {at for at in span if (unit_id, day - at) in shut},
+                              {day - at for at in span if (unit_id, day - at) in looked})
                         for target in (FeedTarget.PRODUCTION, FeedTarget.CLEANER_FISH))
         cleaner = cleaner if cleaner.total else None
         if item or own.total or own.withheld or cleaner:
@@ -285,9 +289,10 @@ def _days_with_hidden_lines(places):
                           .values_list('unit_id', 'operation__date').distinct())
 
 
-def _dead(lines, shares, days, shut):
+def _dead(lines, shares, days, shut, looked=frozenset()):
     """The Dead of one kind of fish in a unit from its `lines` ((day, batch id, died, moved, left), summed), its `shares` there
-    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read."""
+    now and its `days`, today first; `shut`: how far back (timedelta) the days lie with a line the person may not read; `looked`:
+    the days on which somebody looked and found none dead."""
     there, batches = sum(share.count for share in shares), {share.batch.pk for share in shares}
     since = min((share.since for share in shares), default=None)
     by_day = defaultdict(lambda: [None, 0, 0])
@@ -305,7 +310,7 @@ def _dead(lines, shares, days, shut):
             return Dead(tuple(counts[:1]) or (None,), of_today or there, of_today or there, withheld=True,
                         there=tuple(of_days[:1]) or (there,))
         died, moved, left = by_day.get(day, (None, 0, 0))
-        counts.append(died)
+        counts.append(0 if died is None and day in looked else died)
         of_days.append(there + left)
         fish += left
         of_today = fish if of_today is None else of_today

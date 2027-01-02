@@ -46,12 +46,12 @@ from ..forms.stock import (
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements, recording, words
 from ..handling import check
-from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank
+from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank, UnitRound
 from ..models.feeding import FeedTarget
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, grams, number, tonnes, weighed_said
 from ..water import views as water_views
-from . import again, at_sea, loops, raised, read, records, said, services
+from . import again, at_sea, looked, loops, raised, read, records, said, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -207,7 +207,7 @@ def production_units(request):
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),
                                params, recent, sealed=drawer_unit.pk in sealed),
-                       drawer_rises=beside(request.user, of_drawer))
+                       drawer_rises=beside(request.user, of_drawer), **_looked_today(drawer_unit))
     if is_next(request):
         # the new look: the table on the shared list page, the drawer as the server draws it (farm/stock/units_next.py)
         from .units_next import units_props
@@ -313,6 +313,15 @@ def _fallow_said(unit):
         return ''
     fallow = found[site.pk]
     return at_sea.WITHHELD if fallow is None else fallow.said(services.local_today(unit))
+
+
+def _looked_today(unit):
+    """What is known of today's round of the drawer's unit (looked.py): the record that somebody looked and found none dead, or
+    whether nobody is known to have looked, and whether the hour for it has passed."""
+    today = services.local_today(unit)
+    row = looked.rounds([unit], today, today).get((unit.pk, today))
+    return {'drawer_round': row, 'drawer_round_said': looked.said(row) if row is not None else '',
+            'drawer_unseen': bool(looked.missing([unit], early=True)), 'drawer_unseen_late': bool(looked.missing([unit]))}
 
 
 def _card_alerts(request, unit):
@@ -627,7 +636,8 @@ def record_operation(request, pk, kind):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _then_now(request, operation))
+                # a mortality of 0 is the day's round of the unit, no operation (looked.py)
+                messages.success(request, looked.recorded_said(*operation) if isinstance(operation, tuple) else _then_now(request, operation))
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},
@@ -750,6 +760,26 @@ def void_operation(request, pk):
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': StockVoidForm()})
+
+
+@permission_required(VOID, raise_exception=True)
+def void_round(request, pk):
+    """Voids "looked, none dead" of a unit and day, with the reason (farm/stock/looked.py)."""
+    row = get_object_or_404(UnitRound.objects.select_related('unit__production_department__site', 'created_by'), pk=pk)
+    context = _context(row=row, row_said=looked.said(row), heading=_('Void round'), back_url=_back(request, row.unit))
+    if request.method == 'POST':
+        form = StockVoidForm(request.POST)
+        if form.is_valid():
+            try:
+                looked.void(request.user, row, form.cleaned_data['reason'])
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The round of %(date)s in %(unit)s is voided: nobody is recorded as having looked there.') % {
+                    'date': services.shown_date(row.date), 'unit': row.unit.code})
+                return done(request, context['back_url'])
+        return dialogs.page(request, 'farm/round_void.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/round_void.html', {**context, 'form': StockVoidForm()})
 
 
 def _voided_already(request, operation, back):

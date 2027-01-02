@@ -77,7 +77,7 @@
             <th scope="col" class="sticky-first">{% trans "Unit" %}</th>
             <th scope="col">{% trans "Batch" %}</th>
             <th scope="col" class="num">{% trans "Fish" %}</th>
-            <th scope="col"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
+            <th scope="col"><abbr title="{% trans "Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the share of the fish that were in it. By day, the oldest first: 0 is a day somebody looked and found none, a dash a day with nothing recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted" %}">{% trans "Dead fish" %}</abbr></th>
             <th scope="col">{% trans "Density · capacity" %}</th>
             {% if show_water %}<th scope="col" class="num">{% trans "Temp. (°C)" %}</th><th scope="col" class="num">{% trans "O₂ (mg/L)" %}</th>{% endif %}
             {% if show_feeding %}<th scope="col">{% trans "Last fed" %}</th>{% endif %}

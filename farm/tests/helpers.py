@@ -110,6 +110,19 @@ class minimum_withdrawal(SettingFor):
         return False
 
 
+def no_round_asked(test):
+    """The units nobody looked in today are not asked about in `test` (farm/stock/looked.py): for the tests of the other questions of
+    the overviews, whose units nobody walks and whose answers would else change at the hour the round is due."""
+    test.enterContext(mock.patch('farm.stock.looked._due', return_value=False))
+
+
+def no_rise_judged():
+    """The farm set no mortality limits (farm/stock/raised.py): for the tests of the other questions and words of the dead, whose few
+    fish would else all be a rise of their own (farm/tests/test_mortality_raised.py tests that one)."""
+    from farm.models import MortalityLimit
+    MortalityLimit.objects.all().delete()
+
+
 # What every refusal by the correction window ends with (core.platform.window_way_out), and what a refused stocking
 # says before it (farm.stock.dates.opening_way_out): flow fault B-07.
 WINDOW_WAY_OUT = ('The correction window is the platform owner’s setting: it is changed in Company › Administration › '

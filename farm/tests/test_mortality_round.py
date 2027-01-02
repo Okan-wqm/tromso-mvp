@@ -23,7 +23,7 @@ from ..models import (
 )
 from ..stock import integrity, read, services
 from ..stock.dates import site_today
-from .helpers import role, stock_fish
+from .helpers import no_rise_judged, role, stock_fish
 from .test_stock import STOCK_KEEPER, make_unit
 from .test_stock_at_once import AtOnceCase
 from .test_withdrawal_combined import CombinedTestCase
@@ -85,6 +85,7 @@ class RoundCase(Walked, AtOnceCase):
 
     def setUp(self):
         super().setUp()
+        no_rise_judged()
         self.second = self.stock(self.t2, count=500, weight='80', days_ago=8)
         self.before = []
 
@@ -153,15 +154,16 @@ class RecordTests(RoundCase):
         self.assertEqual([(entry.user, entry.severity == 'critical') for entry in logged], [(self.user, False)] * 2)
         self.assertStockAddsUp()
 
-    def test_an_empty_row_and_one_with_0_are_skipped_and_0_says_so(self):
+    def test_an_empty_row_is_not_recorded_and_0_is_the_days_round_of_its_unit(self):
+        """What 0 and an empty row are kept as: farm/tests/test_unit_rounds.py."""
         answer = self.post(self.sent(self.opened(), [(self.t1, None, {'count': '1'}), (self.t2, None, {'count': '0'})]))
         self.assertEqual(self.dead(), [('T-01', self.batch.code, 1, 'unknown', '', self.today)])
-        self.assertIn('1 row with 0 was skipped: none dead is not a record.', self.said(answer)[0])
+        self.assertIn('Looked, none dead: T-02.', self.said(answer)[0])
 
     def test_a_round_without_a_number_records_nothing_and_says_so(self):
-        for typed in ('', '0'):
-            answer = self.assertRefused(self.post(self.sent(self.opened(), [(self.t1, None, {'count': typed})])))
-            self.assertEqual(answer.context['header'].non_field_errors(), ['Enter the number of dead fish on at least one row.'])
+        answer = self.assertRefused(self.post(self.sent(self.opened())))
+        self.assertEqual(answer.context['header'].non_field_errors(), [
+            'Enter the number of dead fish on at least one row, or 0 where you looked and found none.'])
 
     def test_a_cause_or_a_remark_without_a_number_is_not_lost(self):
         for typed in ({'notes': 'Gasping'}, {'cause': 'oxygen'}, {'count': '0', 'notes': 'Gasping'}):
@@ -169,7 +171,7 @@ class RecordTests(RoundCase):
                 answer = self.assertRefused(self.post(self.sent(self.opened(), [
                     (self.t1, None, {'count': '1'}), (self.t2, None, typed)])))
                 self.assertEqual(self.errors(answer), {'T-02': {'count': [
-                    'Enter the number of dead fish: a cause or a remark is kept with dead fish only.']}})
+                    'Enter the number of dead fish: a cause, a remark, a weight or a health event is kept with dead fish only.']}})
 
     def test_ten_rows_two_of_them_wrong(self):
         """Nothing is saved, both are said at once, each on its own row, and everything typed on the ten is still there."""
@@ -353,6 +355,10 @@ class SentTwiceTests(RoundCase):
 class WithdrawalTests(Walked, CombinedTestCase):
     """The guard of the medicine withdrawals asks on the row it is about: B moved in beside 500 held fish of A in T-03 and is held
     with them. That all 500 died the day before B came frees B."""
+
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
 
     def test_the_withdrawal_question_stands_on_its_row(self):
         self.transfer(self.a, self.t1, [(self.t3, 500)], days_ago=4)

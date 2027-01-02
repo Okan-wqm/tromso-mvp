@@ -32,9 +32,12 @@ def _asked(asks, url=''):
 
 
 def stock(user):
-    """The units whose deaths are raised (farm.stock.raised), the critical first."""
+    """The units whose deaths are raised (farm.stock.raised), the critical first, and those nobody looked in today
+    (farm.stock.looked)."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return None
     from config import attention
-    return _asked(attention.deaths(user), reverse('farm:production_units')) if user.has_perm('farm.view_stockoperation') else None
+    return [*_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user))]
 
 
 def facility(user):

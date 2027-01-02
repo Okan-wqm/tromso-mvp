@@ -20,7 +20,7 @@ from .mortality_limit import MortalityLimit
 from .production_department import ProductionDepartment
 from .site import Site, SiteContact
 from .species import Species
-from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMovement, StockOperation, WeightSource
+from .stock import Batch, DeliveryRecord, EscapeRecord, OpeningBalance, StockMovement, StockOperation, UnitRound, WeightSource
 from .supplier import Supplier, SupplierContact
 from .system import System
 from .tank import Tank
@@ -36,5 +36,5 @@ __all__ = [
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
     'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',
     'WithdrawalAcknowledgement', 'ProbeDay', 'ProbeDayClosing', 'WithdrawalFloor', 'ClosingBaseline', 'ClosingCatchUp',
-    'UnitSystemPeriod', 'SystemParentPeriod',
+    'UnitRound', 'UnitSystemPeriod', 'SystemParentPeriod',
 ]

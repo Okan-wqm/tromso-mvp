@@ -42,6 +42,7 @@ def declare_all():
     declare(m.DeliveryRecord, via=('operation',))
     declare(m.HarvestRecord, via=('operation',))
     declare(m.OpeningBalance, via=('operation',))
+    declare(m.UnitRound, unit='unit', day='date')
     declare(m.WithdrawalAcknowledgement, via=('batch', 'harvest'))
     declare(m.HandlingAcknowledgement, via=('operation', 'treatment'))
     declare(m.ProductionPlan, via=('batch',))

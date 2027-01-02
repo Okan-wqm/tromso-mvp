@@ -756,3 +756,31 @@ class OpeningBalance(models.Model):
 
     def __str__(self):
         return str(self.operation)
+
+
+class UnitRound(AuditedModel):
+    """That somebody looked for dead fish in a unit on a day and found none (farm/stock/looked.py): who and when are the record's
+    own. akvakulturdriftsforskriften § 12 has the farm looked after every day and § 16 has mortality checked every day; the ledger
+    keeps fish that left, so "looked, none dead" is no line of it. Dead fish recorded for the day say by themselves that somebody
+    looked. One live record a unit and day; a wrong one is voided with its reason, never edited. A deleted unit keeps its rounds
+    (DO_NOTHING), like its sea-lice counts."""
+
+    unit = models.ForeignKey(Tank, on_delete=models.DO_NOTHING, related_name='rounds', verbose_name=_('Unit'))
+    date = models.DateField(_('Date'))
+    void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+
+    class Meta:
+        db_table = 'unit_rounds'
+        ordering = ['-date', '-created_at']
+        verbose_name = _('round with none dead')
+        verbose_name_plural = _('rounds with none dead')
+        constraints = [
+            models.UniqueConstraint(fields=['unit', 'date'], condition=Q(is_deleted=False), name='uq_unit_rounds_unit_day',
+                                    violation_error_message=_('That none were dead is recorded for this unit and day already.')),
+            models.CheckConstraint(condition=Q(is_deleted=True, void_reason__gt='') | Q(is_deleted=False, void_reason=''),
+                                   name='chk_unit_rounds_void_reason'),
+        ]
+        indexes = [models.Index(fields=['date'])]
+
+    def __str__(self):
+        return f'{self.unit.code} {day_name(self.date)}'

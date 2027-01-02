@@ -20,6 +20,7 @@ read, so a rule that depends on one cannot read it its own way.
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
   `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
+  `round_by_hour()`: by which hour of a site's day its daily round is done (farm/stock/looked.py);
   `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
@@ -155,6 +156,11 @@ def device_offline_intervals():
 def calibration_soon_days():
     """How many days before its calibration day a probe is said to be due (sensors/read.py calibration_days)."""
     return current().calibration_soon_days
+
+
+def round_by_hour():
+    """The hour of a site's day from which a unit with fish and no look for dead fish that day is said (farm/stock/looked.py)."""
+    return current().round_by_hour
 
 
 def server_silent_minutes():

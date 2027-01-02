@@ -63,22 +63,26 @@ def _share(of_fish):
 
 
 def _days(dead):
-    """"40 in 7 days, 0.31 %", of fewer days where the count of the fish began inside them; "none recorded in 7 days"."""
+    """"40 in 7 days, 0.31 %", of fewer days where the count of the fish began inside them; "none recorded in 7 days"; and when
+    somebody looked and found none (farm/stock/looked.py), on how many of the days."""
     days = {'days': len(dead.days)}
     if dead.total is None:
         return ngettext('none recorded in %(days)d day', 'none recorded in %(days)d days', len(dead.days)) % days
+    if not dead.total:
+        return ngettext('none dead, looked on %(looked)d of %(days)d day', 'none dead, looked on %(looked)d of %(days)d days',
+                        len(dead.days)) % {**days, 'looked': sum(count is not None for count in dead.days)}
     return ngettext('%(fish)s in %(days)d day, %(percent)s', '%(fish)s in %(days)d days, %(percent)s', len(dead.days)) % {
         **days, 'fish': fish(dead.total), 'percent': _share(dead.percent)}
 
 
 def dead_said(dead):
     """(the line, [the lines under it]) of the dead of a unit today and lately (read.deaths_lately; None: nothing to say), one
-    source of the words for both looks of Production units. A day without a record is a dash and "none recorded", never 0:
-    that someone looked and found none dead is not kept (the mortality round's rule)."""
+    source of the words for both looks of Production units. A day without a record is a dash and "none recorded", never 0: 0 is a
+    day on which somebody looked and found none (farm/stock/looked.py)."""
     if dead is None:
         return DASH, []
-    today = _('none recorded today') if dead.today is None else _('%(fish)s today, %(percent)s') % {
-        'fish': fish(dead.today), 'percent': _share(dead.percent_today)}
+    today = (_('none recorded today') if dead.today is None else _('looked today, none dead') if not dead.today
+             else _('%(fish)s today, %(percent)s') % {'fish': fish(dead.today), 'percent': _share(dead.percent_today)})
     if dead.withheld:
         under = [_('%(days)d days: part of these days is in confidential work') % {'days': DEAD_DAYS}]
     elif dead.total is None:

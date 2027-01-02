@@ -27,8 +27,8 @@ SURVIVAL_SAID = ('Of the fish that came into this unit, since they came: dead fi
                  'as samples are left out: they are not counted as deaths')
 # and of the column of the dead
 DEAD_SAID = ('Recorded as dead in this unit today and over the last 7 days, or since the fish came when that is later, and the '
-             'share of the fish that were in it. By day, the oldest first: a dash is a day with none recorded, which does not say '
-             'that none died. Culled fish, fish taken as samples and escaped fish are not counted')
+             'share of the fish that were in it. By day, the oldest first: 0 is a day somebody looked and found none, a dash '
+             'a day with nothing recorded, which does not say that none died. Culled fish, fish taken as samples and escaped fish are not counted')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
 POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',

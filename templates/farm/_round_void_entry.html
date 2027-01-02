@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %} The round to be voided (farm/round_void.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+<p class="confirm-question">{% blocktrans trimmed with date=row.date|date:"DATE_FORMAT" unit=row.unit.code %}Void the round of {{ date }} in {{ unit }}?{% endblocktrans %}</p>
+<ul class="op-lines"><li>{{ row_said }}</li></ul>
+<p>{% trans "The day is then again one on which nobody is recorded as having looked for dead fish there. Dead fish recorded for the day stay." %}</p>

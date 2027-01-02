@@ -9,7 +9,7 @@ from django.urls import reverse
 from core.models import AuditLog, PlatformSettings
 
 from ..stock import read, services
-from .helpers import make_facility, rows_data
+from .helpers import make_facility, no_rise_judged, rows_data
 from .test_stock_at_once import AtOnceCase
 from .test_stock_typed_wrong import MODAL, TypedWrongCase
 
@@ -52,6 +52,10 @@ class UnusualCase(TypedWrongCase):
 
 
 class SampleAndWeightTests(UnusualCase):
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def test_a_sample_of_more_fish_than_the_unit_holds_is_asked_about(self):
         """STK-12: 10,000 fish and 1,000 kg of a unit of 1,000 fish was taken without a word."""
         said, url, data = self.asked('weighing', sample_count='10000', sample_weight_kg='1000')
@@ -119,6 +123,10 @@ class SampleAndWeightTests(UnusualCase):
 
 
 class LossTests(UnusualCase):
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
+
     def test_a_zero_too_many_is_asked_about_in_every_loss(self):
         cases = [('mortality', {'cause': 'disease'}), ('cull', {'reason': 'injured'}), ('escape', {'cause': 'A hole'}),
                  ('count', {'direction': 'fewer', 'reason': 'Counted'})]
@@ -182,6 +190,10 @@ class YesterdayTests(UnusualCase):
 
 class RecordedTwiceTests(AtOnceCase, UnusualCase):
     """STK-V4: the same ten dead fish, recorded by the one who counted them and by the one who carried them, were twenty."""
+
+    def setUp(self):
+        super().setUp()
+        no_rise_judged()
 
     def test_the_second_person_is_told_who_recorded_it_and_when(self):
         services.record_mortality(self.other, unit=self.t1, batch=self.batch, day=self.day(1), count=10, cause='disease')

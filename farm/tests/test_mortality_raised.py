@@ -22,7 +22,8 @@ from reports.models import ReportKind
 from ..health import notices
 from ..models import HealthEvent, MortalityLimit, Site
 from ..stock import raised, services
-from .helpers import make_species, role
+from .helpers import make_species, no_round_asked, role
+from .test_stock import make_unit
 from .test_stock_typed_wrong import MODAL
 from .test_stock_unusual import UnusualCase
 
@@ -33,6 +34,7 @@ class RaisedCase(UnusualCase):
 
     def setUp(self):
         super().setUp()
+        no_round_asked(self)
         self.big = self.stock(self.t2, count=50000, weight='100', days_ago=20)
 
     def die(self, count, days_ago=0, batch=None, unit=None, **fields):
@@ -111,14 +113,14 @@ class JudgedTests(RaisedCase):
         self.assertEqual(self.level(self.t1), ('critical', 'week'))               # 3 % of a thousand
 
     def test_heavier_fish_are_judged_by_their_own_limit(self):
-        heavy = self.stock(self.t3, count=10000, weight='900', days_ago=20)
-        self.die(4, batch=heavy, unit=self.t3)                                    # 0.04 %: over 0.025, under 0.05
+        heavy = self.stock(self.t3, count=8000, weight='600', days_ago=20)
+        self.die(3, batch=heavy, unit=self.t3)                                    # 0.0375 %: over 0.025, under 0.05
         self.assertEqual(self.level(self.t3), ('warning', 'day'))
         MortalityLimit.objects.filter(from_weight_g=500).update(day_warning=Decimal('0.05'))
         self.assertIsNone(self.level(self.t3))
 
     def test_the_last_fish_of_a_unit_are_not_forgotten(self):
-        services.record_mortality(self.user, self.t2, self.big, self.today, 50000, 'oxygen')
+        self.die(50000)
         self.assertEqual(self.level(), ('critical', 'day'))
         self.assertEqual(raised.now()[self.t2.pk].percent, 100)
 
@@ -136,15 +138,16 @@ class JudgedTests(RaisedCase):
 
     def test_cleaner_fish_are_judged_beside_the_fish_they_clean(self):
         wrasse = make_species('WRA', 'Ballan wrasse', 'Labrus bergylta', cleaner_fish_type='wrasse')
-        cleaners = self.stock(self.t2, count=1000, weight='40', days_ago=10, species=wrasse)
-        self.die(20, batch=cleaners)
-        found = raised.now()[self.t2.pk]
+        cage = make_unit('M-01', self.sea)
+        self.stock(cage, count=10000, weight='100', days_ago=20)
+        self.die(20, batch=self.stock(cage, count=1000, weight='40', days_ago=10, species=wrasse), unit=cage)
+        found = raised.now()[cage.pk]
         self.assertEqual((found.level, found.target, found.fish), ('critical', 'cleaner_fish', 1000))
         self.assertIn('20 of the 1,000 cleaner fish dead on', str(found.said))
 
     def test_a_year_of_records_costs_no_more(self):
         """One grouped question finds the units with enough dead: the others are never read."""
-        with self.assertNumQueries(4):       # the limits twice, the units, the dying
+        with self.assertNumQueries(3):       # the limits, the units, the dying
             raised.now()
 
 
@@ -171,7 +174,7 @@ class SaidTests(RaisedCase):
         self.die(600)
         self.die(30, unit=self.t1, batch=self.batch)                              # 3 % of 1,000
         self.assertEqual([(row.title, row.status) for row in self.asks()], [('T-01', 'critical'), ('T-02', 'critical')])
-        self.assertEqual([(sign.level, sign.text) for sign in stock_signs(self.admin)], [(CRITICAL, '2 units with critical mortality')])
+        self.assertEqual([(sign.status, sign.text) for sign in stock_signs(self.admin)], [(CRITICAL, '2 units with critical mortality')])
         self.client.force_login(self.admin)
         for look in ('classic', 'next'):
             with self.subTest(look=look):
@@ -186,7 +189,7 @@ class SaidTests(RaisedCase):
 
     def test_a_warning_is_a_sign_of_its_own_colour(self):
         self.die(30)
-        self.assertEqual([(sign.level, sign.text) for sign in stock_signs(self.admin)], [(WARNING, '1 unit with raised mortality')])
+        self.assertEqual([(sign.status, sign.text) for sign in stock_signs(self.admin)], [(WARNING, '1 unit with raised mortality')])
 
     def test_who_may_not_read_the_stock_is_told_nothing(self):
         self.die(600)
@@ -248,8 +251,8 @@ class SaidTests(RaisedCase):
         page = self.client.get(reverse('farm:healthevent_create'), headers=MODAL)
         self.assertContains(page, 'Yes: tell Mattilsynet at once')
         for said, kept in (('unknown', None), ('true', True), ('false', False)):
-            self.client.post(reverse('farm:healthevent_create'), {**data, 'serious_welfare': said, 'notes': said})
-            self.assertIs(HealthEvent.objects.get(notes=said).serious_welfare, kept)
+            self.client.post(reverse('farm:healthevent_create'), {**data, 'serious_welfare': said, 'findings': said})
+            self.assertIs(HealthEvent.objects.get(findings=said).serious_welfare, kept)
         self.assertTrue(AuditLog.objects.filter(entity_type='health event', changes__icontains='serious').exists())
 
 
@@ -287,8 +290,8 @@ class LimitsTabTests(RaisedCase):
         self.user.groups.add(role('Limits', 'view_mortalitylimit', 'add_mortalitylimit', 'change_mortalitylimit', 'delete_mortalitylimit'))
 
     def test_a_limit_is_added_changed_and_deleted_and_the_judge_follows(self):
-        big = self.stock(self.t3, count=10000, weight='2500', days_ago=20)
-        self.die(30, batch=big, unit=self.t3)                                     # 0.3 %
+        big = self.stock(self.t3, count=1900, weight='2500', days_ago=20)
+        self.die(6, batch=big, unit=self.t3)                                      # 0.32 %
         self.assertEqual(self.level(self.t3), ('critical', 'day'))
         create = reverse('farm:mortalitylimit_create')
         for wrong, said in (({'from_weight_g': '500'}, 'already have a limit from this weight'),

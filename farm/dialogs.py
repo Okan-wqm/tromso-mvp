@@ -122,6 +122,7 @@ def lice(request, context):
 register('farm/stock_void.html')(voiding('farm/_stock_void_entry.html'))
 register('farm/feeding_void.html')(voiding('farm/_feeding_void_entry.html'))
 register('farm/lice_void.html')(voiding('farm/_lice_void_entry.html'))
+register('farm/round_void.html')(voiding('farm/_round_void_entry.html'))
 register('farm/health_event_void.html')(voiding('farm/_event_void_entry.html'))
 
 register('farm/temperature_day_again.html')(voiding('farm/_temperature_day_entry.html', submit=words.WORK_OUT_AGAIN))

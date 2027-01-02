@@ -694,8 +694,8 @@ them for every unit of the page in one grouped statement, and `said.dead_said` w
 - *Which days*: the unit's own site's days, today among them. Fish that came inside the 7 days are counted from the day they came,
   and the words give the number ("9 in 4 days"); what died there before them is not theirs. A unit emptied by deaths
   still says them.
-- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0: no record of this
-  program says "looked, and found none dead".
+- *A day without a record* is a dash, and a unit without any says "none recorded in 7 days", never 0. 0 is a day on which
+  somebody looked and found none ("The daily round", below): "looked today, none dead", "none dead, looked on 5 of 7 days".
 - *The share* is of the fish there at the end of today and those that left in the days counted (a recount's are left out); one too
   small for two decimals is "under 0.01 %".
 - *Cleaner fish* beside production fish have a line of their own, when any are recorded dead.
@@ -969,8 +969,9 @@ voided it, when and why, and changes nothing.
 **The day's dead on one page: the mortality round** (`/operations/units/round/`, the button **Mortality round** on Production
 units; `farm/stock/mortality_round.py`). A site, or a production department or a system of it, a row for each batch in a unit
 with fish: the number dead, the cause and a remark. Each row with a number is the mortality the unit's own dialog records
-(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. An empty
-row is skipped, and so is 0, which the answer says: no record of this program says "looked, and found none dead". What is
+(`services.record_mortality`, once a row; a void and a correction are that record's own), all of them together or none. 0 is kept
+as the unit's round of the day, and an empty row is not recorded, unless the tick above the rows says that the person looked in
+every unit listed and found none dead there (the daily round, below). What is
 recorded of that batch in that unit on the day already stands in its row, with who and when; what somebody else recorded or
 voided after the page was opened is asked about when the round is saved ("… is no longer what this page showed you. Recorded
 now: …"), so two people do not enter the same fish. Whatever one dialog refuses or asks (more dead than fish, an unusual
@@ -981,6 +982,24 @@ is recorded once (a key a row, `services.death_key`). The fish and the places ar
 write, and the withdrawals are worked out once for the round; only when its deaths change one is each row asked alone. Fish a
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
+
+**The daily round: whether somebody looked** (`farm/stock/looked.py`; akvakulturdriftsforskriften § 12 asks for supervision every
+day, § 16 that mortality is checked every day and the dead taken out). Somebody looked in a unit on a day when dead fish are
+recorded for that day, or when "looked, none dead" is: a `farm.UnitRound` (table `unit_rounds`), one a unit and day, with who and
+when. The mortality round writes it for a row with 0 and, with its tick "I looked in every unit listed …", for every row left
+empty (never ticked beforehand; a changed day clears it); the unit's own dialog of the dead writes it for a 0. The dead and "none
+dead" of one round are saved together or not at all; sent twice, or said by two people, it is one record of who looked first;
+beside dead fish of that day it is not kept. A wrong one is voided with its reason from the round's row or the unit's drawer
+(`/operations/units/round/void/<id>/`), and recorded again. It has no permission of its own: who may record, void or read the stock
+may record, void or read it.
+- *Said*: each unit that had fish as the day began and has them still, in which nobody is known to have looked that day, from the
+  hour the farm sets (Platform settings › Daily round, `round_by_hour`, 12 until it sets another; the law names no hour): a row a
+  site under Needs attention on Production › Overview, which opens the round of that site, the Control centre's Fish, the round's
+  own page, and the unit's drawer, which says it before the hour too. Fish that came today were seen as they came.
+- *The month's report to the authority* (`reports/compute/daily.py`) warns on how many of its unit days with fish nobody is known
+  to have looked, unit by unit: 0 fish lost there is what was recorded, not what was seen. The figures themselves do not change.
+- *Not kept*: that the weather kept people from the cages (§ 12 excuses it): the day then stands as one nobody looked on.
+
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
 the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
 the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
@@ -8463,6 +8482,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   30, 7 (`assumption_cap_days`), and **Probe and samples may differ by (°C)**, 0 to 10, 1.0 (`probe_sample_tolerance_c`).
 - **A probe's calibration is said ahead (days)**, 0 to 90, 7 until the owner sets another (`calibration_soon_days`, on the
   Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
+- **The daily round is done by (hour of the day)**, 0 to 23, 12 until the owner sets another (`round_by_hour`, tab Daily round): from
+  that hour of a site's own day on, a unit with fish in which nobody looked for dead fish is said (farm/stock/looked.py).
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
   `core/server.py`): Server page.
 
@@ -11124,6 +11145,7 @@ runs the server:
 | `/operations/units/<id>/<operation>/` | An operation on a unit's fish: `mortality`, `weighing`, `transfer`, `grading`, `cull`, `escape`, `count`, `delivery`, `harvest` |
 | `/operations/units/records/` | The records of the fish: what was done in the units between two days |
 | `/operations/units/void/<id>/` | Voids a stock operation |
+| `/operations/units/round/void/<id>/` | Voids "looked, none dead" of a unit and day |
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
 | `/operations/feeding/board/round/` | The feeding round: what was fed in the units of a site, a production department or a system on one page |

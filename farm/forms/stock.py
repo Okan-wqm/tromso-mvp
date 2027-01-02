@@ -27,7 +27,7 @@ from ..models.stock import (
     WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
-from ..stock import read as stock_read, services, unusual
+from ..stock import looked, read as stock_read, services, unusual
 from ..templatetags.stock import number
 
 DATE = DayInput()
@@ -412,8 +412,13 @@ def event_field():
 CAUSE_HELP = _('From January 2027 every loss is reported to Fiskeridirektoratet with its cause: choose the one you know.')
 
 
+# 0 is a record of its own (farm/stock/looked.py): that somebody looked, which akvakulturdriftsforskriften § 16 asks every day.
+WITH_THE_DEAD = _('Enter the number of dead fish: a cause, a remark, a weight or a health event is kept with dead fish only.')
+
+
 class MortalityForm(OperationForm):
-    count = FishField(label=_('Dead fish'))
+    count = FishField(label=_('Dead fish'), min_value=0,
+                      help_text=_('0: you looked in the unit and found none dead. That is kept as the day’s round.'))
     cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices,
                               initial=MortalityCause.UNKNOWN, help_text=CAUSE_HELP)
     measured_weight_kg = forms.DecimalField(
@@ -425,8 +430,18 @@ class MortalityForm(OperationForm):
 
     field_order = ['batch', 'date', 'count', 'cause', 'measured_weight_kg', 'health_event', 'notes']
 
+    def clean(self):
+        data = super().clean()
+        if data.get('count') == 0 and (data.get('notes') or data.get('measured_weight_kg') or data.get('health_event')
+                                       or data.get('cause') not in ('', None, MortalityCause.UNKNOWN)):
+            self.add_error('count', WITH_THE_DEAD)
+        return data
+
     def save(self, user, rows=None):
+        """The mortality, or the day's round of the unit when none were dead: ([new], [there already]) of looked.record_none_dead."""
         data = self.cleaned_data
+        if data['count'] == 0:
+            return looked.record_none_dead(user, [self.unit], data['date'], answer=self.answer)
         return services.record_mortality(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             measured_weight_kg=data['measured_weight_kg'], notes=data['notes'],
@@ -442,6 +457,10 @@ class MortalityRoundForm(ServiceErrors, forms.Form):
     opened_on = forms.DateField(required=False, widget=forms.HiddenInput)
     # a changed day draws the rows again, with what is recorded on it
     date = forms.DateField(label=_('Date'), widget=DayInput(attrs={'data-refresh': DRAFT}))
+    none_dead = forms.BooleanField(
+        label=_('I looked in every unit listed: none were dead where no number is entered'), required=False,
+        help_text=_('Every row left empty is then kept as looked at, with none dead. Otherwise an empty row is not recorded, and a 0 '
+                    'says it of its own unit.'))
 
     def __init__(self, *args, today, lost=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -482,9 +501,13 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
         return f'dead-{unit_id}-{batch_id}'
 
     def entered(self):
-        """Whether the row records anything: a row without a number, or with 0, is skipped (no record says "looked, none
-        dead")."""
+        """Whether the row records dead fish. A row without a number is skipped, unless the round says that none were dead there;
+        0 records that somebody looked (`none_dead`, farm/stock/looked.py)."""
         return bool(self.cleaned_data.get('count'))
+
+    def left_empty(self):
+        """Whether nothing was typed for its dead: what the round's own "none were dead" is said of."""
+        return not self.entered() and not self.none_dead
 
     def clean(self):
         data = super().clean()
@@ -495,10 +518,10 @@ class MortalityRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
             if not data.get('cause') and 'cause' not in self.errors:
                 self.add_error('cause', self.fields['cause'].error_messages['required'])
         elif data.get('notes') or data.get('cause') not in ('', None, MortalityCause.UNKNOWN):
-            self.add_error('count', _('Enter the number of dead fish: a cause or a remark is kept with dead fish only.'))
+            self.add_error('count', WITH_THE_DEAD)
         else:
-            # A skipped row holds nothing: neither its 0 nor the cause it was drawn with, which a round sent twice would
-            # otherwise be told was changed (core.already).
+            # A row without dead fish holds no cause: the one it was drawn with would otherwise be said to be changed in a round
+            # sent twice (core.already).
             data['count'], data['cause'] = None, ''
         return data
 

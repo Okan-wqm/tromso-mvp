@@ -1,5 +1,5 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the units whose deaths are
-raised, the plans whose day passed,
+raised, the sites whose daily round is not recorded, the plans whose day passed,
 the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
 today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
 count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
@@ -19,8 +19,9 @@ from farm.health import read as health_read
 from farm.health.rises import beside, chip
 from farm.health.views import LAST_DAY
 from farm.models import Treatment
-from farm.stock import raised
+from farm.stock import looked, raised
 from farm.stock.dates import earliest, local_today, shown_date
+from farm.stock.services import RECORD
 from farm.water import due, parameters
 from farm.water.views import RECORD as WATER_RECORD
 from sensors import read as sensors_read
@@ -77,6 +78,26 @@ def deaths(user):
                         _('and %(more)s more') % {'more': len(rises) - len(said)},
                         ', '.join(found.unit.code for found in rises[len(said):]), page, _('Production units'), heads[False],
                         count=counts[False], page=page))
+    return rows
+
+
+def rounds(user):
+    """The sites with units whose fish nobody is recorded as having looked at today, once the hour set for the daily round has come
+    (farm.stock.looked.missing): a row a site, naming the units, and the way to record the round there."""
+    if not user.has_perm('farm.view_stockoperation'):
+        return []
+    found = looked.missing()
+    count = sum(len(each.units) for each in found)
+    head = ngettext('%(count)s unit with no round today', '%(count)s units with no round today', count) % {'count': count}
+    rows = []
+    for each in found:
+        site = each.site
+        records = site is not None and user.has_perm(RECORD)
+        address = f"{reverse('farm:mortality_round')}?{urlencode({'site': site.pk})}" if records else reverse('farm:production_units')
+        rows.append(Ask('round', f'round-{site.pk if site else "none"}', 'list-checks', _('No round'), site.name if site else _('No site'),
+                        _('Nobody is recorded as having looked for dead fish today in %(units)s. Look, and record the round, also when '
+                          'there are none.') % {'units': _named([unit.code for unit in each.units], len(each.units))},
+                        address, _('Mortality round') if records else _('Production units'), head, page=address))
     return rows
 
 
@@ -175,7 +196,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*deaths(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*deaths(user), *rounds(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

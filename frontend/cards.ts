@@ -31,7 +31,7 @@ export function widen(cell: HTMLTableCellElement | null): void {
 }
 
 /** What a card leaves out at first: the values under a head marked `data-later`. The row gets the button that shows them, in the table's word
- *  for it (`data-more`, "Details"), as an island's rows do (ui/Table.tsx); a dash is no value to show. */
+ *  for it (`data-more`, the word of it), as an island's rows do (ui/Table.tsx); a dash is no value to show. */
 function fold(line: HTMLTableRowElement, word: string, name: string): void {
   const open = document.createElement('button');
   open.type = 'button';

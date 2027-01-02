@@ -135,6 +135,23 @@ STOCK_SORTS = {'location': 'location__code', 'item': lambda row: str(row.item).c
                'moved': 'last_movement'}
 
 
+def _stock_menu(row, here, can_record):
+    """What may be done to one stock row, the page's actions on it (core/listprops.link)."""
+    if not can_record or row.quantity <= 0 or row.location.is_deleted:
+        return []
+    return [L.link(f'{reverse(f"inventory:{name}")}?{urlencode({"location": row.location.pk, "lot": row.lot.pk, "next": here})}', label, icon,
+                   danger=name == 'write_off', labelled=name == 'transfer') for name, label, icon in (
+        ('transfer', _('Transfer'), 'truck'), ('issue', OperationKind.ISSUE.label, 'package'),
+        ('write_off', _('Write off'), 'trash'), ('return', _('Return'), 'history')) if offered(name, row)]
+
+
+def _stock_said(sorting, shown, rows):
+    """What the stock list says of itself: how many of how many, and what a phone may sort it by."""
+    return {'sorting': sorting, 'count': L.counted(len(shown), len(rows)),
+            'sort_by': sorting.choice([L.column(key, label) for key, label in (
+                ('location', _('Location')), ('item', _('Item')), ('expiry', _('Expiry date')), ('held', _('On hand')))])}
+
+
 def _stock(request, context):
     params = {key: request.GET.get(key, '').strip() for key in ('site', 'location', 'item', 'empty')}
     rows = read.buckets(empty=params['empty'] == '1')
@@ -153,28 +170,15 @@ def _stock(request, context):
         totals[(row.site, row.item)] += row.quantity
     can_record = context['can_record']
     here = request.get_full_path()
-
-    def act(name, row):
-        return f'{reverse(f"inventory:{name}")}?{urlencode({"location": row.location.pk, "lot": row.lot.pk, "next": here})}'
-
-    def acts(row):
-        if not can_record or row.quantity <= 0 or row.location.is_deleted:
-            return []
-        return [L.link(act(name, row), label, icon, danger=name == 'write_off', labelled=name == 'transfer') for name, label, icon in (
-            ('transfer', _('Transfer'), 'truck'), ('issue', OperationKind.ISSUE.label, 'package'),
-            ('write_off', _('Write off'), 'trash'), ('return', _('Return'), 'history')) if offered(name, row)]
-
     return {
         'params': params, 'sites': choices['site'], 'locations': choices['location'], 'items': choices['item'],
         'rows': [{'bucket': row, 'expired': row.lot.expiry_date is not None and row.lot.expiry_date < site_today(row.site),
                   'actions': [(each['href'], each['label']) for each in menu], 'menu': menu,
                   'item_url': f'{reverse("inventory:item", args=[row.item.pk])}?site={row.site.pk}',
-                  'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown for menu in (acts(row),)],
+                  'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown for menu in (_stock_menu(row, here, can_record),)],
         'totals': [{'site': site, 'item': item, 'quantity': quantity}
                    for (site, item), quantity in sorted(totals.items(), key=lambda entry: (entry[0][0].name, str(entry[0][1])))],
-        'filtered': any(params.values()), 'sorting': sorting, 'count': L.counted(len(shown), len(rows)),
-        'sort_by': sorting.choice([L.column(key, label) for key, label in (
-            ('location', _('Location')), ('item', _('Item')), ('expiry', _('Expiry date')), ('held', _('On hand')))]),
+        'filtered': any(params.values()), **_stock_said(sorting, shown, rows),
     }
 
 

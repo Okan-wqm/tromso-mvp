@@ -762,7 +762,8 @@ def _unjudged(reading):
 
 def _removed_limit(reading):
     """{label: the water limit row of the reading's parameter last removed for the fish it no longer judges, who removed
-    it and when}, in English at rest."""
+    it and when}, in English at rest; where none was removed and one is set for another life stage, that the fish have left that stage
+    (the independent check of 2027-01-02, 8: the first feeding of fish with a limit for eggs alone)."""
     codes = [parameters.limit_code(reading.code), *([parameters.SAME_QUANTITY[reading.code]] if reading.code in parameters.SAME_QUANTITY
                              else [])]                    # the oxygen judged through its other unit's row too
     row = (WaterLimit.all_objects.filter(parameter__in=codes, species_id__in=reading.uncovered, is_deleted=True)
@@ -770,6 +771,10 @@ def _removed_limit(reading):
     with audit.source_language():
         label = str(_('Limit removed'))
         if row is None:
+            others = WaterLimit.objects.filter(parameter__in=codes, species_id__in=reading.uncovered).exclude(stage='')
+            if stages := ', '.join(dict.fromkeys(str(each.get_stage_display()) for each in others)):
+                return {str(_('Life stage')): str(_('No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and '
+                                                    'no limit is set for the stage they are in.') % {'stages': stages})}
             return {label: str(_('No removed limit row found: the fish have no limit row for it.'))}
         who = row.deleted_by.get_username() if row.deleted_by else '-'
         which = ', '.join(str(each) for each in (row.species, row.get_parameter_display(), row.get_water_type_display(), row.stage_said) if each)

@@ -3,6 +3,9 @@ owner set that it counts as its limit says; it ends on evidence alone: a newer p
 holds it off only until a newer pH or alkalinity gives a worse one."""
 from datetime import timedelta
 
+from core.models import AuditLog
+from farm.stock import services as stock
+from farm.tests.helpers import stock_fish
 from farm.tests.test_calculated_co2 import CALC, CO2, CalculatedCo2TestCase
 
 from .. import engine
@@ -61,6 +64,21 @@ class CalculatedCo2AlarmTests(CalculatedCo2TestCase):
         self.counts()
         self.acid()
         self.assertEqual(self.passed(0, 1), [(CALC, 'critical'), (CALC, 'warning')])
+
+    def test_fish_that_left_the_stage_of_the_limit_say_so(self):
+        """The check of 2027-01-02, 8: the eggs' limit alone is set; the first feeding ended the alarm with "No removed limit row found"."""
+        from farm.models import WaterLimit
+        WaterLimit.objects.filter(parameter='temperature_c').delete()
+        WaterLimit.objects.create(species=self.salmon, parameter='temperature_c', stage='eggs', critical_high=8)
+        batch = stock_fish(self.user, self.t2, 1000, '0.15', 30, species=self.salmon, input_stage='eggs')
+        self.sample(self.t2, temperature_c='12')
+        self.assertIn(('temperature_c', 'critical'), self.passed(0, 1))
+        stock.record_weighing(self.user, unit=self.t2, batch=batch, day=self.now.date(), avg_weight_g=2)
+        self.assertNotIn(('temperature_c', 'critical'), self.passed(2))
+        cleared = farm_alarms().get(parameter='temperature_c', severity='critical')
+        said = next(entry.changes for entry in AuditLog.objects.filter(entity_type='alarm', entity_id=str(cleared.pk)) if 'Cleared at' in entry.changes)
+        self.assertEqual(said['Life stage'][1], 'No limit was removed. The limit is for Eggs, the fish are not of that stage any more, and no '
+                                                'limit is set for the stage they are in.')
 
     def test_a_limit_removed_ends_it_with_that_cause(self):
         self.acid()

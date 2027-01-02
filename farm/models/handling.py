@@ -188,6 +188,9 @@ class HandlingAcknowledgement(models.Model):
     withdrawal_until = models.DateField(_('Withdrawal until'), null=True, blank=True)   # None: unknown
     withdrawal_approximate = models.BooleanField(_('Withdrawal end estimated'), default=False)
     withdrawal_reason = models.CharField(_('Withdrawal'), max_length=500, blank=True)
+    # The withdrawal held the fish on the day it was recorded, and the handling is dated before it began (check.HandlingWarning.held_today):
+    # nothing that was unfit on its day. A row of before this was kept says it by its source's first day (farm/handling/passed.py).
+    dated_before = models.BooleanField(_('Dated before the withdrawal'), default=False)
     last_fed_at = models.DateTimeField(_('Last fed'), null=True, blank=True)
     # The feeding record the fast was counted from (its unit is where the fish were fed: the unit handled, or the one
     # they came from). A voided feeding stays as a row, so the link never breaks.

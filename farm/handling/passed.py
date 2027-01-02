@@ -94,10 +94,21 @@ def _fast(row, named, units):
                            (row.fasted_degree_days, row.required_degree_days))
 
 
+def _dated_before(row, named):
+    """Whether a harvest or a live delivery is dated before the withdrawal it was asked about began: as kept with it, and for a row of
+    before that was kept, by the first day of the course or the feeding (one whoever is looking may read)."""
+    source = named.of(row.withdrawal_source)
+    began = getattr(source, 'start_date', None) or getattr(source, 'date', None)
+    return row.dated_before or (began is not None and row.operation.date < began)
+
+
 def _held(row, named):
     """A withdrawal gone past with a handling: of a harvest or a live delivery in the words of the question; else (a
     transfer, a grading, a stocking) that it combined the fish with held fish."""
-    if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
+    if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and _dated_before(row, named):
+        text = check.dated_before_text(named.batch(row.batch_id) if row.batch_id else _('the batch'), row.withdrawal_until,
+                                       row.withdrawal_approximate, row.operation.date, row.kind)
+    elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
         text = check.unsuitable_text(named.batches[row.batch_id].code, row.withdrawal_until, row.withdrawal_approximate,
                                      row.kind)
     elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS:

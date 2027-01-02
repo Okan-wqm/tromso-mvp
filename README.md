@@ -4497,7 +4497,7 @@ dialog), have they fasted long enough? Nothing is blocked (owner decision): both
 food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
 services.refuse_food`), and when no withdrawal provider is registered (the withdrawal not checked) too (core-fixes-6a-2
 B5: it failed open). A harvest or a live delivery dated before today, of fish a withdrawal holds today though none held
-them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6); the lists say of it "Held … on the day it was recorded: this harvest is dated …, before it", never that it was not suitable (`HandlingAcknowledgement.dated_before`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
 default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
 unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or

@@ -44,7 +44,7 @@ from ..forms.stock import (
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
-from .. import placements, recording, words
+from .. import onward, placements, recording, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, Site, StockOperation, Tank, UnitRound
 from ..models.feeding import FeedTarget
@@ -608,7 +608,7 @@ def record_operation(request, pk, kind):
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
                        replaced=replaced, window_days=correction_window_days(), withheld=withheld,
                        stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
-                       else ())
+                       else (), onward=onward.offer(unit) if form_class.unit_by_unit and replaced is None else None)
     if not present or (withheld and request.method == 'GET'):
         # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
         # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
@@ -645,7 +645,7 @@ def record_operation(request, pk, kind):
                 messages.success(request, looked.recorded_said(*operation) if isinstance(operation, tuple) else _then_now(request, operation))
                 if kind == 'escape':
                     messages.warning(request, said.escape_notice(operation))
-                return done(request, _back(request, unit))
+                return onward.answer(request, _back(request, unit), lambda then: reverse(f'farm:stock_{kind}', args=[then]))
         return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                                'estimate': _estimate(unit, form, request.user)},
                             refused=True)

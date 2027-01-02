@@ -78,4 +78,4 @@ def _list_props(request, context):
         request, label=context['title'], columns=columns, rows=rows,
         filters=[L.choice('category', _('Category'), context['category'],
                           [('', _('All categories')), *context['categories']])],
-        notices=[L.notice('missing', 'info', context['missing'])], empty=_('Nothing yet'))
+        foot=[L.foot(context['missing'])], empty=_('Nothing yet'))

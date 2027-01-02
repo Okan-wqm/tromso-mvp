@@ -15,7 +15,7 @@ SCREENS = {
         edit=no('never edited: saving another file reads the pages again'),
         delete=no('replaced with the file: saving another file reads the pages again'),
         read=(views.document_text,),
-        note='Written when a file is saved on the Library tab; what the search finds and what AI agents will read.',
+        note='Written when a file is saved on the Document library tab; what the search finds and what AI agents will read.',
         columns={'*': computed('read from the document\'s PDF, page by page (knowledge/extraction.py)')},
     ),
     'KnowledgeEntry': Screen(

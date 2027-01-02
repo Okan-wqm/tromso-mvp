@@ -101,7 +101,8 @@ class DeletedLocationTests(FedStoreTestCase):
         [row] = read.overview().stranded
         self.assertEqual((row.location, row.lot, row.quantity), (self.silo, self.lot('S1'), 40))
         for page in self.looks():
-            self.assertContains(page, 'By the book SI-1 (Bergen) holds 40 kg of Grower 4 (GR-4), lot S1, and SI-1 is deleted.')
+            self.assertContains(page, 'By the book, a deleted location still holds stock.')
+            self.assertContains(page, 'SI-1 (Bergen): 40 kg of Grower 4 (GR-4), lot S1')
         for page in self.looks(tab='stock'):
             offered = {row['bucket'].location.code: len(row['actions']) for row in page.context['rows']}
             self.assertEqual(offered, {'SI-1': 0, 'WH-1': 4})
@@ -131,7 +132,7 @@ class EmptiedByFeedingTests(FedStoreTestCase):
         self.assertEqual(self.on_hand(self.silo), 0)
         self.assertEqual(read.overview().emptied, [(self.silo, self.item, self.day(19))])
         for page in self.looks():
-            self.assertContains(page, f'By the book SI-1 (Bergen) has held no {self.item} since')
+            self.assertContains(page, f'SI-1 (Bergen): no {self.item} since')
             self.assertContains(page, f'{reverse("inventory:count")}?location={self.silo.pk}')
         services.count(self.user, location=self.silo, day=self.day(1), lines=[(self.lot(), D(0))], at=time(7, 0))
         self.assertEqual(read.overview().emptied, [])
@@ -146,7 +147,7 @@ class EmptiedByFeedingTests(FedStoreTestCase):
     def test_a_deleted_one_is_restored_first(self):
         self.silo.soft_delete(self.user)
         for page in self.looks():
-            self.assertContains(page, 'Ask the platform admin to restore it, count it at 0')
+            self.assertContains(page, 'ask the platform admin to restore it, count it at 0')
             self.assertNotContains(page, f'{reverse("inventory:count")}?location={self.silo.pk}')
 
     def test_one_emptied_since_the_last_count_is_an_ordinary_day(self):

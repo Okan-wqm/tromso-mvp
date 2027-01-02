@@ -14,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core import audit, csvfile, dialogs, navigation, query, sealing, stack
+from core import audit, csvfile, dialogs, listprops as L, navigation, query, sealing, stack
 from core.crud import DRAFT, done, mount_of, mounted_name
 from core.dates import read_day
 from core.models import AccessEvent
@@ -288,7 +288,7 @@ def _today_context(request):
 
 # The board's tiles as the parts of the people planned today (each such person in exactly one: read.TILES), in the new
 # look's stacked bar: their words (the tiles' msgids) and tones.
-# The design's (Company Panel v2, Today & attendance): here now in ink, not in yet as a dashed outline, absent in the warning
+# The design's (Company Panel v2, People today): here now in ink, not in yet as a dashed outline, absent in the warning
 # colour, on leave on the sunken ground; the four always in the legend, the others when someone is in them.
 PLANNED_PARTS = (('here', 'ink'), ('not_in', 'hold'), ('absent', 'warning'), ('on_leave', 'light'),
                  ('upcoming', 'neutral'), ('done', 'note'), ('forgotten', 'critical'))
@@ -308,7 +308,13 @@ def _today_next(request, context):
     board = context['board']
     counts, words = {tile.key: tile.count for tile in board.tiles}, _tile_words()
     tiles = sorted(board.tiles, key=lambda tile: TILE_ORDER.index(tile.key))
-    return {**context, 'tiles_next': tiles, 'poll_seconds': 30,
+    # one line under On site now: the clock-outs forgotten among them, which make the figure doubtful, else the sites
+    sites = ' · '.join(f'{name} {count}' for name, count in board.split_sites)
+    forgotten = ngettext('%(open)s of them open more than %(hours)s hours: clock-out forgotten',
+                         '%(open)s of them open more than %(hours)s hours: clock-out forgotten', board.forgotten_open) % {
+                             'open': board.forgotten_open, 'hours': board.forgotten_after_hours} if board.forgotten_open else ''
+    return {**context, 'tiles_next': tiles, 'poll_seconds': 30, 'on_site_said': forgotten or sites or _('all teams'),
+            'board_how': [L.how(_('Everyone clocked in, all teams'), _('On site now'), items=[sites])],
             'planned_people': ngettext('%(total)s person', '%(total)s people', board.planned) % {'total': board.planned},
             'planned_stack': stack.stack(_('Planned today'), [
                 stack.part(key, words[key], counts.get(key, 0), tone) for key, tone in PLANNED_PARTS
@@ -316,7 +322,7 @@ def _today_next(request, context):
 
 
 def today(request):
-    """Today & attendance: who is where now, worked out on each site's clock, with the person's own clock in and out. The
+    """People today: who is where now, worked out on each site's clock, with the person's own clock in and out. The
     new look (core.ui.is_next) is drawn by the server too (hr/today_next.html), so the one poll draws its board again."""
     if not request.user.has_perm('hr.view_attendancerecord'):
         raise PermissionDenied
@@ -437,7 +443,7 @@ def confirm_clock_out(request, pk):
 
 # ---- the team overview and the organisation chart ---------------------------------------------------------------
 def team_overview(request):
-    """Team overview: the viewer's people and their week in numbers (`?week=`, `?department=`, `?q=`, `?page=`)."""
+    """Planned hours: the viewer's people and their week in numbers (`?week=`, `?department=`, `?q=`, `?page=`)."""
     if not request.user.has_perm('hr.view_shiftassignment'):
         raise PermissionDenied
     start = read_day(request.GET.get('week'), request) or site_today(None)
@@ -478,10 +484,14 @@ def hours_worked(request):
     found = read.hours_worked(request.user, first, last, searched, query.number(request.GET.get('page', ''), least=1) or 1,
                               realm=realm)
     place = navigation.page(mounted_name('hr:attendancerecord_list', mount_of(request)))
+    asked = {key: value for key, value in request.GET.items() if key in ('q', 'from', 'to')}
     return render(request, 'hr/hours_next.html' if is_next(request) else 'hr/hours.html', {
         'title': _('Hours worked'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
         'hours': found, 'first': found.weeks[0], 'last': found.last, 'query': searched, 'shortened': shortened,
-        'most': HOURS_MOST, 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
+        'notices_over': [L.notice('shortened', 'warning', _('Only the last %(most)s weeks of these days are shown.') % {'most': HOURS_MOST})] if shortened else [],
+        'most': HOURS_MOST, 'head': L.head(None, [
+            {'href': f'?{urlencode({**asked, "format": kind})}', 'label': label, 'icon': 'download'}
+            for kind, label in (('csv', _('Export CSV')), ('excel', _('For Excel')))]), 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
 
 
 def _hours_rows(found):
@@ -496,7 +506,7 @@ def _hours_rows(found):
 
 
 def _meter(row, standard):
-    """A row's planned hours as the design's small bar (Team overview): the planned minutes on a scale a quarter longer
+    """A row's planned hours as the design's small bar (Planned hours): the planned minutes on a scale a quarter longer
     than the larger of them and the standard week, with a tick at the standard week; numbers only (an SVG's viewBox and
     attributes, no style)."""
     scale = max(row.planned_minutes, standard, 1) * 5 // 4

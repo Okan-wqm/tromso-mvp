@@ -1,20 +1,17 @@
-// A folded part of the rail (Setup, frontend/collapse.ts): it stays as the person left it on the next page, folded the
-// first time; the page it holds always opens it, whatever was saved.
+// The parts of the menu that fold (frontend/collapse.ts): what the person opens or folds goes into the cookie the server draws the
+// menu by (core/navigation.py folds_left).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { opened } from './collapse.js';
+import { cookie, left } from './collapse.js';
 
-test('folded until the person opens it, then as they left it', () => {
-  assert.equal(opened(null, false), false);
-  assert.equal(opened('open', false), true);
-  assert.equal(opened('closed', false), false);
+test('each part is kept once, the last thing done to it', () => {
+  assert.equal(left('', 'production-setup', true), 'production-setup:o');
+  assert.equal(left('production-setup:o|company-hr:c', 'production-setup', false), 'company-hr:c|production-setup:c');
+  assert.equal(left('production-setup:o', 'production-set', false), 'production-setup:o|production-set:c');
 });
 
-test('open on a page it holds, whatever was saved', () => {
-  for (const saved of [null, 'open', 'closed']) assert.equal(opened(saved, true), true, String(saved));
-});
-
-test('a value it never wrote counts as nothing saved', () => {
-  assert.equal(opened('yes', false), false);
+test('the cookie is found among the others, by its whole name', () => {
+  assert.equal(cookie('submenu=a; menu=production-setup:o; theme=fjord', 'menu'), 'production-setup:o');
+  assert.equal(cookie('theme=fjord', 'menu'), '');
 });

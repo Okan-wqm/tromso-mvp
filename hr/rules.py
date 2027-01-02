@@ -65,9 +65,9 @@ class Planned:
 
 @dataclass(frozen=True)
 class Limits:
-    """What one person's plan is held to: the company's Scheduling settings, with the week and the longest day of the
+    """What one person's plan is held to: the company's Shift planning settings, with the week and the longest day of the
     person's working time group when they are in one (`limits_of`). `standard_week_minutes`: the ordinary week, which the
-    Team overview compares with; `week_limit_minutes`: the week a warning starts at, the same, or for hours averaged over
+    Planned hours compares with; `week_limit_minutes`: the week a warning starts at, the same, or for hours averaged over
     several weeks the longest single week (the average is the overview's)."""
     min_rest_minutes: int
     standard_week_minutes: int

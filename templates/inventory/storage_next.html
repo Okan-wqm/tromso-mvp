@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load folded i18n inventory feeding dates %}
+{% load folded i18n inventory feeding dates readpage %}
 {% comment %} Operations › Storage in the new look (inventory.views.storage behind ?ui=next): the classic page's four tabs,
    their filters, warnings, tables and actions (inventory/storage.html and its parts, the same context and the same reads of
    inventory/read.py), drawn by the server with the design system's classes. Every action is the classic page's address,
@@ -11,32 +11,12 @@
 <nav class="ui-tabs" aria-label="{{ title }}">
   {% for item in tabs %}<a class="ui-tab" href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
 </nav>
-{% if actions %}
-<div class="ui-toolbar">
-  {# the others first, the one primary (Receive delivery) last, at the row's end, as the design draws it #}
-  {% for action in actions %}{% if not action.primary %}<a class="ui-btn" href="{{ action.url }}">{{ action.label }}</a>{% endif %}{% endfor %}
-  {% for action in actions %}{% if action.primary %}<a class="ui-btn" data-variant="primary" href="{{ action.url }}">{% include "icons/_icon.html" with name="plus" %}{{ action.label }}</a>{% endif %}{% endfor %}
-</div>
-{% endif %}
 
 {% if tab == "overview" %}{% with summary as s %}
-{% for row in s.undelivered %}
-<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} {% if feeding_url %}<a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a>{% endif %}</div></div>
-{% endfor %}
-{% for row in s.stranded %}
-<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</div></div>
-{% endfor %}
-{% for row in emptied %}
-<div class="ui-notice" role="status">{% include "icons/_icon.html" with name="info" %}<div class="ui-notice-body">{% if row.location.is_deleted %}{% blocktrans trimmed with location=row.location.code site=row.location.site.name item=row.item date=row.day|date:"DATE_FORMAT" %}By the book {{ location }} ({{ site }}), deleted since, has held no {{ item }} since {{ date }}: feeding emptied it, and nobody counted it. Ask the platform admin to restore it, count it at 0 and delete it again: until then every feeding of the time before is read again, and the pages of the store open slower.{% endblocktrans %}{% else %}{% blocktrans trimmed with location=row.location.code site=row.location.site.name item=row.item date=row.day|date:"DATE_FORMAT" %}By the book {{ location }} ({{ site }}) has held no {{ item }} since {{ date }}: feeding emptied it, and nobody counted it. Count it at 0: until then every feeding of the time before is read again, and the pages of the store open slower.{% endblocktrans %}{% endif %}{% if row.url %} <a href="{{ row.url }}">{% trans "Count a location" %}</a>{% endif %}</div></div>
-{% endfor %}
+{% notices notices_over %}
 {% if not s.site_items and not s.low %}
-<div class="ui-empty"><p class="ui-empty-title">{% trans "Nothing in the store yet" %}</p><p class="ui-empty-text">{% trans "Record a delivery to put feed into a storage location (Company › Facility › Storage locations). The feed fed is read from the feeding records." %}</p></div>
+{% trans "Nothing in the store yet" as title %}{% trans "Record a delivery to put feed into a storage location (Company › Facility › Storage locations). The feed fed is read from the feeding records." as text %}{% include "ui/_empty.html" %}
 {% else %}
-{% for record in s.site_items %}{% if record.uncovered %}
-<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=record.uncovered|quantity item=record.item site=record.site.name date=record.uncovered_since|date:"DATE_FORMAT" %}{{ kilos }} of {{ item }} fed at {{ site }} beyond the recorded stock since {{ date }}: record the missing delivery, dated on or before that day.{% endblocktrans %} <a href="{% url 'inventory:item' record.item.pk %}?site={{ record.site.pk }}">{% trans "See the day-by-day book" %}</a></div></div>
-{% endif %}{% if record.expired_used %}
-<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=record.expired_used|quantity item=record.item site=record.site.name %}The book says {{ kilos }} of {{ item }} of an expired lot were fed at {{ site }}.{% endblocktrans %}</div></div>
-{% endif %}{% endfor %}
 <div class="ui-plates">
 {% if s.low %}
 <section class="ui-plate" data-span="12" aria-labelledby="low-title">
@@ -62,13 +42,14 @@
       </tbody>
     </table>
   </div>
-  <div class="ui-table-foot">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days, or since the feed was first given there when that is later." %} {% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></div>
+  {% trans "On hand at the site, divided by the kilos fed there a day. Counted over the last 7 days, or from the day the feed was first given there." as cover %}{% trans "Days of cover" as cover_title %}{% how cover_title|titled:cover %}
+  <div class="ui-table-foot">{% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></div>
 </section>
 {% if s.values %}
 <section class="ui-plate" data-span="4" aria-labelledby="value-title">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="value-title">{% trans "Value on hand" %}</h2></div>
   <ul class="ui-list" role="list">{% for site, money in s.values.items %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ site.name }}: {% for currency, value in money.items %}{% if not forloop.first %} · {% endif %}{{ value|money:currency }}{% endfor %}</span></span></li>{% endfor %}</ul>
-  <div class="ui-table-foot">{% trans "On hand times what each lot cost when it was delivered, per currency; lots delivered without a cost are not counted." %}</div>
+  {% trans "On hand times what each lot cost when it was delivered, per currency; lots delivered without a cost are not counted." as value %}{% how value %}
 </section>
 {% endif %}
 {% if leftover %}
@@ -98,6 +79,7 @@
 </div>
 {% endif %}
 {% endwith %}
+{% if emptied %}<div class="ui-plates">{% include "inventory/_emptied.html" %}</div>{% endif %}
 {% if waiting %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
@@ -108,47 +90,42 @@
 {% endif %}
 
 {% elif tab == "stock" %}
-<div class="ui-toolbar">
-  {% folded_filters %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+{% list_bar often="site item" sort=sort_by count=count %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
     <input type="hidden" name="tab" value="stock">
-    <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
+    <label><span>{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
       {% for site in sites %}<option value="{{ site.pk }}"{% if params.site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Location" %}</span><select name="location">
+    <label><span>{% trans "Location" %}</span><select name="location">
       <option value="">{% trans "All locations" %}</option>
       {% for location in locations %}<option value="{{ location.pk }}"{% if params.location == location.pk|stringformat:"s" %} selected{% endif %}>{{ location.code }} · {{ location.name }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Item" %}</span><select name="item">
+    <label><span>{% trans "Item" %}</span><select name="item">
       <option value="">{% trans "All items" %}</option>
       {% for item in items %}<option value="{{ item.pk }}"{% if params.item == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}
     </select></label>
     <label class="ui-check"><input type="checkbox" name="empty" value="1"{% if params.empty %} checked{% endif %}> {% trans "Show empty" %}</label>
-    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
-  </form>{% endfolded_filters %}
-</div>
+  </form>{% endlist_bar %}
 {% if not rows %}
-<div class="ui-empty">
-  {% if filtered %}<p class="ui-empty-title">{% trans "Nothing in stock matches these filters." %}</p><p class="ui-empty-text"><a href="?tab=stock">{% trans "Clear filters" %}</a></p>
-  {% else %}<p class="ui-empty-title">{% trans "Nothing in stock" %}</p><p class="ui-empty-text">{% trans "A delivery puts stock into a location." %}</p>{% endif %}
-</div>
+{% if filtered %}{% trans "Nothing in stock matches these filters." as title %}{% trans "Clear filters" as label %}{% include "ui/_empty.html" with href="?tab=stock" %}
+{% else %}{% trans "Nothing in stock" as title %}{% trans "A delivery puts stock into a location." as text %}{% include "ui/_empty.html" %}{% endif %}
 {% else %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
   <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
-    <table class="ui-table">
-      <thead><tr><th scope="col">{% trans "Location" %}</th><th scope="col">{% trans "Item" %}</th><th scope="col">{% trans "Lot" %}</th><th scope="col">{% trans "Expiry date" %}</th><th scope="col" class="num">{% trans "On hand" %}</th><th scope="col">{% trans "Last movement" %}</th><th scope="col" class="num">{% trans "Value" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <table class="ui-table" data-more="{% trans "Details" %}">
+      <thead><tr>{% trans "Location" as label %}{% sort_head sorting "location" label %}{% trans "Item" as label %}{% sort_head sorting "item" label %}<th scope="col">{% trans "Lot" %}</th>{% trans "Expiry date" as label %}{% sort_head sorting "expiry" label %}{% trans "On hand" as label %}{% sort_head sorting "held" label num=True %}{% trans "Last movement" as label %}{% sort_head sorting "moved" label later=True %}<th scope="col" class="num" data-later>{% trans "Value" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
         {% for row in rows %}{% with bucket=row.bucket %}
         <tr{% if row.expired %} data-status="critical"{% endif %}>
           <th scope="row"><span class="ui-cell-strong">{{ bucket.location.code }}</span>{% if bucket.location.is_deleted %} {% trans "Deleted" as deleted %}{% include "ui/_chip.html" with kind="warning" text=deleted %}{% endif %}<span class="ui-cell-sub">{{ bucket.location.name }} · {{ bucket.site.name }}</span></th>
           <td><a href="{{ row.item_url }}">{{ bucket.item }}</a></td>
           <td><a href="{{ row.lot_url }}">{{ bucket.lot }}</a></td>
-          <td class="nowrap">{% if bucket.lot.expiry_date %}{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}{% if row.expired %} {% trans "Expired" as expired %}{% include "ui/_chip.html" with kind="critical" text=expired %}{% endif %}{% else %}–{% endif %}</td>
+          <td>{% if bucket.lot.expiry_date %}<span class="nowrap">{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}</span>{% if row.expired %} {% trans "Expired" as expired %}{% include "ui/_chip.html" with kind="critical" text=expired %}{% endif %}{% else %}–{% endif %}</td>
           <td class="num">{{ bucket.quantity|quantity:bucket.item.get_unit_display }}</td>
           <td class="nowrap">{% if bucket.last_movement %}{{ bucket.last_movement|date:"DATE_FORMAT" }}{% else %}–{% endif %}</td>
           <td class="num">{% for currency, value in bucket.value.items %}{% if not forloop.first %} · {% endif %}{{ value|money:currency }}{% empty %}–{% endfor %}</td>
-          <td class="ui-actions"><div class="ui-row-actions">{% for url, label in row.actions %}<a class="ui-btn" data-variant="link" href="{{ url }}">{{ label }}</a>{% endfor %}</div></td>
+          <td class="ui-actions">{% if row.actions %}{% row_actions row.menu bucket.lot|stringformat:"s" forloop.counter %}{% endif %}</td>
         </tr>
         {% endwith %}{% endfor %}
       </tbody>
@@ -163,43 +140,39 @@
 {% endif %}
 
 {% elif tab == "movements" %}
-<div class="ui-toolbar">
-  {% folded_filters %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
+{% list_bar often="site kind" %}<form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters" data-omit-empty>
     <input type="hidden" name="tab" value="movements">
-    <label><span class="sr-only">{% trans "Site" %}</span><select name="site">
+    <label><span>{% trans "Site" %}</span><select name="site">
       <option value="">{% trans "All sites" %}</option>
       {% for site in choices.site %}<option value="{{ site.pk }}"{% if params.site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Location" %}</span><select name="location">
+    <label><span>{% trans "Location" %}</span><select name="location">
       <option value="">{% trans "All locations" %}</option>
       {% for location in choices.location %}<option value="{{ location.pk }}"{% if params.location == location.pk|stringformat:"s" %} selected{% endif %}>{{ location.code }} · {{ location.name }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Operation" %}</span><select name="kind">
+    <label><span>{% trans "Operation" %}</span><select name="kind">
       <option value="">{% trans "All operations" %}</option>
       {% for value, label in kinds %}<option value="{{ value }}"{% if params.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Item" %}</span><select name="item">
+    <label><span>{% trans "Item" %}</span><select name="item">
       <option value="">{% trans "All items" %}</option>
       {% for item in choices.item %}<option value="{{ item.pk }}"{% if params.item == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}
     </select></label>
-    <label><span class="sr-only">{% trans "Supplier" %}</span><select name="supplier">
+    <label><span>{% trans "Supplier" %}</span><select name="supplier">
       <option value="">{% trans "All suppliers" %}</option>
       {% for supplier in choices.supplier %}<option value="{{ supplier.pk }}"{% if params.supplier == supplier.pk|stringformat:"s" %} selected{% endif %}>{{ supplier }}</option>{% endfor %}
     </select></label>
-    <label>{% trans "From" %} {% day_input "from" params.from %}</label>
-    <label>{% trans "To" %} {% day_input "to" params.to %}</label>
+    <label><span>{% trans "From" %}</span>{% day_input "from" params.from %}</label>
+    <label><span>{% trans "To" %}</span>{% day_input "to" params.to %}</label>
     <label class="ui-check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %}> {% trans "Show voided" %}</label>
-    <button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
-  </form>{% endfolded_filters %}
-</div>
+  </form>{% endlist_bar %}
 {% if feeding_rows is not None %}
 {% for note in feeding_notes %}<p class="ui-cell-sub">{{ note }}</p>{% endfor %}
 {% if not feeding_rows %}
-<div class="ui-empty"><p class="ui-empty-title">{% trans "No feeding recorded for these filters." %}</p></div>
+{% trans "No feeding recorded for these filters." as title %}{% trans "Clear filters" as label %}{% include "ui/_empty.html" with href="?tab=movements" %}
 {% else %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
-  <div class="ui-plate-body"><p class="ui-cell-sub">{% trans "The feed given, read from the feeding records: the store's book draws it from the site's lots, first expired first out." %}</p></div>
   <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Feed" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
@@ -208,20 +181,19 @@
       </tbody>
     </table>
   </div>
+  {% trans "The feed given, read from the feeding records: the store's book draws it from the site's lots, first expired first out." as given %}{% how given %}
 </section>
 </div>
 {% endif %}
 {% elif not operations %}
-<div class="ui-empty">
-  {% if filtered %}<p class="ui-empty-title">{% trans "No operation matches these filters." %}</p><p class="ui-empty-text"><a href="?tab=movements">{% trans "Clear filters" %}</a></p>
-  {% else %}<p class="ui-empty-title">{% trans "No operation recorded yet" %}</p>{% endif %}
-</div>
+{% if filtered %}{% trans "No operation matches these filters." as title %}{% trans "Clear filters" as label %}{% include "ui/_empty.html" with href="?tab=movements" %}
+{% else %}{% trans "No operation recorded yet" as title %}{% trans "A delivery puts stock into a location." as text %}{% include "ui/_empty.html" %}{% endif %}
 {% else %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12">
   <div class="ui-table-wrap" tabindex="0" role="group" aria-label="{{ title }}">
-    <table class="ui-table">
-      <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Lines" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th><th scope="col">{% trans "Notes" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <table class="ui-table" data-more="{% trans "Details" %}">
+      <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col" data-wide="long">{% trans "Lines" %}</th><th scope="col" data-later>{% trans "Supplier" %}</th><th scope="col" data-later>{% trans "Recorded by" %}</th><th scope="col" data-later>{% trans "Notes" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
         {% for row in operations %}{% with operation=row.operation %}{% if row.anonymous %}
         <tr data-anonymous>
@@ -236,7 +208,7 @@
           <td>{{ operation.get_kind_display }}{% if operation.reason %}<span class="ui-cell-sub">{{ operation.reason_label }}</span>{% endif %}{% if operation.location %}<span class="ui-cell-sub">{{ operation.location.code }}</span>{% endif %}</td>
           <td>{% for line in row.lines %}<span class="ui-cell-sub">{% include "inventory/_line.html" %}</span>{% empty %}<span class="ui-cell-sub">{% trans "Nothing found" %}</span>{% endfor %}</td>
           <td>{{ operation.supplier|default:"–" }}{% if operation.reference %}<span class="ui-cell-sub">{{ operation.reference }}</span>{% endif %}</td>
-          <td>{{ operation.created_by|recorder }}<span class="ui-cell-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
+          <td>{{ operation.created_by|recorder }}<span class="ui-cell-sub nowrap">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
           <td>{{ operation.notes }}{% for said in operation.accepted %}<span class="ui-cell-sub">{{ said }}</span>{% endfor %}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by|recorder %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
           <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if row.again_url %} <a class="ui-btn" data-variant="link" href="{{ row.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
         </tr>
@@ -250,12 +222,8 @@
 {% endif %}
 
 {% else %}
-{% if count_url %}<div class="ui-toolbar"><a class="ui-btn" href="{{ count_url }}">{% include "icons/_icon.html" with name="plus" %}{% trans "Count a location" %}</a></div>{% endif %}
 {% if not counts %}
-<div class="ui-empty">
-  <p class="ui-empty-title">{% trans "No count recorded yet" %}</p>
-  <p class="ui-empty-text">{% trans "A count sets what a location holds at its time; the difference from the book just before it is shown here." %}</p>
-</div>
+{% trans "No count recorded yet" as title %}{% trans "A count sets what a location holds at its time; the difference from the book just before it is shown here." as text %}{% include "ui/_empty.html" %}
 {% else %}
 <div class="ui-plates">
 {% for entry in counts %}{% with operation=entry.operation %}

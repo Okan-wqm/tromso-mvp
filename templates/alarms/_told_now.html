@@ -1,8 +1,7 @@
-{% load dates durations i18n %}{% comment %} Who would be told now (alarms.read.told_now), on Alarm recipients in every look: for an alarm opened as the page was
-   read, whom the rules name at once and after them, per place and severity. `told` is its answer, `told_at` the moment. {% endcomment %}
+{% load durations i18n readpage %}{% comment %} Who would be told now (alarms.read.told_now), on Alarm recipients in every look: for an alarm opened as the page was
+   read, whom the rules name at once and after them, per place and severity. `told` is its answer, `told_how` what it answers and when it was read. {% endcomment %}
 {% if told %}<section aria-labelledby="told-now">
 <h2 id="told-now">{% trans "Who would be told now" %}</h2>
-<p class="panel-help">{% blocktrans trimmed with at=told_at|site_clock|date:"DATETIME_FORMAT" %}Of an alarm opened at {{ at }}: whom the rules below name first, and whom after them while nobody acknowledges it. As it was when the page was loaded.{% endblocktrans %}</p>
 <div class="ui-table-wrap" tabindex="0" role="group" aria-labelledby="told-now">
   <table class="ui-table" data-told-now>
     <thead><tr><th scope="col">{% trans "Where" %}</th>{% for severity, steps in told.0.1 %}<th scope="col">{{ severity.label }}</th>{% endfor %}</tr></thead>
@@ -15,4 +14,5 @@
     </tbody>
   </table>
 </div>
+{% how told_how %}
 </section>{% endif %}

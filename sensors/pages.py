@@ -1,5 +1,5 @@
 """The Sensors pages beyond its tabs in the new look (behind `?ui=next`, core.ui.is_next): Overview (island `sensors-home`)
-and the three operational lists, Live values, Dead letters and Alarm events, drawn by the shared list page (island
+and the three operational lists, Live sensor values, Dead letters and Alarm events, drawn by the shared list page (island
 `list-page`, frontend/islands/ui/ListPage.tsx) from props made here with core/listprops.py's words. Each is read by its
 view in sensors/views.py exactly as for the classic page (the same rows, the same page of them, the same filters) and
 worded with the classic template's msgids (templates/sensors/home.html, live.html, dead_letters.html,
@@ -7,7 +7,7 @@ alarm_events.html), so core.pagesays holds each new page to its old one. A stale
 state is the classic page's (read.latest's `fresh`), its chip the stale one."""
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
-from django.utils.translation import gettext as _, ngettext, pgettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
 from core import listprops as L
 from core.dates import company_zone
@@ -26,7 +26,7 @@ def page_props(request, **said):
 
 
 def live_props(request, rows):
-    """Live values: each channel's last good value, how old it is, whether it is fresh, and where it is bound now; one
+    """Live sensor values: each channel's last good value, how old it is, whether it is fresh, and where it is bound now; one
     table per device (the design's), in the view's order (device, then channel), its head the device's code and name,
     Simulated, its site and its number of channels. A channel's line under its code is its number (the classic page's
     "device · #number" is the device's head and that line)."""
@@ -70,17 +70,17 @@ def live_props(request, rows):
         'bound': bound(row),
     }, status='warning' if row['state'].value is not None and not row['state'].fresh
         and row['channel'].state != 'maintenance' else None) for row in rows]
-    return page_props(request, label=_('Live values'), columns=columns, rows=table, groups=_by_device(rows), notices=[L.notice(
-        'fresh', 'neutral', _('A value is fresh while both its own time on the device and its arrival here are no older '
-                              'than its channel’s own number of heartbeats (3 unless the channel is set otherwise). A '
-                              'stale value is not used for a unit’s water: the next source counts (its system’s sensor, '
-                              'then the latest sample).') + ' '
-        + _('A value that waited at the broker, or here for the database, without a time of its own is stale: it came '
-            'now, but nobody knows when it was measured.'))], empty=_('No channel is listened to yet.'))
+    return page_props(request, label=_('Live sensor values'), columns=columns, rows=table, groups=_by_device(rows), how=[
+        L.how(_('It is fresh while it was both measured and received within the channel’s number of sending intervals: 3, unless the '
+                'channel says otherwise.'), _('When a value is fresh')),
+        L.how(_('It is not used for a unit’s water. The next source counts: its system’s sensor, then the latest sample.'),
+              _('What an old value is used for')),
+        L.how(_('It came now, but nobody knows when it was measured: it counts as old.'),
+              _('A value that waited on its way without a time of its own'))], empty=_('No channel is listened to yet.'))
 
 
 def _by_device(rows):
-    """Live values' rows in one group per device, in the rows' order (the view reads them by device, then channel)."""
+    """Live sensor values' rows in one group per device, in the rows' order (the view reads them by device, then channel)."""
     devices = {}
     for row in rows:
         devices.setdefault(row['channel'].device, []).append(row['channel'].pk)
@@ -90,8 +90,8 @@ def _by_device(rows):
                         'count': len(keys)}])) for device, keys in devices.items()]
 
 
-def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_query, can_resolve):
-    """Dead letters: what the ingest could not store, the payload as text (cut, and its first 4096 bytes with their hex
+def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_query, can_resolve, there_are):
+    """Sensor messages not stored (the dead letters): what the ingest could not store, the payload as text (cut, and its first 4096 bytes with their hex
     and its size in a closed disclosure, as the classic page's; the whole message a download); the payload is whatever
     a device sent, drawn as text only (React escapes it, as the classic template does). Resolve says its word beside its
     icon."""
@@ -126,22 +126,22 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
     }, actions(row)) for row in rows]
     filters = [L.choice('reason', _('Reason'), reason, [('', _('Every reason')), *reasons]),
                L.choice('show', _('Show'), show, [('', _('Open ones')), ('all', _('Resolved ones too'))])]
-    notice = L.notice('kept', 'neutral', _(
-        'A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per '
-        'connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, '
-        'keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained '
-        'message) that comes without a time of its own is here too, on its own row, unless it is the channel’s '
-        'newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the '
-        'dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came.'))
-    return page_props(request, label=_('Dead letters'), columns=columns, rows=table, filters=filters, notices=[notice],
-                      empty=_('No dead letters.'), page=page, pager_query=pager_query)
+    return page_props(request, label=_('Sensor messages not stored'), columns=columns, rows=table, filters=filters, how=[
+                          L.how(_('A message that could not be stored, with how often it came.'), _('What is kept here'), figures=False),
+                          L.how(_('It holds readings, so the whole message is kept for ever, on a row of its own.'),
+                                _('A message refused as too old'), figures=False),
+                          L.how(_('Nobody knows when it was measured, so it is no reading. It is here on a row of its own, unless it is '
+                                  'the channel’s newest value.'), _('A value that waited on its way without a time of its own'),
+                                figures=False),
+                          L.how(_('All but the ones refused as too old are deleted 90 days after they last came. After 1000 new ones in an '
+                                  'hour, a connection’s others are counted on one row.'), _('How long and how many'), figures=False)],
+                      empty=_('No messages here.'), page=page, pager_query=pager_query)
 
 
-def alarm_events_props(request, events, *, page, connected, acknowledgeable):
+def alarm_events_props(request, events, *, page, acknowledgeable):
     """Alarm events: the times a rule held, open ones first, each with who acknowledged it; Acknowledge is the row's
     action (a POST with the page's token) on the events in `acknowledgeable` (the alarms' one rule, asked by the view:
-    alarms.read.may_acknowledge) that nobody acknowledged yet. "Nothing is sent
-    yet" (alarms/_not_sent.html) while no push transport is connected."""
+    alarms.read.may_acknowledge) that nobody acknowledged yet."""
     def clock(event):
         return event.binding.clock if event.binding else None
 
@@ -176,15 +176,26 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
         'acknowledged': acknowledged(event),
     }, actions(event), status=None if event.closed_at else (
         'critical' if event.rule.severity == 'critical' else 'warning')) for event in events]
-    notices = [] if connected.get('push') else [L.notice('not-sent', 'warning', _(
-        'Nothing is sent yet: the push transport is not connected (the mobile app comes later). Every notification waits '
-        'in the outbox below, with its recipient and level, and is sent once it is.'))]
-    return page_props(request, label=_('Alarm events'), columns=columns, rows=table, notices=notices,
+    return page_props(request, label=_('Sensor alarm events'), columns=columns, rows=table,
                       empty=_('No alarm events.'), page=page)
 
 
 # The design's order of the state tiles (the ingest, then what needs a look, then what the ingest could not keep).
 STATE_ORDER = ('ingest', 'online', 'stale', 'calibration', 'alarms', 'dead', 'qos0', 'refused', 'kept_lost', 'unplaced')
+
+
+# What the tiles of the state mean, one under each name, for who meets them the first time.
+STATE_HOW = (
+    ('ingest', gettext_lazy('Sensor service'), gettext_lazy(
+        'The program on the farm’s server that takes in what the devices send. While it is down no new value comes in, from any device.')),
+    ('stale', gettext_lazy('Channels without a fresh value'), gettext_lazy(
+        'Nothing has come from them for longer than their channel allows, or never. Their last value is not used.')),
+    ('qos0', gettext_lazy('Messages lost when too many came at once'), gettext_lazy(
+        'The device sent them without asking for a receipt (QoS 0), and the queue was full. Counted since the sensor service started.')),
+    ('refused', gettext_lazy('Messages the database refused'), gettext_lazy(
+        'They are kept under Sensor messages not stored with the reason. Counted since the sensor service started.')),
+    ('kept_lost', gettext_lazy('Messages lost before they were stored'), gettext_lazy(
+        'No other copy is left of them: the readings have a gap. Red until a person has looked at it and acknowledged it.')))
 
 
 def state_tile(each, now):
@@ -197,7 +208,7 @@ def state_tile(each, now):
     if key == 'ingest':
         status = None if each['text'] == _('Alive') else 'critical'
         if each.get('heartbeat'):
-            sub = _('Heartbeat %(age)s ago') % {'age': short_age(each['heartbeat'], now)}
+            sub = _('Last heard %(age)s ago') % {'age': short_age(each['heartbeat'], now)}
     elif key == 'online':
         status = 'warning' if each['offline'] else None
         sub = _('%(count)s offline') % {'count': each['offline']} if each['offline'] else None
@@ -223,8 +234,11 @@ def home_props(setup_tiles, state_tiles, now):
     # a tile the design's order does not name yet goes last, never an error
     ordered = sorted(state_tiles, key=lambda each: STATE_ORDER.index(each['key']) if each['key'] in STATE_ORDER
                      else len(STATE_ORDER))
+    keys = {each['key'] for each in state_tiles}
+    how = [L.how(text, title, figures=False) for key, title, text in STATE_HOW if key in keys]
     return {
-        'state': {'title': _('Ingest and devices'), 'tiles': [state_tile(each, now) for each in ordered],
+        'how': L.explained(parts=how),
+        'state': {'title': _('Sensor service and devices'), 'tiles': [state_tile(each, now) for each in ordered],
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': company_zone().key}}
         if state_tiles else None,
         'setup': {'title': _('Setup'), 'tiles': [

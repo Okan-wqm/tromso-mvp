@@ -9,6 +9,9 @@ from .loop import CORRECTED, MOVED_AT, MovesLoop, corrected_field, moved_at_fiel
 
 
 class SystemForm(MovesLoop, CodedFormMixin, TabbedForm):
+    rare = ('description', 'max_biomass_kg')
+    again = ('type', 'site')
+    mine = 'site'
     tabs = [('details', _('Details'), [
         'name', 'code', 'type', 'water_flow', 'status', 'site', 'production_department', 'parent',
         MOVED_AT, CORRECTED, 'description', 'total_volume_m3', 'max_biomass_kg',

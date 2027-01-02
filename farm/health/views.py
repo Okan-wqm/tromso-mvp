@@ -96,6 +96,7 @@ def _chosen_unit(request):
 
 
 # ---- treatments ---------------------------------------------------------------------------------------
+TREATMENT_SORTS = {'days': ('start_date', 'end_date')}
 TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to', 'show', 'voided')
 
 
@@ -105,6 +106,7 @@ def _filtered_treatments(params, request):
     if params['voided'] != '1':
         params['voided'] = ''
         treatments = treatments.filter(is_deleted=False)
+    everything = treatments
     choices = {
         # Through the treatments the person may see (core.sealing), never a join that reaches a sealed one.
         'site': Site.objects.filter(pk__in=Treatment.objects.values('units__production_department__site'))
@@ -145,7 +147,7 @@ def _filtered_treatments(params, request):
                 # held today: on today of the site the fish are on (withdrawal.of_treatments)
                 and (params['show'] != UNDER_WITHDRAWAL or any(part.held for part in rows[treatment.pk]))]
         treatments = treatments.filter(pk__in=keep)
-    return treatments, choices
+    return treatments, choices, everything
 
 
 def source_said(treatment, takings=None):
@@ -181,8 +183,9 @@ def treatments(request):
     """Operations › Treatments: every treatment, newest first, with the batches it reached and the withdrawal
     it puts on each, filtered in the address."""
     params = {key: request.GET.get(key, '').strip() for key in TREATMENT_FILTERS}
-    found, choices = _filtered_treatments(params, request)
-    page = query.paged(found, PAGE_SIZE, request.GET.get('page'))
+    found, choices, everything = _filtered_treatments(params, request)
+    sorting = query.Sorting(request, TREATMENT_SORTS)
+    page = query.paged(sorting.applied(found), PAGE_SIZE, request.GET.get('page'))
     rows = list(page.object_list)
     batches = withdrawal.of_treatments(rows)
     # what of them the person may read, asked once for the page (each row's words are `describe`'s: 12c-G2)
@@ -240,8 +243,8 @@ def treatments(request):
                'past': past.get(treatment.pk, []), 'floors': [said for _floor, said in floors.get(treatment.pk, [])],
                'lift_urls': lift_urls(treatment)}
               for treatment in rows],
-        page=page, pager_query=urlencode(kept), params=params, choices=choices,
-        count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
+        page=page, pager_query=urlencode(kept | sorting.kept), params=params, choices=choices, sorting=sorting,
+        there_are=everything.count(), count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
             'count': page.paginator.count},
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
@@ -432,6 +435,8 @@ def lift_floor(request, pk):
 
 
 # ---- sea-lice counts ----------------------------------------------------------------------------------
+COUNT_SORTS = {'date': 'date', 'unit': 'unit__code', 'fish': 'fish_counted', 'adult': 'adult_females', 'mobile': 'mobile',
+               'attached': 'attached'}
 COUNT_FILTERS = ('site', 'unit', 'from', 'to', 'voided')
 
 
@@ -440,6 +445,7 @@ def _filtered_counts(params, request):
     if params['voided'] != '1':
         params['voided'] = ''
         counts = counts.filter(is_deleted=False)
+    everything = counts
     choices = {
         # Through the lice counts the person may see (core.sealing).
         'site': Site.objects.filter(pk__in=LiceCount.objects.values('unit__production_department__site'))
@@ -455,7 +461,7 @@ def _filtered_counts(params, request):
         params[key] = day or ''          # a date: the input shows it as the language writes it
         if day:
             counts = counts.filter(**{lookup: day})
-    return counts, choices
+    return counts, choices, everything
 
 
 
@@ -498,9 +504,10 @@ def lice_counts(request):
     """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, the units that wait for their
     count this week, then every count."""
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
-    counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
+    counts, choices, everything = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
     weeks, on_land = _site_weeks(params)
-    page = query.paged(counts, PAGE_SIZE, request.GET.get('page'))
+    sorting = query.Sorting(request, COUNT_SORTS)
+    page = query.paged(sorting.applied(counts), PAGE_SIZE, request.GET.get('page'))
     here = request.get_full_path()
     can_void, may_record = request.user.has_perm(COUNTS['delete']), request.user.has_perm(COUNTS['add'])
     owed = lice_due.this_week(_waiting_sites(params))
@@ -511,8 +518,8 @@ def lice_counts(request):
             for each in owed for waits in each.rows], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
         rows=[{'count': count, 'void_url': dialog_url('farm:lice_void', here, args=[count.pk]) if can_void else ''}
               for count in page.object_list],
-        page=page, pager_query=urlencode(kept), params=params, choices=choices,
-        count_line=ngettext('%(count)d count', '%(count)d counts', page.paginator.count) % {
+        page=page, pager_query=urlencode(kept | sorting.kept), params=params, choices=choices, sorting=sorting,
+        there_are=everything.count(), count_line=ngettext('%(count)d count', '%(count)d counts', page.paginator.count) % {
             'count': page.paginator.count},
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:lice_counts'),

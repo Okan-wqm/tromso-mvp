@@ -11,13 +11,12 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import formats
-from django.utils.html import strip_tags
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
 from core import formpanels, listprops as L, platform, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
-from core.query import named
+from core.query import Sorting, named
 from core.widgets import NONE
 from farm.clocks import clocks
 from farm.models import HealthEvent, Tank
@@ -107,6 +106,8 @@ class TaskResource(Resource):
     list_template = 'tasks/task_list.html'
     # The new look: the same context drawn by the server (its views, filters, rows and drawer as the classic page's)
     list_template_next = 'tasks/task_list_next.html'
+    list_sorts = {'title': 'title', 'due': ('due_date', 'due_time'), 'status': 'status'}
+    list_heads = (('title', _('Task')), ('due', _('Due')), ('status', _('Status')))
     form_template = 'tasks/task_form.html'
     icon = 'list-checks'
     row_lists = (TaskChecklist,)
@@ -205,9 +206,11 @@ class TaskResource(Resource):
         params['view'] = chosen if chosen != read.TODAY else ''
         base = reverse(cls.url_name('list'))
 
+        sorted_by = Sorting(request, cls.list_sorts).kept          # a tab, and a task opened beside the list, keep its order
+
         def query(**changes):
             merged = {**params, **changes}
-            return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'task')})
+            return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'task')} | sorted_by)
 
         def address(**changes):
             found = query(**changes)
@@ -228,7 +231,7 @@ class TaskResource(Resource):
             'hidden_for_search': [(key, params[key]) for key in FILTERS if key != 'q' and params[key]],
             'row_query': query(task=''),
             'series_url': reverse('tasks:taskseries_list') if request.user.has_perm('tasks.view_taskseries') else '',
-            'unplanned': len(read.unplanned()),
+            'notices_over': unplanned_notices(request.user, len(read.unplanned())),
         }
         drawer = None
         try:
@@ -240,6 +243,10 @@ class TaskResource(Resource):
         if drawer is not None:
             context.update(drawer_context(request, drawer, address(task=str(drawer.pk)), address(task='')))
         return shown, context
+
+    @classmethod
+    def counted(cls, everything, context):
+        return read.view(everything, context['view']).count()
 
 
 def record_address(user, task, here, recorded):
@@ -346,6 +353,8 @@ class TaskSeriesResource(Resource):
         return [L.choice('state', _('Status'), context['state'], [('', _('Active and paused')), ('active', _('Active')),
                                                                  ('paused', _('Paused'))])]
 
+    list_sorts = {'title': 'title', 'next': 'next_on', 'status': 'is_active'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from .templatetags.tasks import out_of_reach, people, place_context, place_label, rule_text
@@ -363,7 +372,7 @@ class TaskSeriesResource(Resource):
             actions = []
             if context.get('can_delete'):
                 actions.append(L.link(view.url('delete', series.pk), gettext('Delete %(name)s') % {'name': series.title},
-                                      'trash', danger=True))
+                                      'trash', danger=True, word=gettext('Delete')))
             # urgent and high as a chip after the title (the classic list marks them in colour), the others a sub-line
             marked = PRIORITY_CHIPS.get(series.priority)
             title = L.title(view, context, series, series.title, sub=[series.get_category_display(), *(
@@ -378,24 +387,23 @@ class TaskSeriesResource(Resource):
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if series.is_active
                                  else L.chip('neutral', gettext('Paused'))),
             }, actions))
-        # the classic page's note, its link to the Tasks page in the tabs above
-        notice = strip_tags(gettext(
-            'A recurring task plans its tasks up to %(days)s days ahead; they are on the <a href="%(url)s">Tasks</a> page. '
-            'Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
-            'are.') % {'url': context['tasks_url'], 'days': context['ahead_days']})
-        notices = [L.notice('plan', 'neutral', notice)]
-        if context.get('unplanned'):
-            # the task job behind (tasks.read.unplanned), as the classic page's tasks/_unplanned.html says it
-            notices.insert(0, L.notice('unplanned', 'warning', ngettext(
-                '%(count)s recurring task is not planned up to today: its tasks for today are missing here until the '
-                'task job (manage.py generate_tasks) runs.',
-                '%(count)s recurring tasks are not planned up to today: their tasks for today are missing here until '
-                'the task job (manage.py generate_tasks) runs.', context['unplanned']) % {'count': context['unplanned']}))
-        return {'tabs': task_tabs(view.request, current=None), 'notices': notices,
+        return {'tabs': task_tabs(view.request, current=None), 'notices': unplanned_notices(view.request.user, context.get('unplanned')),
+                'how': [L.how(_('A recurring task is planned %(days)s days ahead. Those tasks are on the page Tasks.') % {
+                            'days': context['ahead_days']}, _('How far ahead'), figures=False),
+                        L.how(_('From today on, the tasks nobody has touched are planned again. The others stay as they are.'),
+                              _('When it is changed or paused'), figures=False)],
                 'columns': [L.column('title', _('Recurring task')), L.column('repeats', _('Repeats')),
                             L.column('place', _('Location')), L.column('assignees', _('Assignees')),
                             L.column('next', _('Next')), L.column('status', _('Status'))],
                 'rows': rows}
+
+
+def unplanned_notices(user, count):
+    """[the notice of the recurring tasks whose tasks for today are not made], for every page of tasks: the scheduled job is behind
+    (tasks.read.unplanned), and the pages only read, so what they count and list misses those tasks until it runs."""
+    return [L.notice('unplanned', 'warning', *L.at_the_server(user, ngettext(
+        '%(count)s recurring task is not planned up to today: its tasks are missing here.',
+        '%(count)s recurring tasks are not planned up to today: their tasks are missing here.', count) % {'count': count}))] if count else []
 
 
 def task_tabs(request, current):

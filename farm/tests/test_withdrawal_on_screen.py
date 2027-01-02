@@ -305,13 +305,14 @@ class CatchUpTests(OnScreen, CatchUpCase):
         self.assertGreater(closed.left, 1)
         [line] = self.page().context['catching_up']
         self.assertIn(f'{closed.left} days up to {shown_date(self.day(1))} (UTC) are not closed yet.', line)
-        self.assertIn(f'catching up after a stop, since {shown_date(company_today())}', line)
+        self.assertIn(f'Since {shown_date(company_today())}', line)
         for look in ('classic', 'next'):
             self.assertContains(self.page(look), line)
+            self.assertContains(self.page(look), 'no medicine withdrawal counted in degree-days frees any fish')
         services.catch_up_probe_days(self.at(1))
         self.assertEqual(self.page().context['catching_up'], [])
         for look in ('classic', 'next'):
-            self.assertNotContains(self.page(look), 'catching up after a stop')
+            self.assertNotContains(self.page(look), 'caught up after a stop')
 
     def test_the_dialog_that_lifts_a_floor_says_it_too(self):
         course = self.treat(self.medicine(days=1), 9, 9)

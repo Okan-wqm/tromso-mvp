@@ -62,6 +62,8 @@ class HandlingPlanItemResource(FromAddress, Resource):
     search_placeholder = _('Search by unit, batch, facility or vessel')
     empty_text = _('Harvests and transports planned per unit and batch: the fish and kilos meant, where they go, and the '
                    'fast before them.')
+    list_sorts = {'date': ('date', 'time'), 'plan': 'kind', 'unit': 'unit__code',
+                  'planned': 'planned_count'}
     list_rows = staticmethod(lists.plan_items)
     list_filters = staticmethod(lists.plan_filters)
     list_above_next = 'farm/_harvest_tabs.html'
@@ -168,6 +170,9 @@ class PlanRows:
     def __len__(self):
         return len(self.items)
 
+    def sorted_by(self, sorting):
+        return PlanRows(self.request, sorting.applied(self.items))
+
     def __iter__(self):
         return iter(plan_rows(self.request, self.items))
 
@@ -242,6 +247,10 @@ class ProductionPlanResource(FromAddress, Resource):
     # strip of the Harvest group's pages
     search_placeholder = _('Search unit, batch or species')
     empty_text = _('The batches in stock with their target weight for harvest.')
+    list_sorts = {'unit': lambda row: row['unit'].code.casefold() if row['share'] is not None else None,
+                  'batch': lambda row: (row['share'].batch if row['share'] is not None else row['plan'].batch).code.casefold(),
+                  'target': lambda row: row['plan'].target_weight_g if row['plan'] is not None else None,
+                  'fed': lambda row: row.get('last_fed')}
     list_rows = staticmethod(lists.production_plans)
     list_filters = staticmethod(lists.production_filters)
     list_above_next = 'farm/_harvest_tabs.html'

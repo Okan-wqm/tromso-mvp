@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from alarms import read as alarms_read
 from core import ui
+from core.navigation import name_of
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import notices, read as health_read
@@ -68,10 +69,7 @@ def to_notify(user):
     events = notices.waiting()
     listed = sum(event.notifiable for event in events)
     other = len(events) - listed
-    heads = {True: ngettext('%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of',
-                            listed) % {'count': listed},
-             False: ngettext('%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
-                             '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', other) % {'count': other}}
+    heads = {True: notices.heading(True, listed), False: notices.heading(False, other)}
     page = reverse('farm:healthevent_list') if may_read else reverse('farm:production_units')
     rows = []
     for event in sorted(events, key=lambda each: (not each.notifiable, each.date)):
@@ -261,7 +259,7 @@ def _calibrations(user):
     text = _('%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed.') % {
         'probes': _named(names, len(probes))}
     return [Ask('calibration', 'calibration', 'clock', _('To calibrate'), title, text,
-                f"{reverse('sensors:channel_list')}?calibration=due", _('Channels'), title)]
+                f"{reverse('sensors:channel_list')}?calibration=due", _('Sensor channels'), title)]
 
 
 def shifts(user):
@@ -275,7 +273,7 @@ def shifts(user):
     for index, shift in enumerate(alarms_read.empty_shifts_for(user)):
         chip = _('Nobody on shift for alarms') if shift.cannot or shift.empty else _('No shift plan yet for alarms')
         rows.append(Ask('shift', f'shift-{index}', 'alert', chip, shift.where, ' '.join(shift.said), url,
-                        _('Alarm recipients') if recipients else _('Shift schedule'), chip))
+                        name_of(url), chip))
     return rows
 
 

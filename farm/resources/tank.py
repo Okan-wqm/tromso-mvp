@@ -107,6 +107,9 @@ class TankResource(WithdrawalInput, Resource):
                      [('', _('All water types')), *context['water_types']]),
         ]
 
+    list_sorts = {'unit': 'name', 'kind': 'kind', 'volume': 'volume_m3', 'density': 'max_density_kg_m3',
+                  'biomass': 'max_biomass_kg', 'water_type': 'water_type', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat
@@ -128,7 +131,7 @@ class TankResource(WithdrawalInput, Resource):
             done = []
             if user.has_perm('farm.view_samplingpoint'):
                 done.append(L.link(f"{reverse('farm:samplingpoint_list')}?{urlencode({'unit': unit.pk})}",
-                                   _('Sampling points of %(name)s') % {'name': unit.name}, 'droplet'))
+                                   _('Sampling points of %(name)s') % {'name': unit.name}, 'droplet', word=_('Sampling points')))
             return done + L.edit_delete(view, context, unit, unit.name)
 
         return {
@@ -141,7 +144,8 @@ class TankResource(WithdrawalInput, Resource):
                 'unit': name(unit),
                 'kind': L.cell(unit.get_kind_display(), sub=[unit.subtype()]),
                 'system': L.cell(unit.system_said() or '–'),
-                'volume': L.cell(figure(unit.volume_m3), sub=[L.named(_('Water volume (m³)'), figure(unit.water_volume_m3))]),
+                'volume': L.cell(figure(unit.volume_m3), sub=[L.named(_('Water volume (m³)'), figure(unit.water_volume_m3))
+                                                                     if unit.water_volume_m3 is not None else '']),
                 'density': L.cell(figure(unit.max_density_kg_m3)),
                 'biomass': L.cell(figure(unit.max_biomass_kg)),
                 'water_type': L.cell(unit.get_water_type_display()),

@@ -30,16 +30,13 @@ class LibraryCase(KnowledgeTestCase):
         return document
 
     def searched(self, look='classic', **query):
-        """(the page as text, its notice's words, {title: address} of the documents it names)."""
+        """(the page as text, its line's words, {title: address} of the documents it names)."""
         response = self.client.get(LIST, {'q': 'nephrocalcinosis', 'ui': look, **query})
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         if look == 'next':
-            notices = [each for each in props_of(html, 'list-page')['notices'] if each['key'] == 'unsearched']
-            if not notices:
-                return '', {}
-            notice, = notices
-            return notice['text'], {link['label']: link['href'] for link in [notice['link'], *notice.get('more', [])]}
+            foot = props_of(html, 'list-page')['foot']
+            return (foot[0]['text'], {link['label']: link['href'] for link in foot[0]['links']}) if foot else ('', {})
         found = re.search(r'<p class="notice" id="unsearched"><span>(.*?)</span></p>', html, re.S)
         if found is None:
             return '', {}

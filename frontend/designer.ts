@@ -1,4 +1,4 @@
-// The card designer (Setup › Reference data › Card templates, the Design tab; templates/monitoring/widgets/_designer.html).
+// The card designer (Setup › Reference data › Monitoring card templates, the Design tab; templates/monitoring/widgets/_designer.html).
 // It edits the form's own layout textarea: the server's validator is the authority (monitoring/cards/validate.py) and the
 // preview is the server's card for one real unit. Everything here is our own grid library (frontend/grid/): a palette
 // (click or Enter adds), a canvas (select, drag to move, the corner handle to resize, the arrow keys to move, Shift and

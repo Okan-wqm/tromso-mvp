@@ -4,10 +4,17 @@ from django.utils.translation import gettext, gettext_lazy as _
 from core import listprops as L
 from core.crud import Resource
 from core.dbgrid import PAGE_SIZE
+from core.templatetags.dates import site_clock
 
 from . import read
 from .forms import ParameterDeadbandForm, RecipientRuleForm, SeverityPolicyForm
 from .models import ParameterDeadband, RecipientRule, SeverityPolicy
+
+
+def shift_notices(empty_shifts):
+    """When nobody is on shift whom the recipient rules count on (alarms.read.EmptyShift), days ahead: on Alarm recipients and,
+    to who plans those people, on the Shift schedule. A plan not made yet and a time the plan leaves empty are said apart."""
+    return [L.notice('empty-shift', 'warning', f'{shift.where}: {shift.said[0]}', detail=' '.join(shift.said[1:])) for shift in empty_shifts]
 
 
 class RecipientRuleResource(Resource):
@@ -36,8 +43,20 @@ class RecipientRuleResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         now = timezone.now()
-        return objects, {'connected': read.connected(), 'outsiders': read.rules_naming_outsiders(),
-                         'told': read.told_now(request.user, now), 'told_at': now, 'empty_shifts': read.empty_shifts(now)}
+        return objects, {'connected': read.connected(), 'notices_over': cls.notices(read.rules_naming_outsiders(), read.empty_shifts(now)),
+                         'told': read.told_now(request.user, now), 'told_how': L.how(_(
+                             'Of an alarm opened at %(at)s: whom the rules below name first, and whom after them while nobody acknowledges '
+                             'it. As it was when the page was loaded.') % {'at': formats.date_format(site_clock(now, None), 'DATETIME_FORMAT')},
+                             figures=False)}
+
+    @staticmethod
+    def notices(outsiders, empty_shifts):
+        """Each active rule that names people who do not hold Oversee (alarms.read.rules_naming_outsiders: a fact of the
+        configuration, said whether or not a confidential experiment runs now), and when nobody is on shift whom a rule counts on."""
+        return [*(L.notice('outsiders', 'warning', _('%(rule)s names people who do not hold Oversee.') % {'rule': rule}, detail=_(
+            'An alarm on the tanks of a confidential experiment reaches only those of them who work on that experiment or hold '
+            'Oversee; when none of them does, it goes to the experiment’s lead and the Oversee holders instead.')) for rule in outsiders),
+            *shift_notices(empty_shifts)]
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -73,7 +92,7 @@ class SeverityPolicyResource(Resource):
     url_prefix = 'alarms/severity-rules'
     actions = ('change',)
     list_template = 'alarms/severitypolicy_list.html'
-    # the classic list's {% alarm_watch %}, unusual values and the skew note, drawn by the server (review 1, R1-2)
+    # the classic list's unusual values and the skew note, drawn by the server (review 1, R1-2)
     list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/severitypolicy_list.html).
     search_placeholder = _('Search')
@@ -96,24 +115,28 @@ class SeverityPolicyResource(Resource):
         """The unusual values of the rows (SeverityPolicy.advice), and what the ingest contract's future skew leaves of
         a device clock ahead (round-2 review N3), shown above them."""
         from sensors.models import Contract
-        advice, notes = [line for policy in objects for line in policy.advice()], []
-        contract = Contract.objects.first()
-        topped = [policy for policy in objects if contract is not None
+        return objects, cls.said_above(objects, Contract.objects.first())
+
+    @staticmethod
+    def said_above(policies, contract):
+        advice = [L.notice('severity-advice', 'warning', line) for policy in policies for line in policy.advice()]
+        notes = []
+        topped = [policy for policy in policies if contract is not None
                   and policy.clock_skew_seconds > contract.future_skew_s]
         if topped:
-            notes.append(_('The ingest replaces a device time further ahead than %(seconds)d s (its contract’s future '
-                            'skew) by the time it received the value: the values stay right, and a device clock ahead '
-                            'tops out at the warning “more than %(seconds)d s ahead”. %(levels)s is reached only by a '
-                            'clock behind.') % {'seconds': contract.future_skew_s,
-                                                'levels': ', '.join(str(policy) for policy in topped)})
-        return objects, {'advice': advice, 'notes': notes}
+            notes.append(L.how(_('A device time more than %(seconds)d s ahead is replaced by the time its value came in, so the '
+                                 'values stay right. A clock ahead is therefore never warned of beyond “more than %(seconds)d s '
+                                 'ahead”; %(levels)s is reached only by a clock behind.') % {
+                                     'seconds': contract.future_skew_s, 'levels': ', '.join(str(policy) for policy in topped)},
+                               _('A device whose clock is ahead'), figures=False))
+        return {'notices_over': advice, 'notes': notes}
 
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each severity's rules as a card, a line a setting (two rows of fourteen columns showed nine of them on an office
         screen; its unusual values and the skew note are the server's, above the list: alarms/_rules_above_next.html)."""
         return {
-            'cards': L.cards(),
+            'how': context['notes'], 'cards': L.cards(),
             'columns': [L.column('severity', _('Severity')),
                         *(L.column(key, label, numeric=True) for key, label, _field in cls.SETTINGS)],
             'rows': [L.row(policy.pk, {
@@ -131,7 +154,7 @@ class ParameterDeadbandResource(Resource):
     name, plural = _('alarm deadband'), _('alarm deadbands')
     url_prefix = 'alarms/deadbands'
     list_template = 'alarms/parameterdeadband_list.html'
-    # the classic list's {% alarm_watch %} and unusual deadbands, drawn by the server (review 1, R1-2)
+    # the classic list's unusual deadbands, drawn by the server (review 1, R1-2)
     list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/parameterdeadband_list.html).
     search_placeholder = _('Search')
@@ -145,7 +168,11 @@ class ParameterDeadbandResource(Resource):
         limits = {}
         for row in WaterLimit.objects.all():
             limits.setdefault(row.parameter, []).append(row)
-        return objects, {'advice': [line for row in objects for line in row.advice(limits.get(row.parameter, []))]}
+        return objects, {'notices_over': cls.unusual([line for row in objects for line in row.advice(limits.get(row.parameter, []))])}
+
+    @staticmethod
+    def unusual(lines):
+        return [L.notice('deadband-advice', 'warning', line) for line in lines]
 
     @classmethod
     def list_rows(cls, view, objects, context):

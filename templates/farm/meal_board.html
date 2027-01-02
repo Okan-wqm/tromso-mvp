@@ -41,8 +41,8 @@
 
 <p class="ui-safety">{% include "icons/_icon.html" with name="alert" %}{{ fw.over_and_underfeeding_are_not_flagged_yet }}</p>
 <details class="ui-explain">
-  <summary>{{ fw.how_rations_are_worked_out }}</summary>
-  <p class="panel-help">{{ fw.the_ration_is_the_estimated_biomass_times }}</p>
+  <summary>{% trans "How it is worked out" %}</summary>
+  {% farm_about "meal_board" %}
 </details>
 
 {% if not rows %}

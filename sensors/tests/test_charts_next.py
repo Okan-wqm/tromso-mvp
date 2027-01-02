@@ -1,4 +1,4 @@
-"""Sensors › Charts in the new look (sensors:charts with ?ui=next): the island's root and its props, the same query as the
+"""Sensors › Sensor charts in the new look (sensors:charts with ?ui=next): the island's root and its props, the same query as the
 classic page and the same chart (its buckets, gaps and samples, from the one series reader), the place compared on the
 same window, a refused query said with its reasons and no chart, the CSV of what is drawn; the classic page unchanged."""
 import json

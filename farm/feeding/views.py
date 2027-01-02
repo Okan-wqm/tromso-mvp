@@ -24,7 +24,7 @@ from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
 
-from .. import placements
+from .. import onward, placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
@@ -79,6 +79,10 @@ def _with_next(url, request):
 
 
 # ---- the list ------------------------------------------------------------------------------------
+# what a person may sort the records by (core.query.Sorting), by the columns of farm/feeding/pages.py
+SORTS = {'date': ('date', 'time'), 'unit': 'unit__code', 'feed': 'feed__name', 'given': 'amount_kg'}
+
+
 def _filtered(params, request):
     """The records the filters choose, voided ones only when asked for, newest first; and the filters'
     choices. A value that names nothing is dropped (core.query.named)."""
@@ -87,6 +91,7 @@ def _filtered(params, request):
     if params['voided'] != '1':
         params['voided'] = ''
         records = records.filter(is_deleted=False)
+    everything = records
     choices = {
         # Through the feedings the person may see (core.sealing), never a join that reaches a sealed one.
         'site': Site.objects.filter(pk__in=FeedingRecord.objects.values('unit__production_department__site'))
@@ -107,7 +112,7 @@ def _filtered(params, request):
             records = records.filter(**{lookup: day})
     if chosen['batch'] is not None:
         records = records.filter(pk__in=read.records_of_batch(chosen['batch'], records))
-    return records, choices
+    return records, choices, everything
 
 
 @permission_required(VIEW, raise_exception=True)
@@ -116,11 +121,12 @@ def feeding_records(request):
     if request.GET.get('view') == DAYS:
         return _by_day(request)
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
-    records, choices = _filtered(params, request)
+    records, choices, everything = _filtered(params, request)
     if request.GET.get('format') in export.FILES:
         return export.answer(records, request.GET['format'] == 'excel')
     totals = records.aggregate(count=Count('pk'), kilos=read.given(), **export.FIRST_AND_LAST)
-    page = query.paged(records, PAGE_SIZE, request.GET.get('page'))
+    sorting = query.Sorting(request, SORTS)
+    page = query.paged(sorting.applied(records), PAGE_SIZE, request.GET.get('page'))
     rows = list(page.object_list)
     fed = read.batches_fed(rows)
     outside = read.fed_outside(rows)                     # counted at the table's nearest column (8-G1)
@@ -139,8 +145,8 @@ def feeding_records(request):
             if can_void and not record.is_deleted and record.date >= earliest(record.unit) else '',
             'again_url': _again_url(record, here, replaced) if can_record else '',
         } for record in rows],
-        page=page, pager_query=urlencode(kept), params=params, choices=choices,
-        count_line=ngettext('%(count)d record', '%(count)d records', totals['count']) % {'count': totals['count']},
+        page=page, pager_query=urlencode(kept | sorting.kept), params=params, choices=choices, sorting=sorting,
+        there_are=everything.count(), count_line=ngettext('%(count)d record', '%(count)d records', totals['count']) % {'count': totals['count']},
         kilos=totals['kilos'] or 0,
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:feeding_records'), views=_views(request, LIST),
@@ -438,7 +444,7 @@ def record_feeding(request, pk):
     def shown(form, meal, **kwargs):
         form.say()
         return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
+            **context, 'form': form, 'meal': meal, 'onward': None if form['replaces'].value() else onward.offer(unit), 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
     if draft:
         # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
         return shown(FeedingForm(unit=unit, reads=reads, stock=stock, draft=request.POST), meal_asked())
@@ -460,7 +466,7 @@ def record_feeding(request, pk):
                     stock_views.state_now(request.user, unit)])))
                 for text in noticed(record, form.unlisted_said(record.feed, record.target)):
                     messages.warning(request, text)
-                return done(request, back)
+                return onward.answer(request, back, lambda then: reverse('farm:feeding_record', args=[then]))
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
         return shown(form, meal_asked(), refused=True)
     meal = meal_asked()

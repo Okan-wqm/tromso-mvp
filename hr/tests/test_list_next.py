@@ -60,7 +60,7 @@ class TeamListNextTests(PeopleTestCase):
         self.assertEqual([action['href'] for action in ann['actions']],
                          [reverse('hr:production_employee_detail', args=[self.in_a.pk]),
                           reverse('hr:production_employee_edit', args=[self.in_a.pk])])
-        self.assertEqual(props['toolbar']['add']['href'], reverse('hr:production_employee_create'))
+        self.assertEqual(props['head']['main']['href'], reverse('hr:production_employee_create'))
         _old, _new, props = self.pages(reverse('hr:employee_list'))
         rows = {row['cells']['employee']['text']: row for row in props['table']['rows']}
         self.assertEqual(rows['Cy Charlie']['cells']['employee']['href'], reverse('hr:employee_edit', args=[self.in_fin.pk]))

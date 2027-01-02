@@ -34,7 +34,7 @@
 </form>
 {% if can_add %}<a class="button button-ghost" href="{{ plan_transport_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{{ fw.plan_transport }}</a>{% endif %}
 {% endblock %}
-{% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.a_plan_is_done_when_the_harvest }}</p>{% endblock %}
+{% block notice %}{% farm_about "harvest_plan" %}{% endblock %}
 {% block empty_text %}{% trans "Harvests and transports planned per unit and batch: the fish and kilos meant, where they go, and the fast before them." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="table-wrap">

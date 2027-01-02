@@ -280,7 +280,7 @@ class StoreStory(FarmStory):
         t.assertEqual((Species.objects.filter(pk=tilapia.pk).exists(), WaterLimit.objects.filter(pk=warm.pk).exists()),
                       (True, True))
 
-        # 4.7 Water freshness: one row per water parameter, made by the platform (15 measured, NH₃-N and NH₄-N worked
+        # 4.7 Water value age limits: one row per water parameter, made by the platform (15 measured, NH₃-N and NH₄-N worked
         # out: 17), changed only. Dissolved oxygen counts as fresh for 24 hours until the farm says 12.
         listing = admin.get(reverse('farm:waterfreshness_list'))
         t.assertEqual(len(listing.context['objects']), 17)

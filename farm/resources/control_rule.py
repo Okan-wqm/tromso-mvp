@@ -7,10 +7,11 @@ from ..forms.control_rule import HealthControlRuleForm
 from ..models import HealthControlRule
 from ..templatetags.stock import fish
 
-INTRO = _('Health controls by a veterinarian or fish-health biologist: how many a site has in a year, by its production form and the '
-          'most fish it held that year (akvakulturdriftsforskriften § 50, § 50a and § 62). They are counted from the health events of '
-          'the kind “Vet or fish-health visit”.')
-
+ABOUT = (
+    (_('What is asked for'), _('How many health controls a site has in a year, by a veterinarian or fish-health biologist. It depends on its '
+                               'production form and the most fish it held that year (akvakulturdriftsforskriften § 50, § 50a and § 62).')),
+    (_('What is counted'), _('The health events of the kind “Vet or fish-health visit”.')),
+)
 
 class HealthControlRuleResource(Resource):
     """Setup › Reference data › Health controls (LAW-16): what a site's vet visits of the year are counted against."""
@@ -27,7 +28,7 @@ class HealthControlRuleResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {'intro': INTRO}
+        return objects, {'about': ABOUT}
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -35,7 +36,7 @@ class HealthControlRuleResource(Resource):
             'columns': [L.column('form', _('Production form')), L.column('from', _('From (fish)'), numeric=True),
                         L.column('year', _('Health controls a year'), numeric=True),
                         L.column('delivery', _('Before a live delivery')), L.column('source', _('Source'))],
-            'notices': [L.notice('intro', 'info', INTRO)],
+            'how': L.hows(ABOUT, figures=False),
             'rows': [L.row(rule.pk, {
                 'form': L.title(view, context, rule, rule.get_production_form_display()),
                 'from': L.cell(fish(rule.from_fish)),

@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %} What needs a person today, over a page's work (core.listprops.over: `notices` worst first, `noticesMore` what of
+   them stands behind "3 more warnings"). ui/Notices.tsx draws the same. By {% notices %} (core/templatetags/readpage.py). {% endcomment %}{% if shown %}<div class="ui-notices">
+{% for notice in shown %}{% include "ui/_notice_of.html" %}{% endfor %}
+{% if more %}<details class="ui-notices-more" data-tone="{{ more.tone }}"><summary>{% if more.tone == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}{{ more.label }}</summary><div class="ui-notices">{% for notice in behind %}{% include "ui/_notice_of.html" %}{% endfor %}</div></details>{% endif %}
+</div>{% endif %}

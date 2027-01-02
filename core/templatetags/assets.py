@@ -15,9 +15,12 @@ from django import template
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.contrib.staticfiles.storage import HashedFilesMixin, staticfiles_storage
+from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
+
+from core.listprops import ways_left
 
 register = template.Library()
 
@@ -160,7 +163,8 @@ class UnknownIsland(Exception):
 def island(context, name, props=None, label=''):
     """One island: its root (a <div data-island> holding what is shown until the script draws, `label` in words), its
     props as a JSON data block (json_script: escaped, never run as a script, so the Content-Security-Policy is
-    untouched), and, once per page, its module and the chunks it imports. Only finished values travel in the props:
+    untouched), what is said and can still be done when it is not drawn (ui/_lost.html, hidden until then), and, once per
+    page, its module and the chunks it imports. Only finished values travel in the props:
     the server reads, judges and words them; the island draws them.
         {% island "gallery" props label=_("Loading the gallery…") %}"""
     from django.templatetags.static import static as static_url
@@ -175,6 +179,7 @@ def island(context, name, props=None, label=''):
     props_id = f'island-{name}-{counter["count"]}'
     parts = [format_html('<div class="ui-island" data-island="{}" data-props="{}">{}</div>', name, props_id,
                          format_html('<p class="ui-loading" role="status">{}</p>', label) if label else ''),
+             render_to_string('ui/_lost.html', {'ways': ways_left(props) if isinstance(props, dict) else []}),
              json_script(props if props is not None else {}, props_id)]
     if name not in counter['loaded']:
         counter['loaded'].add(name)

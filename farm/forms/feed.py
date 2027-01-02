@@ -1,6 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
+from core import asking
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import inlineformset_factory
 
@@ -27,6 +28,9 @@ FEED_FORM_TABS = [
 class FeedForm(CodedFormMixin, TabbedForm):
     """The feed dialog. The species and weights it suits are a list of their own on the Suitable for tab
     (a RowList, like a feeder's calibrations)."""
+
+    rare = ('manufacturer', 'buoyancy')
+    again = ('manufacturer', 'feed_type', 'feed_form', 'currency')
 
     tabs = FEED_FORM_TABS
 
@@ -77,8 +81,7 @@ class FeedForm(CodedFormMixin, TabbedForm):
         if not self.instance._state.adding:
             found = self.instance.lead_time()        # as stored: the form's data is put on the instance only when cleaned
             if found.days is not None:
-                field = self.fields['lead_time_days']
-                field.help_text = '{} {}'.format(field.help_text, ngettext(
+                asking.remark(self, 'lead_time_days', ngettext(
                     'In force now: %(days)d day (%(source)s).', 'In force now: %(days)d days (%(source)s).',
                     found.days) % {'days': found.days, 'source': found.source_label})
 

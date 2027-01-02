@@ -170,7 +170,7 @@ def _options(choices):
 
 
 def _charts_props(request, form):
-    """Sensors › Charts in the new look: the same form (place, quantity, a preset or from and to), the chart of the query
+    """Sensors › Sensor charts in the new look: the same form (place, quantity, a preset or from and to), the chart of the query
     and of the place it is compared with, as data (`chart_payload`), the newest values and the CSV, every word."""
     query = request.GET
     payload = chart_payload(request, form) if form.is_bound else {}
@@ -200,7 +200,7 @@ def _charts_props(request, form):
 
 @permission_required(READ, raise_exception=True)
 def charts(request):
-    """Sensors › Operations › Charts: one place's quantity over a time, the CSV of what is drawn beside it."""
+    """Sensors › Operations › Sensor charts: one place's quantity over a time, the CSV of what is drawn beside it."""
     form = ChartForm(ui.page_query(request) or None)
     if ui.is_next(request):
         return render_page(request, 'sensors/charts_next.html', {**_context('sensors:charts'),
@@ -291,7 +291,7 @@ def chart_payload(request, form):
 
 
 def _live(request, is_next):
-    """What Live values shows, on its page and each time it asks for itself again (core.followed): every channel listened
+    """What Live sensor values shows, on its page and each time it asks for itself again (core.followed): every channel listened
     to, its last value, how old it is and whether it is fresh, and where it is bound now. A value taken before the channel
     was bound there is not that place's: it is not shown beside it (`read.State.taken_at`, the charts' and the water's
     rule)."""
@@ -315,7 +315,7 @@ def _live(request, is_next):
 
 @permission_required(READ, raise_exception=True)
 def live(request):
-    """Sensors › Operations › Live values (`_live`)."""
+    """Sensors › Operations › Live sensor values (`_live`)."""
     if ui.is_next(request):
         return _next_list(request, 'sensors:live', **_live(request, True))
     return render_page(request, 'sensors/live.html', _context('sensors:live', **_live(request, False)))
@@ -388,7 +388,7 @@ DEAD_SHOWN = 4096
 
 @permission_required('sensors.view_deadletter', raise_exception=True)
 def dead_letters(request):
-    """Sensors › Operations › Dead letters: what the ingest could not store, newest first, the open ones by default; the
+    """Sensors › Operations › Sensor messages not stored: what the ingest could not store, newest first, the open ones by default; the
     payload shown as text and as hex, escaped (it is whatever a device sent), its first DEAD_SHOWN bytes, the whole one
     a download. A person who may change them resolves one. Only those first bytes leave the database: a page of a
     hundred too-old letters would otherwise fetch up to 6.4 MB (REVIEW-impl-4 I6)."""
@@ -416,7 +416,7 @@ def dead_letters(request):
     if ui.is_next(request):
         return _next_list(request, 'sensors:dead_letters', pages.dead_letters_props(
             request, rows, page=page, reasons=DeadReason.choices, reason=reason, show=request.GET.get('show', ''),
-            pager_query=kept.urlencode(), can_resolve=request.user.has_perm('sensors.change_deadletter')))
+            pager_query=kept.urlencode(), can_resolve=request.user.has_perm('sensors.change_deadletter'), there_are=DeadLetter.objects.count()))
     return render_page(request, 'sensors/dead_letters.html', _context(
         'sensors:dead_letters', rows=rows, page=page, reasons=DeadReason.choices, reason=reason,
         show=request.GET.get('show', ''), pager_query=kept.urlencode(),
@@ -464,7 +464,7 @@ def kept_loss(request):
         'kept_lost_at', flat=True).first()
     template = 'sensors/kept_loss_next.html' if ui.is_next(request) else 'sensors/kept_loss.html'
     return render_page(request, template, {
-        'title': _('Messages lost while only the ingest held them'), 'eyebrow': _('Sensors'),
+        'title': _('Messages lost before they were stored'), 'eyebrow': _('Sensors'),
         'lost': lost, 'unacknowledged': lost - acknowledged, 'last': last, 'lost_at': lost_at,
         'can_acknowledge': request.user.has_perm(services.ACK_KEPT_LOSS) and lost > acknowledged})
 
@@ -480,8 +480,7 @@ def kept_loss_ack(request):
         messages.error(request, _('Nothing was acknowledged: the total shown is no longer the one to acknowledge. Look '
                                   'at the figures again.'))
     else:
-        messages.success(request, _('The loss is acknowledged: the heartbeat and the overview are quiet until the '
-                                    'ingest loses more.'))
+        messages.success(request, _('The loss is acknowledged: nothing more is said of it until more is lost.'))
     return redirect(reverse('sensors:kept_loss'))
 
 
@@ -497,16 +496,16 @@ def state_tiles(user, now):
     if user.has_perm('sensors.view_connection'):
         ingest = read.ingest_state(now)
         statuses = list(ingest.rows.values())
-        text = {read.NO_CONNECTION: _('No heartbeat yet'), read.NEVER: _('No heartbeat yet'), read.DOWN: _('Down'),
-                read.CUT: _('Not connected to the broker')}.get(ingest.reason, _('Alive'))
-        tiles.append({'key': 'ingest', 'label': _('Ingest'), 'text': text, 'count': text,
+        text = {read.NO_CONNECTION: _('Not heard yet'), read.NEVER: _('Not heard yet'), read.DOWN: _('Down'),
+                read.CUT: _('Not connected to the message server')}.get(ingest.reason, _('Alive'))
+        tiles.append({'key': 'ingest', 'label': _('Sensor service'), 'text': text, 'count': text,
                       # the oldest heartbeat: the one that decides Down, so the line never says fresh over a Down
                       'heartbeat': min((status.heartbeat_at for status in statuses), default=None),
                       'url': reverse('sensors:connection_list')})
         # What the ingest could not keep: QoS 0 messages it dropped on a full queue, messages the database refused (they
         # are dead letters too). Counted since the service started. Every status row carries the one ingest-wide
         # figure, so it is read once, never summed over the connections (REVIEW-followups-2 F2-5).
-        tiles.append({'key': 'qos0', 'label': _('QoS 0 messages dropped on a full queue'),
+        tiles.append({'key': 'qos0', 'label': _('Messages lost when too many came at once'),
                       'url': reverse('sensors:connection_list'),
                       'count': max((status.qos0_dropped for status in statuses), default=0)})
         tiles.append({'key': 'refused', 'label': _('Messages the database refused'),
@@ -517,7 +516,7 @@ def state_tiles(user, now):
         # ingest's restarts (REVIEW-followups-1 F1-1); critical until a person acknowledges the total on the page the
         # tile leads to (REVIEW-followups-2 F2-1).
         lost, acknowledged, _last = services.kept_loss()
-        tiles.append({'key': 'kept_lost', 'label': _('Messages lost while only the ingest held them'),
+        tiles.append({'key': 'kept_lost', 'label': _('Messages lost before they were stored'),
                       'url': reverse('sensors:kept_loss'), 'count': lost, 'unacknowledged': lost - acknowledged})
     if user.has_perm('sensors.view_device'):
         devices = list(Device.objects.filter(is_active=True))
@@ -554,7 +553,7 @@ def state_tiles(user, now):
 # ---- alarm events ----------------------------------------------------------------------------------------------
 @permission_required('sensors.view_alarmevent', raise_exception=True)
 def alarm_events(request):
-    """Sensors › Operations › Alarm events: the times a rule held, the open ones first, with who acknowledged each (the
+    """Sensors › Operations › Sensor alarm events: the times a rule held, the open ones first, with who acknowledged each (the
     alarms app keeps it)."""
     # each row's place and its clock (Binding.clock: the place's site, else its channel's device's) read with the page
     events = AlarmEvent.objects.select_related(
@@ -566,10 +565,9 @@ def alarm_events(request):
     page = paged(events, DEAD_PAGE, request.GET.get('page'))
     shown = list(page.object_list)               # the page's rows read once, for the rows and for who may acknowledge
     if ui.is_next(request):
-        props = pages.alarm_events_props(request, shown, page=page, connected=alarms_read.connected(),
+        props = pages.alarm_events_props(request, shown, page=page,
                                          acknowledgeable=_acknowledgeable(request.user, shown))
-        # the classic page's {% alarm_watch %} above it, drawn by the server
-        return _next_list(request, 'sensors:alarm_events', props, above='sensors/_alarm_watch.html')
+        return _next_list(request, 'sensors:alarm_events', props)
     return render_page(request, 'sensors/alarm_events.html', _context(
         'sensors:alarm_events', page=page, events=shown, connected=alarms_read.connected(),
         acknowledgeable=_acknowledgeable(request.user, shown)))

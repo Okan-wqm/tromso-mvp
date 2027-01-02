@@ -10,7 +10,6 @@ import csv
 import io
 import json
 import random
-import re
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -185,8 +184,7 @@ class PageTests(OrderWorld, TestCase):
             for look in ('classic', 'next'):
                 html = self.client.get(url, {'ui': look}).content.decode()
                 said = html if look == 'classic' else json.dumps(props_of(html, 'list-page'), ensure_ascii=False)
-                for text in (*cell['sub'], 'To order = what the fish here are to eat over 3 days from the day an order placed today '
-                                           'would arrive'):
+                for text in (*cell['sub'], 'What the fish here eat over 3 days from the day an order placed today would arrive'):
                     self.assertIn(text, said, (url, look))
         start = self.cells(f'{self.bergen.pk}-{self.f1.pk}')
         self.assertEqual((start['text'], start['sub']), ('0\xa0kg', [
@@ -203,12 +201,14 @@ class PageTests(OrderWorld, TestCase):
             f'{shown(self.ahead(3))} only.']))
         Feed.objects.filter(pk__in=(self.f2.pk, self.f3.pk)).update(manufacturer=None)
         self.assertEqual(self.cells(f'{self.tromso.pk}-{self.f3.pk}')['sub'], [
-            'No amount: the feed has no delivery time. It is entered on the feed’s page, Price and notes › Delivery time (days).'])
+            'No amount without a delivery time'])
+        [said] = [column['help'] for column in self.client.get(self.url, {'ui': 'next'}).context['props']['table']['columns'] if column['key'] == 'order_by']
+        self.assertIn('entered on the feed’s page, Price and notes › Delivery time (days).', said)
 
     def test_the_days_left_and_the_delivery_time_stand_under_their_days(self):
         rows = self.client.get(self.url, {'ui': 'next'}).context['props']['table']
         self.assertEqual([column['label'] for column in rows['columns']], [
-            'Feed', 'On hand', 'Need today', 'Need to the horizon', 'Runs out on', 'Order by', 'To order', 'Status'])
+            'Feed', 'On hand', 'Need today', 'Need ahead', 'Runs out on', 'Order by', 'To order', 'Status'])
         said = {row['key']: {name: [cell['text'], *cell['sub']] for name, cell in row['cells'].items()} for row in rows['rows']}
         grower = said[f'{self.bergen.pk}-{self.f2.pk}']
         self.assertEqual((grower['feed'], grower['runs_out'], grower['order_by']), (
@@ -220,7 +220,7 @@ class PageTests(OrderWorld, TestCase):
             [shown(self.ahead(1)), '1 day left'], [shown(self.ahead(-5)), 'Delivery time: 5 days, this feed']))
         enough = said[f'{self.tromso.pk}-{self.f2.pk}']
         self.assertEqual((enough['runs_out'][:2], enough['order_by']), (
-            ['Beyond the horizon', 'more than 3 days left'], ['–', 'Delivery time: 2 days, supplier']))
+            ['Enough for the days planned', 'more than 3 days left'], ['–', 'Delivery time: 2 days, supplier']))
         nobody = said[f'{self.tromso.pk}-{self.f1.pk}']
         self.assertEqual((nobody['runs_out'], nobody['order_by']), (['Not needed'], ['–', 'Delivery time: 5 days, this feed']))
 
@@ -247,13 +247,13 @@ class PageTests(OrderWorld, TestCase):
         Feed.objects.filter(pk=self.f2.pk).update(is_deleted=True)                                       # a deleted feed has no form
         self.assertEqual(order_by(self.bergen, self.f2), ('–', None, ['Delivery time: not set']))
 
-    def test_the_sums_above_the_table_name_its_columns(self):
+    def test_every_figure_s_sum_is_said_by_the_name_of_its_column(self):
         for language in ('en', 'nb', 'tr'):
             props = props_of(render_next(self.client, self.url, language=language), 'list-page')
-            heads = [column['label'] for column in props['table']['columns']]
-            sums = [line.partition(' = ')[0] for text in props['lines'] for line in re.split(r'(?<=\.) ', text) if ' = ' in line]
-            self.assertEqual(len(sums), 3, language)               # the projected stock (the chart's), Order by, To order
-            self.assertEqual(sums[1:], [heads[5], heads[6]], language)
+            columns = {column['key']: column for column in props['table']['columns']}
+            said = {part['title']: part['text'] for part in props['how']['parts']}
+            for key in ('on_hand', 'today', 'need', 'runs_out', 'order_by', 'order'):
+                self.assertEqual(said[columns[key]['label']], columns[key]['help'], (language, key))
 
     def test_the_file_says_it_beside_every_day(self):
         rows = list(csv.DictReader(io.StringIO(self.client.get(self.url, {'format': 'csv'}).content.decode())))

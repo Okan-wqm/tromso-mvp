@@ -64,14 +64,12 @@ class ReportsTruthTests(OverviewTestCase):
         self.assertIn('1 site not set up for reports', card)
         self.assertNotIn('None overdue', card)
         panel = section(html, 'Reports due')
-        self.assertIn('1 site with fish is not set up for reports: what it owes is not known, so nothing is listed as '
-                      'due for it.', panel)
+        self.assertIn('1 site with fish is not set up for reports: what it owes is not known.', panel)
         self.assertNotIn('No report is due.', panel)                      # that would be a guess
 
     def test_the_companys_home_page_says_it_too(self):
         home = self.client.get(reverse('home')).content.decode()
-        self.assertIn('1 site with fish is not set up for reports: what it owes is not known, so nothing is listed as '
-                      'due for it.', home)
+        self.assertIn('1 site with fish is not set up for reports: what it owes is not known.', home)
         self.assertNotIn('No report is due.', home)
 
     def test_a_site_that_is_set_up_and_owes_nothing_says_no_report_is_due(self):

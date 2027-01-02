@@ -1,6 +1,6 @@
 """Making a value count as fresh for longer: asked once, logged as critical, never refused (9-G3, MON-V2). How long a value
 says something about the water now decides what every page calls "no recent data" and when its alarm comes: one edit of a
-parameter's hours (Water freshness) or of a probe's heartbeats (its channel) could keep a dead oxygen probe or the last
+parameter's hours (Water value age limits) or of a probe's heartbeats (its channel) could keep a dead oxygen probe or the last
 sample of a hall whose rounds stopped "fresh" for weeks, and nothing said so. Shorter is always free."""
 from django import forms
 from django.utils.translation import gettext as _, gettext_lazy

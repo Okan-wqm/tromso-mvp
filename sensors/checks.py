@@ -32,7 +32,7 @@ def uncovered_channels(app_configs, **kwargs):
         f'{more}. A probe of theirs that stops sending raises no alarm of its own (the dissolved oxygen is not listed: '
         f'a unit with fish whose oxygen has no fresh value is a critical alarm all the same, whatever weaker rule covers '
         f'its probe).',
-        hint='Switch the quantity\'s default rule on again in Sensors › Alarm rules, or give the channel a "No fresh '
+        hint='Switch the quantity\'s default rule on again in Sensors › Sensor alarm rules, or give the channel a "No fresh '
              'value" rule of its own.', id='sensors.W001')]
 
 
@@ -72,7 +72,7 @@ def gateways_apart(app_configs, **kwargs):
     return [Warning(
         f'{len(found)} pair(s) of devices publish with different credentials on topics that can name the same message: '
         f'{named}{more}. A gateway of one may send values of the other.',
-        hint='In Sensors › Devices, change one of the two topics, or give both devices the same credential; then run '
+        hint='In Sensors › Sensor devices, change one of the two topics, or give both devices the same credential; then run '
              '`manage.py sensor_broker_sync`.', id='sensors.W003')]
 
 
@@ -96,4 +96,4 @@ def broker_secrets(app_configs, **kwargs):
         f'{len(found)} connection(s) name a secret file that does not begin with mqtt_: {", ".join(found[:NAMED])}{more}. '
         f'The ingest does not read it, so their devices send nothing.',
         hint='Give the ingest that password as a Docker secret named mqtt_... (the compose file) and write that name in '
-             'Sensors › Connections.', id='sensors.W004')]
+             'Sensors › Sensor connections.', id='sensors.W004')]

@@ -113,8 +113,9 @@ def _notice_owed(report):
 
 def overdue(report, now=None):
     """Whether a report not filed yet is past its deadline: the day in Oslo, and for a notice owed at once the moment
-    notices.late_from gives (12a-G4). Never a correction (HRP-11)."""
-    if report.submitted_at is not None or report.corrects_id:
+    notices.late_from gives (12a-G4). Never a correction (HRP-11), nor one closed without filing (the due list says it with its
+    reason)."""
+    if report.submitted_at is not None or report.corrects_id or report.is_closed:
         return False
     if report.period is None:
         return (now or timezone.now()) >= _notice_owed(report)[1]

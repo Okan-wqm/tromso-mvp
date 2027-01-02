@@ -243,7 +243,7 @@ def said(chart):
 
 
 def data(chart, title, bands=None):
-    """The chart as data for a browser chart (Tank › Water, Sensors › Charts, behind `?ui=next`): exactly what `draw`
+    """The chart as data for a browser chart (Tank › Water, Sensors › Sensor charts, behind `?ui=next`): exactly what `draw`
     draws, never more and never less, as columns (times in seconds since 1970, UTC; the page shows them on `zone`):
     the buckets with their mean, lowest and highest, messages, channel, role and source; the gaps (never bridged) and the times hidden from the reader; the
     manual and lab samples; the moves, calibrations and pH-scale changes; the notes; and the fish's limit bands of the

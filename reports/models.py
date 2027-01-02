@@ -259,6 +259,16 @@ class Report(AuditedModel):
         return self.corrections.filter(submitted_at__isnull=False).exists()
 
     @property
+    def is_closed(self):
+        """A person closed what it is for without filing (DueClosure; a list annotates it, `has_closure`, to ask once for all)."""
+        if self.period_start is None:
+            return False
+        if hasattr(self, 'has_closure'):
+            return self.has_closure
+        return DueClosure.objects.filter(kind=self.kind, period_start=self.period_start, site=self.site_id,
+                                         facility=self.facility_id).exists()
+
+    @property
     def status(self):
         if self.submitted_at is None:
             return 'draft'

@@ -28,7 +28,7 @@
   {% if record_url %}<a class="button button-inline" href="{{ record_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{{ fw.record_feeding }}</a>{% endif %}
 </div>
 
-{% folded_intro %}<p class="panel-help">{{ fw.the_calculated_ration_of_a_day_counts }}</p>{% endfolded_intro %}
+{% folded_intro %}{% farm_about "feeding_days" %}{% endfolded_intro %}
 {% if clipped %}<p class="notice notice-warning">{% blocktrans trimmed count days=span %}A page shows at most {{ days }} day: the first day was moved.{% plural %}A page shows at most {{ days }} days: the first day was moved.{% endblocktrans %}</p>{% endif %}
 <p class="units-count">{% blocktrans trimmed with given=given_kg|feed_kg %}Given {{ given }}{% endblocktrans %}{% if calculated_kg is not None %} · {% blocktrans trimmed with calculated=calculated_kg|feed_kg %}calculated {{ calculated }}{% endblocktrans %}{% endif %}{% if cleaner_kg %} · {% blocktrans trimmed with kilos=cleaner_kg|feed_kg %}to the cleaner fish {{ kilos }}{% endblocktrans %}{% endif %}</p>
 

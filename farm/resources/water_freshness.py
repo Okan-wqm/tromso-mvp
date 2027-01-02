@@ -10,7 +10,7 @@ from ..models import WaterFreshness
 
 
 class WaterFreshnessResource(Resource):
-    """Setup › Reference data › Water freshness: per water parameter, how long a value says something about the water now
+    """Setup › Reference data › Water value age limits: per water parameter, how long a value says something about the water now
     (farm/water/freshness.py) how often it is sampled (farm/water/due.py) and how far from the last one a value is asked about
     (farm/water/unusual.py): one row each, seeded, changed only (cross review F10)."""
 

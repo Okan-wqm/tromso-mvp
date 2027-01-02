@@ -1,29 +1,29 @@
-// A folded part of the rail (<details class="rail-collapse" data-collapse="<key>">, Setup; core.navigation.Section
-// collapsed): folded the first time, then as the person left it, on every page; the page it holds always opens it
-// (the server writes `open data-current` there). The choice is kept in the browser, per part.
-const PREFIX = 'suderra.collapse.';
+// A part of the menu that folds (<details class="rail-collapse" data-collapse="<key>">: Feeding, Team, Setup). The server draws
+// it open or folded, as the person left it (core/navigation.py `folds_left`): what they open or fold is kept in a cookie, so the
+// next page comes as they left it and nothing moves once it is there. The part that holds the page they are on is always
+// drawn open; folding it there is for that page alone.
+export const COOKIE = 'menu';
+const YEAR = 60 * 60 * 24 * 365;
 
-/** Whether the part is open: always on a page it holds, else as saved ('open' or 'closed'), else folded. */
-export function opened(saved: string | null, holdsCurrent: boolean): boolean {
-  return holdsCurrent || saved === 'open';
+/** The cookie's text with `key` left open or folded: "production-setup:o|production-feeding:c". */
+export function left(kept: string, key: string, open: boolean): string {
+  const others = kept.split('|').filter((each) => each !== '' && !each.startsWith(`${key}:`));
+  return [...others, `${key}:${open ? 'o' : 'c'}`].join('|');
 }
 
-function read(key: string): string | null {
-  try { return localStorage.getItem(PREFIX + key); } catch { return null; }
+/** A cookie's text, out of document.cookie. */
+export function cookie(all: string, name: string): string {
+  return all.split('; ').find((each) => each.startsWith(`${name}=`))?.slice(name.length + 1) ?? '';
 }
 
-function write(key: string, value: string): void {
-  try { localStorage.setItem(PREFIX + key, value); } catch { /* storage blocked: it folds again next time */ }
-}
-
-/** Applies the saved choice to every folded part of `root` and keeps the person's next one. */
-export function bindCollapses(root: ParentNode): void {
+/** Keeps what the person opens and folds in `root`. */
+export function bindCollapses(root: ParentNode, doc: Document = document): void {
   for (const part of root.querySelectorAll<HTMLDetailsElement>('details.rail-collapse[data-collapse]')) {
-    const key = part.dataset.collapse ?? '';
-    const holds = part.hasAttribute('data-current');
-    part.open = opened(read(key), holds);
-    // On a page it holds it is open by the page, not by the person: nothing is kept from there (a parsed `open` fires a
-    // toggle too).
-    if (!holds) part.addEventListener('toggle', () => write(key, part.open ? 'open' : 'closed'));
+    if (part.hasAttribute('data-current')) continue;
+    // the heading's press (a key's too), not the element's `toggle`: that one also comes for a part drawn open
+    part.querySelector('summary')?.addEventListener('click', () => {
+      const secure = doc.location.protocol === 'https:' ? '; Secure' : '';
+      doc.cookie = `${COOKIE}=${left(cookie(doc.cookie, COOKIE), part.dataset.collapse ?? '', !part.open)}; Path=/; Max-Age=${YEAR}; SameSite=Lax${secure}`;
+    });
   }
 }

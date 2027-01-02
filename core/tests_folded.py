@@ -21,6 +21,9 @@ from core.testing import FrozenClock, LookPages
 BUTTON = re.compile(r'<details class="ui-filters"( open)?><summary class="ui-btn">([^<]*)<')
 SAID = re.compile(r'<p class="ui-filters-said">([^<]*)</p>')
 COVERED = re.compile(r'<p class="ui-filters-covered">([^<]*)</p>')
+# the new look's toolbar where the server draws it (templates/ui/_toolbar.html; the islands' is read from their props)
+BAR = re.compile(r'<details class="ui-filters-button"[^>]*>.*?<span class="ui-filters-all">([^<]*)<', re.DOTALL)
+CHIP = re.compile(r'<li>(?:<a (?:(?!</a>).)*?</span>([^<]*)<|<span>([^<]*)</span>)', re.DOTALL)
 ISLAND = re.compile(r'<script id="[\w-]+" type="application/json">(.*?)</script>', re.DOTALL)
 SITES = [('', 'All sites'), ('1', 'North & sea'), ('2', 'South')]
 
@@ -112,11 +115,19 @@ class FoldTests(SimpleTestCase):
         self.assertIn(f'<p class="panel-help">{long}</p><details class="ui-more">', re.sub(r'\n\s*', '', drawn(long)))
         for whole in (short, f'{long}<a href="/">there</a>'):      # a link out of sight would still take the focus
             self.assertEqual(drawn(whole), f'<p class="panel-help">{whole}</p>')
-        for tone in ('info', 'neutral'):
-            self.assertEqual(L.notice('how', tone, long)['fold'], {'more': 'Read it all', 'less': 'Show less'})
-        for kept in (L.notice('a', 'warning', long), L.notice('b', 'info', short), L.notice('c', 'info', long, link=('/', 'There')),
-                     L.notice('d', 'info', long, whole=True)):
-            self.assertNotIn('fold', kept)
+
+    def test_what_a_form_says_first_is_its_first_sentence_and_the_rest_is_a_press_away(self):
+        def drawn(text):
+            return Template('{% load folded %}{% parted_intro %}<p class="panel-help">{{ text }}</p>{% endparted_intro %}').render(Context({'text': text}))
+        first, rest = 'One row for each batch in a unit with fish.', 'A row left empty records nothing & a hall <b>walked</b> twice is said. ' * 3
+        found = drawn(f'{first} {rest}')
+        self.assertIn(f'<p class="panel-help">{first}</p><details', found)
+        self.assertNotIn('<b>', found)                              # escaped once, as it was
+        self.assertEqual(found.count('&lt;b&gt;walked&lt;/b&gt;'), 3)
+        self.assertEqual(unescape(re.sub(r'<summary>.*?</summary>|<[^>]+>', ' ', found)).split(), f'{first} {rest}'.split(), 'every word is kept')
+        self.assertEqual(drawn(first), f'<p class="panel-help">{first}</p>')
+        linked = f'<p class="panel-help">{first} <a href="/">There</a> {rest}</p>'
+        self.assertEqual(Template('{% load folded %}{% parted_intro %}{{ body|safe }}{% endparted_intro %}').render(Context({'body': linked})), linked)
 
 
 class EveryListTests(SimpleTestCase):
@@ -135,20 +146,21 @@ class EveryListTests(SimpleTestCase):
             name, text = path.relative_to(settings.BASE_DIR / 'templates').as_posix(), path.read_text(encoding='utf-8')
             if 'extends "crud/list.html"' in text:      # around its block `filters` in the shared page
                 text = re.sub(r'\{% block filters %\}.*?\{% endblock', '', text, flags=re.DOTALL)
-            text = re.sub(r'\{% folded_filters %\}.*?\{% endfolded_filters %\}', '', text, flags=re.DOTALL)
+            text = re.sub(r'\{% folded_filters %\}.*?\{% endfolded_filters %\}|\{% list_bar .*?\{% endlist_bar %\}', '', text, flags=re.DOTALL)
             if self.FORM.search(text):
                 bare.add(name)
         self.assertEqual(bare, set(self.LEFT_OUT))
 
     def test_every_islands_toolbar_is_made_in_one_place(self):
         made = {path.relative_to(settings.BASE_DIR).as_posix() for path in Path(settings.BASE_DIR).glob('*/**/*.py')
-                if 'tests' not in path.as_posix() and "'submit': _('Filter')" in path.read_text(encoding='utf-8')}
+                if 'tests' not in path.as_posix() and "'submit': _('Apply')" in path.read_text(encoding='utf-8')}
         self.assertEqual(made, {'core/listprops.py'})
 
 
 @override_settings(ALLOWED_HOSTS=['localhost', 'testserver'])
 class BothLooksTests(FrozenClock, LookPages, TestCase):
-    """On the test world's pages: the two looks name the same number of filters, open and say the same."""
+    """On the test world's pages: the two looks name the same number of filters and say the same of them, the classic one opening its
+    button for one that is set, the new one with a chip that takes it off."""
     NOW = MOMENT
 
     @classmethod
@@ -167,9 +179,15 @@ class BothLooksTests(FrozenClock, LookPages, TestCase):
         for page in (old, new):
             main = page[page.index('<main'):page.index('</main>')]
             toolbars = [data['toolbar'] for data in map(json.loads, ISLAND.findall(main)) if data.get('toolbar')]
-            if toolbars and toolbars[0]['fold']:
+            if toolbars and toolbars[0]['filters']:
+                # a filter in force is a chip, in sight whether the button is open or not; one the address sets can be taken off
                 fold, = (each['fold'] for each in toolbars)
-                found.append((True, fold['open'], fold['label'], fold['said'], fold['covered']))
+                found.append((True, any(chip['href'] for chip in fold['chips']), fold['label'], ' · '.join(chip['label'] for chip in fold['chips']), fold['covered']))
+            elif page is new and (drawn := BAR.findall(main)):
+                label, = drawn
+                chips = ''.join(re.findall(r'<ul class="ui-in-force">.*?</ul>', main, re.DOTALL))
+                found.append((True, 'href=' in chips, label, unescape(' · '.join(one or other for one, other in CHIP.findall(chips.replace('ui-in-force-clear', '')))),
+                              unescape(''.join(COVERED.findall(main)))))
             elif drawn := BUTTON.findall(main):
                 (is_open, label), = drawn
                 found.append((True, bool(is_open), label, unescape(''.join(SAID.findall(main))), unescape(''.join(COVERED.findall(main)))))

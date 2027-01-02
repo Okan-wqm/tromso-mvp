@@ -294,8 +294,8 @@ class MaterialiseTests(TasksTestCase):
         PlatformSettings.objects.update(task_ahead_days=2)
         self.assertEqual(services.materialise_due(), [])
         self.assertEqual(self.days(series)[-1], self.day(5))
-        for look in ('classic', 'next'):
-            self.assertContains(self.client.get(LIST, {'ui': look}), 'plans its tasks up to 2 days ahead')
+        for look, said in (('classic', 'plans its tasks up to 2 days ahead'), ('next', 'A recurring task is planned 2 days ahead.')):
+            self.assertContains(self.client.get(LIST, {'ui': look}), said)
         self.assertContains(self.client.get(NEW), 'up to 2 days ahead')
 
     def test_a_first_run_makes_missed_days_back_to_the_backfill_window_and_they_are_overdue(self):

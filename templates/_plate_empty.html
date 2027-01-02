@@ -1,1 +1,1 @@
-{% comment %} What a plate without a row says (`block.empty`; frontend/islands/ui/States.tsx, EmptyState). {% endcomment %}<div class="ui-empty"><p class="ui-empty-title">{{ block.empty }}</p></div>
+{% comment %} What a plate without a row says (`block.empty`; frontend/islands/ui/States.tsx, EmptyState). {% endcomment %}{% include "ui/_empty.html" with title=block.empty only %}

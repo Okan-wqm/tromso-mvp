@@ -26,6 +26,8 @@ GROUP_TABS = [('details', _('Details'), ['name', 'code', 'week_minutes', 'averag
 
 
 class ShiftForm(CodedFormMixin, TabbedForm):
+    rare = ('tone', 'status')
+    again = ()
     tabs = SHIFT_TABS
 
     class Meta:
@@ -47,7 +49,7 @@ class ShiftForm(CodedFormMixin, TabbedForm):
 
     def clean(self):
         """An active shift, with the punch window a person may clock in before it, is never longer than the hours after
-        which a clock-in counts as forgotten (Scheduling settings): a person on it could not clock out at its end. The
+        which a clock-in counts as forgotten (Shift planning settings): a person on it could not clock out at its end. The
         settings form holds the other side."""
         cleaned = super().clean()
         start, end = cleaned.get('starts_at'), cleaned.get('ends_at')
@@ -56,12 +58,13 @@ class ShiftForm(CodedFormMixin, TabbedForm):
             if span_minutes(start, end) + settings.punch_window_minutes > settings.forgotten_after_hours * 60:
                 self.add_error('ends_at', _(
                     'This shift and the %(window)s minutes a person may clock in before it are longer than the '
-                    '%(hours)s hours after which a clock-in counts as forgotten (Scheduling settings): raise that '
+                    '%(hours)s hours after which a clock-in counts as forgotten (Shift planning settings): raise that '
                     'limit first.') % {'window': settings.punch_window_minutes, 'hours': settings.forgotten_after_hours})
         return cleaned
 
 
 class HolidayForm(TabbedForm):
+    again = ('site',)
     tabs = HOLIDAY_TABS
 
     class Meta:
@@ -144,6 +147,7 @@ class NorwayHolidaysForm(forms.Form):
 
 
 class WorkingTimeGroupForm(CodedFormMixin, TabbedForm):
+    rare = ('averaging_weeks', 'max_day_minutes', 'max_week_minutes', 'basis', 'status')
     tabs = GROUP_TABS
 
     class Meta:

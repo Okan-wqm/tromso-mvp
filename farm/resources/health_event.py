@@ -34,6 +34,7 @@ class HealthEventResource(Resource):
     search_placeholder = _('Search findings, units, site or vet')
     empty_text = _("What was seen, found or advised about the fish's health: observations, vet and fish-health visits, "
                    'lab results and rises in mortality.')
+    list_sorts = {'date': 'date', 'event': 'kind', 'where': 'site__name', 'closed': 'closed_on'}
     list_rows = staticmethod(lists.events)
     list_filters = staticmethod(lists.event_filters)
     actions = ('add', 'change')       # a health event is voided with a reason, not deleted

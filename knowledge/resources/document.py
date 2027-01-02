@@ -33,7 +33,7 @@ def label(name):
 
 
 class DocumentResource(Resource):
-    """Company › Knowledge › Library: the documents, searched by their words (knowledge.search), filtered by topic,
+    """Company › Knowledge › Document library: the documents, searched by their words (knowledge.search), filtered by topic,
     species and year; a read page with the reference, the file and the entries taken from it."""
 
     model = Document
@@ -106,6 +106,8 @@ class DocumentResource(Resource):
             L.choice('year', _('Year'), context['chosen_year'], [('', _('All years')), *((year, year) for year in context['years'])]),
         ]
 
+    list_sorts = {'document': 'title', 'year': 'year', 'entries': 'entry_count'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each document: its short title (its read page, the search kept), its citation and venue, the best page of a
@@ -119,7 +121,8 @@ class DocumentResource(Resource):
             hit = ''
             if getattr(document, 'hit_text', ''):
                 hit = f"{gettext('p. %(page)s') % {'page': document.hit_label or document.hit_page}} {plain(document.hit_text)}"
-            return L.cell(document.short_title(), href=href, strong=True, sub=[cited, hit])
+            # in a search the passage found is what the row is read for: it stands, the citation goes to the fold-out
+            return L.cell(document.short_title(), href=href, strong=True, sub=[hit, cited], keep=1 if hit else None)
 
         def file(document):
             if not document.file:
@@ -129,12 +132,12 @@ class DocumentResource(Resource):
             return L.cell('PDF', href=reverse('knowledge:document_file', args=[document.pk]),
                           sub=[' · '.join(part for part in (pages, str(document.get_text_status_display())) if part)])
 
-        unsearched, notices = context.get('unsearched'), []
+        unsearched, foot = context.get('unsearched'), []
         if unsearched:
-            first, *others = [(view.url('detail', document.pk), document.short_title()) for document in unsearched['named']]
-            notices.append(L.notice('unsearched', 'info', unsearched['text'], first, others))
+            foot.append(L.foot(unsearched['text'], *((view.url('detail', document.pk), document.short_title())
+                                                     for document in unsearched['named'])))
         return {
-            'notices': notices,
+            'foot': foot,
             'columns': [L.column('document', _('Document')), L.column('year', _('Year')), L.column('topics', _('Topics')),
                         L.column('species', pgettext('plural', 'Species')), L.column('file', _('File')),
                         L.column('entries', _('Entries'), numeric=True)],

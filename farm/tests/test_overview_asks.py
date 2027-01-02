@@ -78,8 +78,9 @@ class OverduePlansOnTheOverviewTests(Asks, PlanCase):
         [(said, url)] = self.rows(reader, 'plans')
         self.assertTrue(said.startswith('Overdue 7 overdue plans Harvest T-01 '), said)
         self.assertIn('and 2 more. Record what was done from its plan, move the plan to a new day, or cancel it.', said)
+        # the new look says it once, in this row; the classic one again in a chip beside the page's name
+        self.assertIn('7 overdue plans', re.search(r'<div class="ui-head-status">(.*?)</div>', self.page(reader, 'classic'), re.S)[1])
         for look in ('classic', 'next'):
-            self.assertIn('7 overdue plans', re.search(r'<div class="ui-head-status">(.*?)</div>', self.page(reader, look), re.S)[1])
             self.assertEqual(len(self.client.get(f'{url}&ui={look}').context['objects']), 7)
 
     def test_a_person_who_may_not_read_the_plans_is_told_nothing_of_them(self):
@@ -195,8 +196,9 @@ class EmptyShiftsOnTheOverviewTests(Asks, EmptyShiftCase):
         [(said, url)] = self.rows(reader, 'shift')
         self.assertEqual(url, reverse('alarms:recipientrule_list'))
         self.assertTrue(said.startswith(f'Nobody on shift for alarms {self.site} · Critical '), said)
-        listed = words(re.search(r'<p [^>]*data-empty-shift>(.*?)</p>', self.client.get(url).content.decode(), re.S)[1])
-        self.assertEqual(listed.replace(':', '', 1), said.removeprefix('Nobody on shift for alarms ')
+        [notice] = re.findall(r'data-notice="empty-shift".*?</details>', self.client.get(url).content.decode(), re.S)
+        listed = words(notice.partition('>')[2])                                  # its sentence, and what it means behind "Why"
+        self.assertEqual(listed.replace(':', '', 1).replace(' Why ', ' '), said.removeprefix('Nobody on shift for alarms ')
                          .removesuffix(' Alarm recipients'))
 
     def test_who_plans_the_shifts_is_led_to_the_schedule_and_told_of_their_own_people_only(self):

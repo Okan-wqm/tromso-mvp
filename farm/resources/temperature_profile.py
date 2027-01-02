@@ -1,4 +1,4 @@
-"""Operations › Feeding › Temperature profiles and Profile assignments, two tabs of core.crud (owner decisions 15–17 of
+"""Setup › Feeding rules › Water temperature profiles and Temperature profile assignments, two tabs of core.crud (owner decisions 15–17 of
 2026-11-26). A profile's points are a row list on its own inner tab (core.crud.RowList), editable while the profile is
 not assigned; under them, the temperature the profile gives over the fish's weight (farm/feeding/profiles.py, `used`:
 the plan's own reading); Duplicate copies a profile into a draft. The assignment tab is farm/resources/
@@ -106,8 +106,7 @@ class TemperatureProfileResource(Resource):
         objects, chosen_species = filter_by(request, objects, 'species', species, 'species_id')
         objects, chosen_status = filter_by(request, objects, 'status', ProtocolStatus.choices, 'status')
         return objects, {'species_list': species, 'chosen_species': chosen_species,
-                         'statuses': ProtocolStatus.choices, 'chosen_status': chosen_status,
-                         'how': words.A_PROFILE_GIVES}
+                         'statuses': ProtocolStatus.choices, 'chosen_status': chosen_status}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -118,13 +117,15 @@ class TemperatureProfileResource(Resource):
                      [('', str(words.ALL_STATUSES)), *context['statuses']]),
         ]
 
+    list_sorts = {'name': 'name', 'species': 'species__common_name', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
             'columns': [L.column('name', str(words.NAME)), L.column('species', str(words.SPECIES_SINGULAR)),
                         L.column('status', str(words.STATUS)), L.column('points', str(words.POINTS)),
                         L.column('between', str(words.BETWEEN_POINTS))],
-            'notices': [L.notice('how', 'info', str(words.A_PROFILE_GIVES))],
+            'how': L.hows(words.PROFILES_ABOUT, figures=False),
             'rows': [L.row(profile.pk, {
                 'name': L.title(view, context, profile, profile.name),
                 'species': L.cell(profile.species.shown_name),
@@ -173,7 +174,7 @@ def points_said(profile):
 
 
 class ProfileAssignmentResource(AssignmentTab, Resource):
-    """Operations › Feeding › Profile assignments: which temperature profile applies to which fish from which day
+    """Setup › Feeding rules › Temperature profile assignments: which temperature profile applies to which fish from which day
     (farm/resources/assignment_tab.py, the protocols' own tab)."""
 
     model = TemperatureProfileAssignment
@@ -184,9 +185,10 @@ class ProfileAssignmentResource(AssignmentTab, Resource):
     search_fields = ['profile__name', 'unit__code', 'batch__code', 'notes']
     search_placeholder = _('Search by profile, unit or batch')
     empty_text = _('Which temperature profile applies to which fish, from which day.')
+    list_sorts = {'unit': 'unit__code', 'batch': 'batch__code', 'from': 'valid_from', 'until': 'valid_until'}
     list_rows = staticmethod(lists.assignments)
     list_filters = staticmethod(lists.assignment_filters)
-    kind_words = {'label': words.TEMPERATURE_PROFILE, 'all': words.ALL_PROFILES, 'how': words.A_PROFILE_IS_ASSIGNED,
+    kind_words = {'label': words.TEMPERATURE_PROFILE, 'all': words.ALL_PROFILES, 'about': words.PROFILE_ASSIGNMENTS_ABOUT,
                   'now': words.APPLIES_NOW, 'search': search_placeholder, 'empty': empty_text,
                   'meanwhile': _('Another profile was assigned to these fish meanwhile: look at the list and try '
                                  'again.')}

@@ -16,7 +16,7 @@ from ..models import Holiday, LeaveType, SchedulingSettings, Shift, WorkingTimeG
 
 
 class ShiftResource(Resource):
-    """The shift patterns of the roster (a hidden menu entry: reached from Scheduling settings)."""
+    """The shift patterns of the roster (a hidden menu entry: reached from Shift planning settings)."""
 
     model = Shift
     form_class = ShiftForm
@@ -52,12 +52,14 @@ class ShiftResource(Resource):
         """A shift whose break is shorter than the settings ask for is saved, and said (LAW-18): it warns, never refuses."""
         least = rules.break_missing(shift.span_minutes, shift.break_minutes, SchedulingSettings.get())
         if least == 1:
-            messages.warning(request, _('A shift this long needs a break (Scheduling settings, Breaks): %(shift)s has none.')
+            messages.warning(request, _('A shift this long needs a break (Shift planning settings, Breaks): %(shift)s has none.')
                              % {'shift': shift.name})
         elif least is not None:
-            messages.warning(request, _('A shift with this much work needs a break of at least %(least)s (Scheduling settings, '
+            messages.warning(request, _('A shift with this much work needs a break of at least %(least)s (Shift planning settings, '
                                         'Breaks): %(shift)s has %(has)s.')
                              % {'least': minutes_said(least), 'shift': shift.name, 'has': minutes_said(shift.break_minutes)})
+
+    list_sorts = {'shift': 'name', 'hours': 'starts_at', 'break': 'break_minutes', 'status': 'status'}
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -128,6 +130,8 @@ class HolidayResource(Resource):
     search_placeholder = _('Search by name')
     empty_text = _('Add the public holidays and other days off of the company; a leave request is not charged for them.')
 
+    list_sorts = {'day': 'day', 'site': 'site__name'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         return {'columns': [L.column('day', _('Day')), L.column('holiday', _('Holiday')), L.column('site', _('Site'))],
@@ -149,7 +153,7 @@ class HolidayResource(Resource):
 
 class WorkingTimeGroupResource(Resource):
     """The working time groups: whose ordinary hours are not the company's standard week (a hidden menu entry, reached from
-    Scheduling settings). A person is put in one on their own form (Employment)."""
+    Shift planning settings). A person is put in one on their own form (Employment)."""
 
     model = WorkingTimeGroup
     form_class = WorkingTimeGroupForm
@@ -160,7 +164,7 @@ class WorkingTimeGroupResource(Resource):
     icon = 'clock'
     search_placeholder = _('Search by name or code')
     empty_text = _('A working time group is the ordinary hours of a kind of work, such as shift work with a shorter week. '
-                   'Everyone in no group has the standard week of Scheduling settings.')
+                   'Everyone in no group has the standard week of Shift planning settings.')
 
     @classmethod
     def list_queryset(cls, request):
@@ -202,8 +206,16 @@ class SchedulingSettingsResource(Resource):
     def filter_list(cls, request, objects):
         coming = Holiday.objects.filter(day__gte=site_today(None)).select_related('site')
         shown = list(coming[:cls.HOLIDAYS])
-        return objects, {'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
+        return objects, {'notices_over': cls.looser_notices(objects), 'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
                          'leave_types': LeaveType.objects.all(), 'working_time_groups': WorkingTimeGroup.objects.all()}
+
+    @staticmethod
+    def looser_notices(settings):
+        """Each limit looser than the value it starts with (LAW-18), above them all."""
+        return [L.notice('looser', 'warning', gettext('%(limit)s: looser than the starting value (%(start)s).') % {
+                    'limit': field.verbose_name, 'start': start}, detail=gettext(
+                        'The starting value follows the Working Environment Act. This needs a written agreement that allows it.'))
+                for row in settings for field, start in row.looser()]
 
     @classmethod
     def after_commit(cls, request, obj, created):

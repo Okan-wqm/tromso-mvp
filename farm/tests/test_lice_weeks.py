@@ -97,6 +97,8 @@ class LiceWeeksTests(LiceWeeksTestCase):
 
 class NotAtSeaTests(LiceWeeksTestCase):
     """10-G5: the average and its limit are of the salmonids at sea."""
+    NOT_IN = {'classic': 'Not in these averages, as they are not at sea: Bergen.',
+              'next': 'Bergen: not at sea. Their counts are in the list of counts.'}
 
     def setUp(self):
         super().setUp()
@@ -109,11 +111,11 @@ class NotAtSeaTests(LiceWeeksTestCase):
         for look in ('classic', 'next'):
             answer = self.page(ui=look)
             self.assertEqual([week.site for week in answer.context['weeks']], [self.tromso])
-            self.assertContains(answer, 'Not in these averages, as they are not at sea: Bergen.')
+            self.assertContains(answer, self.NOT_IN[look])
             self.assertEqual(len(answer.context['rows']), 2)                      # its counts are listed all the same
         LiceCount.objects.filter(unit=self.north_cage).delete()
         for look in ('classic', 'next'):                                         # and with no average at all
-            self.assertContains(self.page(ui=look), 'Not in these averages, as they are not at sea: Bergen.')
+            self.assertContains(self.page(ui=look), self.NOT_IN[look])
 
     def test_a_count_on_land_is_kept_and_asked_about(self):
         answer = self.client.post(reverse('farm:lice_record'), {

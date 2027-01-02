@@ -38,7 +38,9 @@ class SignTests(HealthTestCase):
         old = self.client.get(reverse('farm:site_list'), {'ui': 'classic'})
         new = props_of(self.client.get(reverse('farm:site_list'), {'ui': 'next'}).content.decode(), 'list-page')
         [row] = [row for row in new['table']['rows'] if row['cells']['site']['text'] == site.name]
-        said = row['cells']['sign']['text'] or ''
+        cell = row['cells']['sign']        # one that must stand is a line in its tone, which no list folds or cuts
+        said = (cell.get('alert') or {'text': cell['text'] or ''})['text']
+        self.assertEqual('alert' in cell, 'must stand' in said)
         self.assertEqual(said in old.content.decode(), True)
         return said.replace('–', '')
 

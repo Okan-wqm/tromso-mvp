@@ -21,20 +21,21 @@ What works today:
 - Roles (`/roles/`) and users (`/users/`), managed by the platform admin only (see Roles and users).
 - A database viewer (`/database/`): every table as a spreadsheet-style grid, for the platform admin
   (see Database viewer).
-- Three panels, switched from the top left: **Company** (overview, Facility › Sites and Storage locations,
-  Knowledge, Alarms, Administration, and HR) and **Production** (overview; under Operations the production units with
-  their fish, Monitoring, the water chemistry, the store (Storage), the tasks and the recurring tasks, Feeding: the meal
-  board, the records, the feeding protocols and their assignments, the feed plan and the temperature profiles with
-  theirs, Harvest: harvested, harvest plan, production plans, and Health: treatments, health events, sea-lice counts and
-  the warnings gone past; Research › Experiments; Reports; under Communication the messages; Team, the production
-  people; and under Setup the facility structure, the reference data, the slaughter facilities and the suppliers). The
-  third, **Sensors**, holds the MQTT connections, devices, channels and their bindings, the charts and live values, dead letters and alarms (see Sensors). Each has its own overview. A
+- Three panels, switched from the top left: **Company** (overview, Alarms, HR, Facility › Sites and Storage locations,
+  Knowledge, Administration) and **Production** (overview; under Operations the tasks, the production units with
+  their fish, the monitoring screen, the water chemistry, the store (Storage) and the recurring tasks; Feeding: the meal
+  board, the feeding records and the feed plan; Health: treatments, health events, sea-lice counts and the warnings gone
+  past; Harvest: harvests, harvest plan, production plans; the messages; Team, the production people; Research ›
+  Experiments; Reports; and under Setup the facility structure, the feeding rules (the protocols, the temperature profiles and
+  what each applies to), the reference data, the slaughter facilities and the suppliers). The third, **Sensors**, holds the live
+  values and the charts, the sensors' alarms, the messages not stored, and the MQTT connections, devices, channels and
+  their bindings (see Sensors). Each has its own overview. A
   panel is offered only to people who can use something in it (Company to everyone), and the panel
   a person works in is remembered for pages that belong to neither (change password).
 - Messages (`/messages/`): direct conversations and channels between people, with the unread count in the
   menu, in the Production panel; built so that AI assistants join the same conversations later (see
   Messages).
-- Knowledge (`/knowledge/`), in the Company panel: a **Library** of articles and reports with their reference,
+- Knowledge (`/knowledge/`), in the Company panel: a **Document library** of articles and reports with their reference,
   their PDF (sent only to people who may read it) and its text read page by page and searched, and **Knowledge
   entries**, each a statement with exactly one source and a review, which AI agents will later watch the farm
   with and cite (see Knowledge).
@@ -554,8 +555,8 @@ many-to-many link through them): the species' confirmation lists the feeds linke
 feed's list leaves those rows alone, and restoring the species brings them back.
 
 Not on this tab: the feed stock (lots, quantities, expiry, where it is kept) is Operations › Storage, the feeding
-records are Operations › Feeding › Records, and the feeding tables (feeding rate per fish weight and temperature, FCR)
-are Operations › Feeding › Protocols, built from these feeds. Purchase orders are not built.
+records are Operations › Feeding › Feeding records, and the feeding tables (feeding rate per fish weight and temperature, FCR)
+are Setup › Feeding rules › Feeding protocols, built from these feeds. Purchase orders are not built.
 
 What the feeding tabs can rely on: a feed is `farm.Feed` (UUID, live ones through `Feed.objects`), with
 `status` active, inactive or discontinued (offer active ones for new feeding plans; a record keeps its
@@ -675,7 +676,7 @@ the count line ("14 units · 3.2 t") and a table with the source's nine default 
 production department · site), batch ("B-2026-001 + B-2026-004" and the species, or "Empty — ready to
 stock"), fish, dead fish (ours), density · capacity with its bar and last fed. Under the count stand the average weight, the
 biomass and the survival, under last fed the biological FCR (bFCR), both from the feeding records (see Feeding records; the source showed 0
-and nothing): so the fish, the dead, the water and the last feeding are in sight on an office screen (Design, Tables). The survival is
+and nothing): so the fish, the dead, the water and the last feeding are in sight on an office screen (Look and themes, Tables). The survival is
 **"Survival here"**, the stay's (the fish since they came into the unit), and beside it, for a unit of one batch, the
 batch's own since it was stocked ("batch 98.0 %", 7-G2: after a split the tank the fish went into read 100 % while the
 batch had lost 2 % before the move). Neither is shown to a person who may not read every line it is made of: the batch's
@@ -1021,8 +1022,8 @@ may record, void or read it.
 - *Not kept*: that the weather kept people from the cages (§ 12 excuses it): the day then stands as one nobody looked on.
 
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
-the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
-the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. The
+places stand behind one button that names them ("Test Site North · Hall A"; a water round's also "Parameters") as soon as there are rows: whoever walks the hall
 chose them once, and the first unit with its field is then in sight. While nothing is chosen, or the choice has an error or no
 rows, they stand open. It is the button of the lists' filters (`templates/ui/_folded_filters.html`), which opens by itself when the
 address sets a filter; a round's address always sets its places, so its button does not.
@@ -1227,7 +1228,7 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
   takes `(units, day)` and gives `{unit id: blocks}`; `blocks_of`, `check.in_force_of`), so a page of fifty units
   costs what a page of one does.
 
-### Operations › Monitoring (`/operations/monitoring/`)
+### Operations › Monitoring screen (`/operations/monitoring/`)
 
 A live card per tank, pond or cage, small, simple or detailed, in one grid that doubles as a wall screen for a control room
 (the Small card is made for a wide monitor: every tank of a hall on one screen), with a unit's Deffeyes chart in a movable
@@ -2034,7 +2035,7 @@ the pH window's marks. The value (`widgets/_value_fit.html`, `render.tile`), the
 chart, the dosing advice, the other sampling points and the stock in one line have a fitted look; a fitted template can
 hold no other widget (above).
 
-**Setup › Reference data › Card templates** (`/card-templates/`) and **Card template rules** (`/card-template-rules/`), tabs on
+**Setup › Reference data › Monitoring card templates** (`/card-templates/`) and **Monitoring card rules** (`/card-template-rules/`), tabs on
 `core.crud` (`monitoring/resources.py`). A template's form has a General tab (name, description, the template its flip link
 shows) and a Design tab (the layout, checked by the validator; each refusal names its widget, nothing is stored); the
 version guards two designers (the second is told). The list shows the built-ins first with a mark, and how many rules,
@@ -2043,7 +2044,7 @@ editable one ("Simple (copy)", "(copy 2)" …, `core/copies.py`), with the add r
 widget ("w1 value 3x2 at 0,0 binds oxygen_mg_l"). Deleting one lists the rules that go with it and the boards and templates
 that lose their pointer; restoring brings back the template only. A rule's form is a template and at most one of unit,
 system, system type, species, kind (none: every unit); the list is in the ladder's order, the global rule last, which
-cannot be deleted or narrowed. Role matrix areas **Card templates** and **Card template rules** (after Handling rules);
+cannot be deleted or narrowed. Role matrix areas **Monitoring card templates** and **Monitoring card rules** (after Handling rules);
 reading Monitoring needs neither, and a reader of cards without them cannot open the designer. A template saved writes an
 activity-log entry, so every wall's change token moves. The designer's **preview** (`POST /card-templates/preview/`, JSON `{layout,
 unit, name, state}`, the add or the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
@@ -2230,7 +2231,7 @@ as over any row in the way ("Another protocol is assigned to this unit on some o
 row nor day (`core.sealing.Seal.standing`, `withheld_days`; `TargetedAssignment.said`;
 `farm.feeding.read.table_withheld`).
 
-**Temperature profiles** (Operations › Feeding › Temperature profiles, table `temperature_profiles` with its points
+**Temperature profiles** (Setup › Feeding rules › Water temperature profiles, table `temperature_profiles` with its points
 `temperature_profile_points`; owner decisions 15–17) are reference data per species like a protocol: points of fish
 weight (g) → water temperature (°C), read in between (smooth, the default) or from each point on (step), the first
 point's before it and the last point's after it (`growth.between`, the protocols' own rule). Draft, active, retired and
@@ -2420,7 +2421,8 @@ production department or a system of it, a row for the fish of each unit and one
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
 (`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
-a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand,
+or, without one, the feed the unit had last, said under it ("As last time"). A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
@@ -2471,7 +2473,7 @@ The drawer, the meal board and the monitoring cards all read it. The meal board'
 drift live in `feeding.read` (`meal_lines`, `drift`), and the board and the cards print the same lines. A person who may not read
 the feeding records is not given the figures (`feeding.views.unit_figures`).
 
-### Operations › Feeding › Records: the feeding records (`/operations/feeding/`)
+### Operations › Feeding › Feeding records: the feeding records (`/operations/feeding/`)
 
 Table `feeding_records`: feed given to one unit on one day, the farm's daily feeding record. A record is
 the unit, the day, the feed (an active feed of Reference data › Feeds) and the kilos given, to the gram,
@@ -2663,7 +2665,7 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `turbidity_ntu` | Turbidity (NTU) | 1 | 0 … 4000 | 7 days |
 | `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
 
-"Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
+"Fresh" is the seeded default of Setup › Reference data › Water value age limits, the user's rows (`farm/water/freshness.py`);
 a live value is fresh for its channel's heartbeats instead. A row made longer is asked first with one box and logged as
 critical, never refused (9-G3; `farm/forms/freshness.py`, the channel's form too). **A worked-out value is never fresher than its oldest
 input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
@@ -3211,7 +3213,7 @@ rows are skipped, a value out of range is shown in its cell and nothing is recor
 **Waiting for a sample** (the owner's suggestions, C7 and A2; `farm/water/due.py`, the one reader of it) is the list to walk with: the
 units that hold fish, and the loops of their systems, without a sample inside the interval the farm set for the parameter, on the
 site's clock ("every day": none today), each with when the parameter was last measured there and **Record sample**, which opens the
-form at that point and comes back to the list. The interval is **Sampled every (days)** of Setup › Reference data › Water freshness,
+form at that point and comes back to the list. The interval is **Sampled every (days)** of Setup › Reference data › Water value age limits,
 one per parameter, empty for "nobody is reminded of it"; seeded by farm 0093 with the temperature and the oxygen every day and nothing
 else, for the farm to set with its fish-health service. A place is asked only for what is measured there (a value in the last year);
 a unit with none of them is asked for all, unless its loop is where its water is measured. A sensor's fresh value counts as a sample, and
@@ -3222,7 +3224,7 @@ samples of the year behind it; a parameter with an interval that a place never m
 fish the person may not see, and places with a sample of those days that they may not read, are left out.
 
 **A value far from the last one is asked about** (the owner's suggestions, A2: 8.0 typed as 28.0; `farm/water/unusual.py`), when a sample
-or a round is saved: further than **Ask about a change of more than** of Water freshness (per parameter, in its own unit; empty: never
+or a round is saved: further than **Ask about a change of more than** of Water value age limits (per parameter, in its own unit; empty: never
 asked) from the last sample of that parameter at the same point, at most 30 days old, which the question gives with its time. It is asked, never
 refused: **The figures are right** answers the very questions shown, a changed value is asked about again, and going on is kept in the
 activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L or 40 % of oxygen, pH 1, 10 ‰, 2 mg/L of TAN, 1 of nitrite,
@@ -6466,7 +6468,8 @@ says its zone.
 **Due** (`reports/due.py`, read from the records, never stored). Which reports a site owes follows its **production form**
 (Facility › Sites, Reports tab), its type and the fish it held in the period (a week or month without fish of the kind owes
 nothing); it is listed from its **reports-from** date to the last closed period, minus the filed ones, a draft staying listed
-with its deadline and an **Overdue** mark. Whether its fish were there is read for all the years at once, a row a stay
+with its deadline and an **Overdue** mark (one the records do not ask for too, said as "started by hand", so the counts of both overviews
+say what the list of reports says). Whether its fish were there is read for all the years at once, a row a stay
 (`farm.stock.read.Presence.whether`), and the harvests as the days fish went to a facility, never line by line. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
@@ -6811,7 +6814,7 @@ document, MSG-01 to MSG-21):
   and presence, search, notification preferences, archiving, legal hold, receipts per message, sockets and
   NATS (polling for now, above), AI personas (the assistants above replace them), tenants.
 
-## Knowledge (Company › Knowledge: Library `/knowledge/library/`, Knowledge entries `/knowledge/entries/`)
+## Knowledge (Company › Knowledge: Document library `/knowledge/library/`, Knowledge entries `/knowledge/entries/`)
 
 The place where people record what the company knows, so that AI agents can later watch the farm with it and
 cite it: "in salmon under 50 g, CO₂ above 15 mg/L causes disease" (from an article) is to warn the person
@@ -6947,7 +6950,7 @@ read the library; or that it was not found, or that no text was read to look for
 for on read and never kept, so a PDF put in its place is looked into at once (0.6 to 0.9 s in the largest book the library
 takes, 2,000 full pages). An observation cannot be dated after today (the latest day of the sites' clocks).
 
-**Who may do what:** the areas Library and Knowledge entries (Company · Knowledge) with read, create, edit and
+**Who may do what:** the areas Document library and Knowledge entries (Company · Knowledge) with read, create, edit and
 delete; for entries, Edit also reviews. Reading the PDF and its text needs the Library's read.
 
 **Deleting.** A document cited by a live entry **cannot be deleted** (`PROTECT`): the entry *is* its source, an
@@ -7055,7 +7058,7 @@ What works:
   another device's (the ingest's own rule, `config.rs` `route`), nothing ever arrived on its topic, nothing since; then
   the messages refused as late as its last ones, with the reason, and a clock far off (`alarms/clock.py`). It works out
   nothing of its own: device status, ingest state, dead letters and channel state are read where they are kept. The
-  values need Sensor readings: Read, the reasons of a refusal Dead letters: Read; a channel of a hidden trial leaves no
+  values need Sensor readings: Read, the reasons of a refusal Sensor messages not stored: Read; a channel of a hidden trial leaves no
   sign. The page does not follow by itself: it says as of when it is.
   **Listen for ten minutes**, on the same tab, shows the message itself, as text, beside where each channel is looked for,
   so a wrong path is seen and mended; it asks again every 5 seconds by itself (`frontend/poll.ts`). The ingest keeps a
@@ -7069,12 +7072,12 @@ What works:
   limit bands for a person who may read the water, the place's value now with its freshness (below), whether the drawn
   values come from the live demo's channels ("Simulated values", `sensors/demo.py` `demo_channels`), and with
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
-  rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
+  rows in time order, so the same chart and CSV are the same on every read), Live sensor values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
   age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
   "Nothing measured here yet"; the page asks for itself again every 30 s and says as of when it is: Alarms, "A list that
   asks for itself again"),
-  Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
+  Sensor messages not stored (the dead letters: what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with; under its last time when it first came, and
   who resolved it when), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
@@ -7640,17 +7643,17 @@ The activity log shows the employees and their placements only to holders of Eve
 who reads the log sees everything else but not the people. The rows about the accounts and the roles
 (addresses, who holds what, where a link was sent) are shown to the platform admin only (`core/apps.py`).
 
-### Time & shifts › Scheduling settings (`/hr/settings/scheduling/`), Shifts and Holidays
+### Time & shifts › Shift planning settings (`/hr/settings/scheduling/`), Shifts and Holidays
 
-**Scheduling settings** is the one row of limits and defaults (table `scheduling_settings`; a unique `singleton` column
+**Shift planning settings** is the one row of limits and defaults (table `scheduling_settings`; a unique `singleton` column
 with a check keeps it one; the migration makes it. Beside it only the working time groups below are seeded: no shift, holiday or leave type is). It is
-changed, never added or deleted. The standard week and the longest working day (the plan's rules and the Team overview,
+changed, never added or deleted. The standard week and the longest working day (the plan's rules and the Planned hours,
 for everyone in no working time group), the minimum rest with its rule, warn or block, the shortest weekly rest, the most
 days in a row and the hour from which the evening before a holiday counts (the plan's rules), when a shift needs a break
 and how long a one (the shift form's warning), the working weekdays
 (the days a leave request is charged for), the punch window and the absent-after minutes (Today) and the hours after
 which an open clock-in counts as a forgotten clock-out (`forgotten_after_hours`, 16 until HR sets another; its one rule
-is `hr.rules.forgotten`, see Today & attendance). The figures are starting values, **not the law**, so none is a database
+is `hr.rules.forgotten`, see People today). The figures are starting values, **not the law**, so none is a database
 constraint (a rest of 60 minutes can be stored); HR confirms them. One set looser than the value it starts with, which
 follows the Working Environment Act (`SchedulingSettings.looser`), is saved with a warning that stays on the page: only a
 written agreement may allow it (LAW-18). Sanity checks only: ranges and the enumerations. The forgotten clock-out limit is 1 to 168 hours (a
@@ -7664,7 +7667,7 @@ its own matrix area): the ordinary week of a kind of work, over how many weeks i
 longest single week, and what the figures are based on (LAW-17). A person is in one (the person form, Employment) or in
 none, and then has the company's standard week and longest day; `hr.rules.limits_of` gives the limits of one person, the
 one place that knows of both. With hours averaged over several weeks a single week is marked only over the longest single
-week, and the Team overview compares the average over the period, of the weeks with a plan, and says how many they were.
+week, and the Planned hours compares the average over the period, of the weeks with a plan, and says how many they were.
 Three groups are made by migration 0016 (38 h, 36 h, and an inactive averaged one) for HR to confirm; nobody is put in one.
 
 **Shifts** (`/hr/settings/shifts/`, no menu line, reached from the settings page; Shifts is its own matrix area): a name,
@@ -7687,7 +7690,7 @@ The eves are no public holidays and are typed in where the company gives them.
 ### Time & shifts › Shift schedule (`/hr/schedule/`)
 
 A week of the viewer's people as a table: a row per person (their department under the name), a cell per day, the planned
-hours at the end. A cell shows the day's one state (`hr.read.Cell.state`, which the Team overview counts by too): "On leave"
+hours at the end. A cell shows the day's one state (`hr.read.Cell.state`, which the Planned hours counts by too): "On leave"
 on a day of approved leave (over a planned shift or a planned day off, which someone else is to cover), else the shift (its
 code in its tone), "Off" for planned off; then the holiday of the person's site, and
 a "!" with the finding when a rule is broken; it opens the plan of that person and day in a dialog (a plus on an empty cell
@@ -7744,7 +7747,7 @@ copy instead of being written over. Nobody copies their own week.
 
 ### Time & shifts › Leave requests (`/hr/leave/`) and Leave types
 
-**Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Scheduling settings, which lists them and
+**Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Shift planning settings, which lists them and
 links "Manage leave types" beside Shifts and Holidays; a test holds that every hidden menu entry is linked from a
 visible page of its group, `hr/tests/test_leave_types_linked.py`): a name, a code, the days a
 year (empty: no limit) and whether a request needs approval; owner data, none seeded. **Extra leave**
@@ -7811,7 +7814,7 @@ and the decision note are masked in the activity log ("Private text") and in the
 only for holders of Everyone. Approved leave is read over the roster: planning a shift on a day of approved leave is refused, and
 the week shows the cell as on leave. When a person leaves, their later pending requests are cancelled and later plans removed.
 
-### HR dashboard › Today & attendance (`/hr/`) and Time & shifts › Attendance (`/hr/time/attendance/`)
+### People › Office people today (`/hr/`) and Time & shifts › Office attendance records (`/hr/time/attendance/`)
 
 **A punch is a stretch, not a day** (`hr.AttendanceRecord`, `attendance_records`): a clock-in and a clock-out (none while the person
 is in), who made it (`self`: the person clocked in at the server's time, never the browser's; `entered`: a lead typed the time, on
@@ -7876,7 +7879,7 @@ cannot know: who did not clock in, visitors, who helps at another site than the 
 Every opening is a row of the read log (`core_access_events`: who, when, every name or their own people).
 
 **A forgotten clock-out** (owner decision F-095, 2026-11-10; `hr.rules.forgotten`, the one rule): a clock-in still open longer
-than the limit of Scheduling settings (16 hours until HR sets another, never a figure in the code). Nobody knows when the person
+than the limit of Shift planning settings (16 hours until HR sets another, never a figure in the code). Nobody knows when the person
 left, so nothing is assumed in either direction and no hours are invented:
 
 - **The board** gives the person a state of their own, *clock-out forgotten*, whatever their plan or leave, with "Open since …: to
@@ -7935,9 +7938,9 @@ viewer reaches on the Attendance page, a night on the day it began. Breaks are n
 open or forgotten marks the week as incomplete. The last four weeks, or the days asked for (at most 53 weeks), and the same as a
 file for a program or a spreadsheet, a line per person and week. It is not payroll.
 
-### HR dashboard › Organization chart (`/hr/organization/`) and Time & shifts › Team overview (`/hr/overview/`)
+### People › Office organization chart (`/hr/organization/`) and Time & shifts › Office planned hours (`/hr/overview/`)
 
-**Team overview** is the Shift schedule's week as numbers (`hr.read.overview`, built from the same cells and the same scope, so the two pages
+**Planned hours** is the Shift schedule's week as numbers (`hr.read.overview`, built from the same cells and the same scope, so the two pages
 cannot disagree): per person the days working, planned off and on leave, the planned hours and how many minutes they stand above or below
 their ordinary week (the standard week, or their working time group's; a week over it is marked), and per day how many work, are off or are away. It has the week, department and search
 filters and the "n of m" paging of the schedule, needs Read on the Shift schedule, and runs in a fixed number of queries.
@@ -7981,9 +7984,9 @@ person is never lost), and it only narrows the reach the role and the team alrea
 placement and appears in each panel on its own days. The HR administrator (Everyone) reaches the office people in Company and the
 production people in Production, with the same permission.
 
-- **Pages.** Team › Time & attendance: Today & attendance (`/production/team/`, own clock in and out), Shift schedule
+- **Pages.** Team › Time & attendance: Production people today (`/production/team/`, own clock in and out), Shift schedule
   (`/production/team/schedule/`), Leave requests (`/production/team/leave/`, the number beside it is the pending requests the person
-  may decide), Attendance (`/production/team/attendance/`: the same right as Today, so a Today reader has it) and Team overview (shown
+  may decide), Production attendance records (`/production/team/attendance/`: the same right as Today, so a Today reader has it) and Planned hours (shown
   in the menu, and opened, for the people who lead production); Team › People: Team list (`/production/team/people/`) and Organization chart
   (`/production/team/organization/`), both with Read on Employees. Company › HR keeps its pages for the office; its lines that
   Production repeats are not shown to a person whose HR is all in Production (`Entry.show_when`). **The menu and the address bar
@@ -7992,7 +7995,7 @@ production people in Production, with the same permission.
   (`hr/tests/test_menu_access.py` walks every line for every starting role, a lead, an office person and the admin, and
   every address of HR's tabs on both mounts). **A hidden menu line means no access.** The role matrix says it under the
   area: a role gives the right, and the line (and its pages) still depend on the person ("Company · HR · Shift schedule:
-  not for a person whose HR is all in Production", "Production · Team · Team overview: only for a person who leads
+  not for a person whose HR is all in Production", "Production · Team · Production planned hours: only for a person who leads
   production people"; `Entry.show_note`, `core.navigation.notes`). Roles & permissions stay in Company › Administration: roles are company-wide.
 - **How.** `core.crud.Mount` serves a tab a second time under another address and panel: one Resource, one registry entry, the same
   views; the request carries the mount, the tab's `scoped` narrows to it, and every link (`{% url ...|mounted:request %}`), redirect and
@@ -8115,7 +8118,7 @@ from which device, how late) is logged. The server side is built; the push trans
   the most attempts) and a critical configuration alarm says so until the row is back (F6). The staleness thresholds the
   alarms depend on are rule data too (F10): how long a water value counts as fresh per parameter (a worked-out one never
   longer than its oldest input, see Operations › Water chemistry; Setup › Reference data ›
-  Water freshness, seeded with the hours the code held; the conductivity at 25 °C and the hardness by farm 0042, 7 and 14
+  Water value age limits, seeded with the hours the code held; the conductivity at 25 °C and the hardness by farm 0042, 7 and 14
   days; changed, never deleted: farm 0051; a parameter without its row is refused where it is read, so the water step
   fails and its failure is a critical alarm, never a value judged by the code's own hours), the clock tolerance (Platform
   settings) and a sensor channel's
@@ -8366,7 +8369,7 @@ from which device, how late) is logged. The server side is built; the push trans
   the deadbands. Everything is read through the seal: a hidden trial's alarms are in no figure of an outsider's page. The page
   says from when to when it counted, and does not ask for itself again. It does not tell day from night. Three statements count,
   however many years of alarms there are.
-- **A list that asks for itself again** (Alarms here, Live values under Sensors; `core/followed.py`,
+- **A list that asks for itself again** (Alarms here, Live sensor values under Sensors; `core/followed.py`,
   `templates/crud/_followed.html`): `frontend/poll.ts` asks the page's part (`alarms:alarm_list_part`,
   `sensors:live_part`) at the page's own address, its filter and its page included, in the look the page was drawn in, and
   merges the answer by key; in the new look the answer carries the island's new props, and `mount.tsx` draws the island
@@ -8620,15 +8623,15 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Sea-lice limits, Health controls and Mortality limits (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
-  also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
+  use Messages, create = also create channels), Sea-lice limits, Health controls and Mortality limits (read, create, edit, delete), Document library and Knowledge entries (read, create, edit, delete; Edit
+  also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = People today and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
-  right), Activity log (read) and Server (read). Also Water freshness and pH window scales (read, edit), Weight sources, Temperature profiles, Profile
-  assignments, Monitoring boards, Card templates and Card template rules (read, create, edit, delete), Questions for the
+  right), Activity log (read) and Server (read). Also Water value age limits and Monitoring card pH scales (read, edit), Weight sources, Water temperature profiles, Temperature
+  profile assignments, Monitoring boards, Monitoring card templates and Monitoring card rules (read, create, edit, delete), Questions for the
   authority and Loss categories (read, create, edit, delete), Causes of loss (read, edit), Extra leave and Working time groups
   (read, create, edit, delete), Experiments (read, create, edit, delete, Oversee), and the Sensors panel's: Connections,
   Payload formats, Devices, Channels, Channel bindings, Alarm rules and Sensor credentials (read, create, edit, delete),
-  Sensor readings and Alarm events (read) and Dead letters (read, edit).
+  Sensor readings and Sensor alarm events (read) and Sensor messages not stored (read, edit).
   A new tab appears in the matrix by
   adding its line there. The matrix groups the areas where the menu puts their pages (e.g.
   `Production · Setup · Facility structure`); the grouping is not written a second time. Roles and
@@ -9691,12 +9694,23 @@ say the same, and the company's home page too: `farm/tests/test_overview_truth.p
 - **Shell.** The dark rail (240 px; 72 px of icons when collapsed, the toggle and its rule unchanged) with the logo disc
   and the SU/DERRA wordmark and the panel switch under them; the top bar with the breadcrumb, the EN / TR / NB switch
   and the user menu; the page head (h1, a line of status chips, the page's primary action). Below 1024 px the rail is a
-  sheet and a bottom bar holds Meals, Water, Units and Storage (those the person's role opens; the Company and Sensors panels
+  sheet and a bottom bar holds Meals, Water, Units, Storage and Tasks (those the person's role opens; the Company and Sensors panels
   show the overview, the alarms and the pages opened most, `core.navigation.FIRST_PAGES`) and More, which opens the sheet; the console keeps the bar's height free at its end, so a page's last
   line is never under the bar (the browser layout test checks it at 390 and 1023 px).
-- **Rail order.** Daily work first: the overview, Operations (with Feeding, Harvest, Health), Research, Reports,
-  Communication, Team; Setup last and folded (`Section(collapsed=True)` in `config/navigation.py`), open on its own
-  pages and elsewhere as the person left it (`frontend/collapse.ts`, kept in the browser). In the collapsed rail a
+- **The menu** (`config/navigation.py` through `core.navigation.rail`). *Names*: a line says what its page is without the
+  group it stands in ("Feeding records", never "Records"; "Office people" and "Production people"), the same in the menu, the tab, the title, the
+  trail and the role matrix, and no two lines have one name in any language (`core/tests_menu.py`). *Order*: the day's work
+  first (Operations, Feeding, Health, Harvest, the messages, Team), then Research, Reports and Setup. *Parts*: every part with a
+  heading folds (`Workspace` › `Section` › `Group`; a section whose groups all have names, HR, Team, Setup, is one part with
+  their names inside); a part of one line is that line. Administration, Reports and Setup are folded the first time
+  (`collapsed=True`) for a person with fifteen lines or more; everything stays as the person left it, in the cookie `menu`
+  that `frontend/collapse.ts` writes and the server draws by, so nothing opens or shuts after the page is there. The
+  part of the page they are on is always open, the page's line is brought in sight, and a folded part shows what its lines
+  count together. *Search*: the box over the lines (Ctrl+K anywhere, and in More on a phone; `frontend/menufind.ts`) finds
+  the lines of every panel by name, place and the everyday words of `config/menu_words.py` ("dead fish" finds Production
+  units; `RAIL_WORDS`), without their marks, so "olum" finds "Ölüm". Its lines are asked for once, at the first search
+  (`core:menu_lines`, `/ui/menu/`), and are only those the person may open; when they do not come the lines drawn here are searched and it says
+  so. In the collapsed rail a
   link's name stands beside it on hover and on focus. The foot says the company (`COMPANY_NAME` in the environment)
   and the site of the department the person is placed in today, or the farm's site when it has one (`hr.read.rail_foot`,
   `RAIL_FOOT`); "Fish farm" when neither is known.
@@ -9721,7 +9735,8 @@ There is no hand-written JavaScript. The browser code is TypeScript in `frontend
 compiled by `npm run build` into `static/js/`, which is not committed:
 
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
-- `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
+- `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More), the page's line brought in
+  sight and the popup menus; `menufind.ts` the menu's search and `collapse.ts` its folded parts;
 - `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
   focus when its page comes, Escape closes it, and closed the focus is back on its row; what the page says of itself (a
   save, signed out) stands under the head of a panel that lies over the page, at every width, never behind it;
@@ -9762,6 +9777,11 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   a press that ends the typing is the save and no draft starts under it; a press made while a draft is out waits and is
   carried out once if the form still shows what was pressed for, else the form says to look and press again; after a
   lost draft Save asks for the draft first;
+- `keys.ts` the phone's keyboard: how much of the window it takes (`--keys-h`), so a form's buttons stand over it and the box
+  being typed in stands between the bars;
+- `pick.ts` a long list of choices searched by typing, over the select the form posts (by its words without accents, the
+  ones in order of the server's groups); a short one and a form without script keep the browser's own list;
+- `code-box.ts` a scanner's Enter in a code's box goes to the next box;
 - `auth.ts` the show/hide password button;
 - `stale.ts` what a page says when what it shows is old: "Not updated since 14:32" or "Signed out, or no longer available"
   above every polled part without words of its own (a question mark on a menu entry's number), a notice with the way back
@@ -9841,7 +9861,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   polite region, that the cards cannot be read (the placeholder's own words), and the grid's cards that come after it
   say "Updated again." there. The sentences and the state words are the page's (`data-announce-*`, `data-state-*`).
   It also speaks for a list that asks for itself again (`.followed`): what an answer brings in with `data-say`.
-- `designer.ts` the card designer of Reference data › Card templates (the Design tab, `templates/monitoring/widgets/_designer.html`):
+- `designer.ts` the card designer of Reference data › Monitoring card templates (the Design tab, `templates/monitoring/widgets/_designer.html`):
   it edits the form's own layout textarea (without script the layout is edited as text); a palette (click or Enter adds), a
   canvas of the 12 columns under the card's fixed frame band (select; drag to move, the corner handle to resize, one history
   entry per gesture; the arrow keys move, Shift and the arrow keys resize, Delete removes and selects the next, on the
@@ -9923,7 +9943,7 @@ validation and every chemistry judgement; the island draws the finished values i
   (`core/test_world.py`, the one builder, the clock at its `MOMENT`: TT-01's probe with an
   outage and a pH silent for two hours, the channels' state as the ingest writes it, samples, limits, an alarm, a harvest,
   a treatment and a feeding, the fish's NH₃-N and CO₂ limits, each part a function of its own);
-  `monitoring/tests/test_next_pages.py` keeps the monitoring pages the same way (`.build/monitor-pages`, Operations › Monitoring above);
+  `monitoring/tests/test_next_pages.py` keeps the monitoring pages the same way (`.build/monitor-pages`, Operations › Monitoring screen above);
   `npm run test:pages` (`frontend/test/*.pages.ts`) then mounts the built islands on them under the product's policy
   (CSP, axe, 4.5:1, no sideways scroll at 1440 and 390 px). CI runs it in the Django job right after the suite (a run
   with labels makes the props too) and keeps its screenshots as the artifact `island-pages-shots`; missing props fail
@@ -9936,27 +9956,35 @@ validation and every chemistry judgement; the island draws the finished values i
 The design console of 2026-11-23 (`F:\dev\balik-notes\design-in`; docs/design/system/README.md, The new look) is
 previewed on every page behind `?ui=next`: `core/ui.py` keeps it in a cookie (`ui`) until `?ui=classic`, and
 `app_base.html` writes `data-ui="next"` on `<html>`. The same markup is drawn square and hairline-framed with Barlow
-headings (the `look` block of tokens.json, ds.css and app.css under `[data-ui="next"]`), with the status strip in the
+headings (the `look` block of tokens.json, ds.css and app.css under `[data-ui="next"]`), with the line of state in the
 top bar, the trail "Panel › Group › Page" from the menu registry (`core.navigation.page_place`; a page outside the menu keeps
 its own eyebrow) and the menu group over the page title. The classic look stays the default until the owner switches,
 on Fjord when no theme is chosen; the new look opens on Industry (`core/theme.py`). The user menu has the way between
 them, either way: "Switch to the new look" in the classic look, "Back to the classic look" in the new one, each the same
 page with its query kept and its `ui=` replaced (`core.ui.switch_url`, `{% look_switch %}`: `?mode=big` becomes
 `?mode=big&ui=next`); the middleware keeps the choice in its cookie. A page whose address carries more than its state gives
-its own query as `look_query` (Operations › Monitoring: `Params.canonical`, never the full page's `full=1`), so its shell
+its own query as `look_query` (Operations › Monitoring screen: `Params.canonical`, never the full page's `full=1`), so its shell
 and its full page lead to one address. Held by `core/tests_ui_look.py` and, on pages the
 server drew in each look, at 390 and 1440 px by keyboard, `frontend/test/look-switch.pages.ts` (the menu's theme row
 wraps within the menu, so no page scrolls sideways with the menu open).
 
-The status strip: what needs a look, the people on site (`hr.read.muster`) and the company's clock, each only for who may
-see it.
+**The line of state** (`core.ui.strip`, `templates/core/_strip.html`): in the top bar of every page and on every width, whether
+the alarms are checked and sent, what needs a look, the people on site (`hr.read.muster`) and the company's clock. One line,
+never two.
+- **Whether the alarms can be trusted** stands first, for everybody who is signed in, whatever they may read: "Alarms are NOT
+  being checked", "Part of the alarms is NOT checked", "Alarm notifications are NOT sent", "3 critical notifications NOT
+  delivered" (critical), "Alarms are not sent to anyone" (a warning: no transport is connected yet). `alarms.watch.Watch` is the
+  one writer of it (`short` beside the whole sentence `said`), kept for `ATTENTION_CACHE_SECONDS`. It leads to Alarms, or for a person
+  who may not open it to `/alarms/state/` (`alarms.views.alarm_state`), which says the whole sentence and what to do until it is
+  right. Because the line says it, no page says it again in its body: only the Alarms page, which has the whole account,
+  and the monitoring wall, which has no top bar. `core.tests_control.NOTICES` and `core.pagesays` (`SAID_AT_THE_TOP`) hold it.
 - **What needs a look** is `alarms.read.attention(now=None, site=None)`, with `attention_all()` (the farm and every site from
   one reading, for a page that shows both) and `attention_by_site()`: the open alarms and every
   stocked unit on the monitoring cards' own ladder, rungs 1 to 4, by the one rule the cards apply
   (`monitoring.read.upper_state` over `water_rungs`, which `_ladder` calls too): critical, warning (from the water, the
   stock over capacity, or an estimate that says weigh now), blind (an old or missing temperature or oxygen, no point at
   all, live values not read), unjudged (no limit for the fish). The strip and the cards never disagree: a card that says
-  Over capacity or Weigh now is a unit with a warning on the strip too. The strip says every count, none hidden behind
+  Over capacity or Weigh now is a unit with a warning on the strip too. The line says every count, none hidden behind
   another ("1 open alarm · 3 units critical · 2 units with no recent data"; the words are `core.ui.attention_words`, the
   one wording of an Attention, with `core.ui.attention_said` its text-only form for the Overview), and "No open alarms" only when nothing is open and every stocked unit is OK or a note. A
   unit whose water or feeding cannot be read is read on its own, as the engine reads it, and a unit whose state cannot be
@@ -9967,7 +9995,7 @@ see it.
   after up to 15 s plus the poll's 30 s (the engine's own alarm has an on-delay of the same order). One reader for the
   strip, an overview's open-alarms figure and a site's count.
 - **Where it leads**: each count to the page that lists what it counts. The open alarms to the Alarms page; the units to
-  Operations › Monitoring (every stocked unit, the ones that need a look in its band first; it has no filter by state),
+  Operations › Monitoring screen (every stocked unit, the ones that need a look in its band first; it has no filter by state),
   as plain words for a person who may not open Monitoring. With both, one link each in the same item ("1 open alarm" ·
   "1 unit critical"). The Alarms page says, from the same reading, "On the Monitoring screen: 1 unit critical." and, for the units whose
   water is critical or past a warning (what the engine raises a water alarm for) with no open water alarm at their own
@@ -9975,13 +10003,20 @@ see it.
   blind, no limit, over capacity or weigh now), with a link to Monitoring (`alarms.views.units_note`), so a red strip
   never leads to an empty
   page (on a server where the alarm engine is not running, the cards' state is there before any alarm).
-- **Polled whole** (`core:ui_strip`, every 30 s): the clock and the muster count never stand still beside a live alarm
-  count. The page draws it with "Reading the alarms…" (the reader looks at every unit's water, so the page never waits
-  for it). It is asked for only while it is drawn (`data-poll-if-shown`: it is hidden under 1100 px), and is marked "Not
-  updated: the alarms cannot be read" after ONE failed answer (`data-poll-stale-after="1"`), never an old "No open alarms"
-  unmarked. A rise of its alarms is said in a live region beside it (`frontend/strip.ts`; a critical one assertively), never
-  the item every 30 s (`frontend/test/strip.browser.test.ts`). In the top bar it gives way before the language switch and the person's menu: its alarms item wraps onto a
-  second line, never cut and never pushing them past the window (found by the monitoring page test at 1440 px).
+- **Drawn with the page, then asked for** (`core:ui_strip`, every 30 s): the page has the last reading kept (`kept()` of
+  `alarms.read` and `alarms.watch`: at most 15 s old, never worked out for it, so no page waits), or "Reading the alarms…" when there is
+  none. An answer that says the same leaves the line as it is, with the focus on it (`data-poll-merge`, `frontend/poll.ts`). It
+  is marked "Not updated: the alarms cannot be read" after ONE failed answer (`data-poll-stale-after="1"`), never an old "No open
+  alarms" unmarked. A rise, and a word that the alarms are not checked or sent, is said in a live region (`frontend/strip.ts`; a
+  critical one assertively), never the line every 30 s.
+- **What gives way.** Under 1600 px the people on site, when the alarms are not in order; under 1440 px the person's name (the
+  initials stay); under 1280 px the words get short ("3 critical") and the clock goes; under 1024 px the language switch stands in the person's
+  menu. The trail beside it shortens first: its panel and group are whole or not there, never a letter each. Under 768 px the line is a row of
+  its own under the bar, 44 px high, and stays in sight when the page is scrolled. The clock names its zone where it is not the
+  reader's own. No count of the alarms or of the critical units is cut at any width, in the three languages
+  (`frontend/test/strip.browser.test.ts`, at fifteen widths).
+- **Red once.** The worst of the line is filled; a second critical one beside it is red on its tint, and a page head's own critical
+  chip is red words.
 
 Pages drawn by an island in the new look (the classic page is behind `?ui=classic`):
 
@@ -10066,18 +10101,52 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   with `core.listprops` helpers; `listprops.title` and `edit_delete` give the usual name link and Edit and Delete) and
   `list_filters` (selects and day boxes from the values `filter_list` returns); a tab without `list_rows` keeps its
   classic list in the new look. A row's title and its actions open the record's own page (the record form island), never
-  the classic dialog. A row's actions stay at the table frame's right edge while a wide table scrolls; under 640 px they
-  scroll with their row, so labelled actions never cover a row's name on a phone (ds.css, Table;
-  `frontend/test/listactions.browser.test.ts`). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
+  the classic dialog. What every list does alike is below (How a list reads). Drawn now: the HR lists (Team, Departments, Attendance, Leave requests, Shifts, Holidays, Leave
   types, Extra leave, Working time groups), under both mounts; Production's Recurring tasks (the Tasks page's views as its link tabs), Questions for the
   authority and Experiments (its three views; the rows are the ones the list view read, so an experiment the classic
-  list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Library, Knowledge
+  list does not show is not shown, and no field of it the classic list leaves out), and Roles, Users, Document library, Knowledge
   entries and the three alarm settings lists (below). Held: `hr/tests/test_list_next.py` (each list against its classic page on the test world in
   three languages; the search, the filters and the pager are the address's); `frontend/islands/ui/ui.test.tsx` (the
   markup); `frontend/test/listpage.browser.test.ts` (the GET form sends what the server reads; CSP and axe in every theme
   at 1440 and 390) and `listpages.browser.test.ts` (every recorded list in three languages at both widths).
-- **HR's own pages** (behind `?ui=next`; the classic pages stay as they are). Today & attendance, Team overview and
-  Scheduling settings are drawn by the server with the design system's classes (`hr/today_next.html`,
+- **How a list reads** (the new look; one rule for the island's lists and for those the server draws). A list is read at a glance and
+  asked for the rest:
+  - **A cell is a value and one line under it** (`listprops.cell`). The items that do not fit the line (or those past `keep`), a
+    text longer than 80 characters past its start, and `more` (how a water value was worked out) stand in the **row's own
+    fold-out** ("Details": a button with `aria-expanded`, by press and by key), each under its column's name; on paper every
+    fold-out is open. A column that only says how a figure came about is `column(..., folded=True)`: it stands in the fold-out,
+    unless one of its cells has something to be seen at once. **What must not be missed is never folded**: it is a `chip`, one
+    of `chips` or the `alert`, in a kind of `AT_ONCE` (critical, warning, stale, hold), never an item of `sub`.
+  - **Widths go by what the columns hold**: the two columns with the longest words get the room (`wide` says otherwise), figures
+    never wrap, a unit stands in the head. At 1280 px no list's last columns lie under its actions; a table wider than its
+    frame scrolls in it, its actions at the frame's right edge (under 900 px they stand in the row's card).
+  - **On a phone a card has its name and four values**, or those the list names (`column(..., phone=)`), and whatever is in
+    `AT_ONCE`; the others open with the same "Details".
+  - **A row's actions**: the one that comes next with its word (`labelled`), every other in one menu with words (`word`), what
+    deletes or voids last and apart (`ui/Menu.tsx`, `templates/ui/_menu.html`, `frontend/menu.ts`: the browser's own popover,
+    so no frame cuts it).
+  - **The toolbar is one line** (`listprops.bar`): the search, the two or three filters used most (`often` of a `choice`, `day`
+    or `check`; a list that names none has all of them up to two, else its first two choices), the others behind "Filters
+    (n)". What is in force stands under it as chips, each the link to the same address without it, and "Clear". The address
+    stays the only state. `frontend/filters.ts` sends a choice made by hand at once; one made by key waits for Enter or Apply,
+    for the arrow keys go through the choices. The main action is in the page's head.
+  - **How many there are, and how many are filtered away** (`listprops.counted`): a list narrowed by its own default says so too.
+    Both are counted among what the person may reach (`Resource.counted`), so no figure tells of a record hidden from them.
+  - **Sorting** (`core.query.Sorting`): `?sort=name`, `?sort=-name`, by the columns `Resource.list_sorts` names ({column: a
+    field's path, an expression, several in a tuple}) and no others; a page that is no tab makes its own `Sorting`. Rows that
+    tie keep the list's own order, rows without the value come last either way, a field of choices goes by the order of its
+    choices, and a day withheld from the reader (`core.sealing.withheld_days`) is sorted as none, or its place would tell it.
+    The head is a link with `aria-sort`; on a phone, whose cards have no heads, it is a choice among the filters. A list whose
+    order has a meaning (a tree, a ladder of limits) names none.
+  - **The heads stay in sight** down a long list whose table fits its frame (`frontend/scrolls.ts`, `data-fits`).
+  - **A list the server draws** (Tasks, Reports, Storage, the activity log) has the same by tags
+    (`core/templatetags/folded.py`): `{% list_bar %}` around its form, `{% sort_head %}` for a head, `{% row_actions %}` in the
+    row's last cell, and `data-more` on its table with `data-later` on the heads a phone's card leaves for later
+    (`frontend/cards.ts`).
+  Held by `core/tests_lists.py` (every tab sorted by every column it names; the cells, the counts, the toolbar and the server's
+  tags), `frontend/test/lists.browser.test.ts` (by hand, by key, on a phone, on paper) and `frontend/islands/ui/ui.test.tsx`.
+- **HR's own pages** (behind `?ui=next`; the classic pages stay as they are). People today, Planned hours and
+  Shift planning settings are drawn by the server with the design system's classes (`hr/today_next.html`,
   `_board_next.html`, `overview_next.html`, `settings_next.html`; a tab whose list is not a table names its page in
   `Resource.list_template_next`), so the one poll (`frontend/poll.ts`) draws Today's board again in the look the page
   is in. The people planned today are a stacked bar of the board's own tiles (`core/stack.py`, `templates/ui/_stack.html`
@@ -10118,9 +10187,9 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   conversation opening at its end; three languages, 1440 and 390).
 - **The Sensors pages** (Charts aside): every Sensors tab's list on the shared list page (Connections, Payload formats,
   Devices, Channels, Credentials, Bindings, Alarm rules; their rows in `sensors/lists.py`, each tab's `list_rows`), and
-  Live values, Dead letters and Alarm events on the same island, their props made by `sensors/pages.py` from the rows
+  Live sensor values, Sensor messages not stored and Sensor alarm events on the same island, their props made by `sensors/pages.py` from the rows
   their own views read (the same page and filters as the classic page; the tabs' pager wording). A device marked
-  simulated says "Simulated" (the design's mark; its values are stored marked and used nowhere). Live values is one table
+  simulated says "Simulated" (the design's mark; its values are stored marked and used nowhere). Live sensor values is one table
   per device (the list page's `groups`, `listprops.group`): its head the device's code and name, Simulated, its site and
   its number of channels; a channel's line is its "#number". A stale live value keeps
   its "Stale" chip and its row the warning edge, never "Fresh". Resolve (a dead letter) and Acknowledge (an alarm event
@@ -10145,15 +10214,15 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
 - **Production › Overview** (`config.views.production_home`; `templates/production_home_next.html`, island `production`,
   `frontend/islands/pages/Production.tsx`): the design's layout over the very context the classic page is drawn from
   (`config/production_props.py`): "Today on the farm" as tiles (stock, feed, the water's critical and warning points,
-  tasks, reports due, each with its source and time), Needs attention (each row its status chip, what and where, its
+  tasks, reports due; the records they are read from and when behind "How it is worked out" under them), Needs attention (each row its status chip, what and where, its
   water values in their status's chip with origin and age, a stale one that was critical or a warning said so, a unit
   with fish whose oxygen has no fresh value saying why, a unit with no point of its own placed on its department and
   site, and the way to its page), The farm (structure, systems by status, units by kind), Reports due and "Production team today", the
   HR board's bar (`config.views.team_today`, `core/stack`; the tiles add up to the people planned today) with the muster
   count and the late ones. What the design adds from real sources: the fish card's batch count
   (`farm.stock.views.overview`), the units under a medicine withdrawal today in Needs attention (hold chip, each batch's
-  "harvest from", a link to the unit's drawer) and the team bar. The head (status chips, Record water sample) is the
-  classic page's. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
+  "harvest from", a link to the unit's drawer) and the team bar. What is abnormal is said by its tile and its row, and not once more by
+  chips in the head. **Every figure opens the rows it counted**: the water tiles the points of that status (Water chemistry
   `?status=critical`, `?status=warning`, by what was measured at the point itself, `PointWater.point_status`, as the page
   counts them), the task tiles `?due=`, a status of the systems the systems with it (`?status=`), a kind its units, the
   sums the list that adds up to them. `farm/tests/test_overview_tiles.py` walks every tile of both looks and counts the
@@ -10221,7 +10290,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
     Delete and Edit stand in the page's head and open their own pages. The read pages of their own use the same tags: an
     alarm (its facts with Acknowledge and Snooze, and its history, under the page's safety lines), a document's text (a
     plate a page, in the prose measure) and Platform settings (a facts page, Edit the settings in the head).
-  - **Lists on the shared list page**: Roles, Users, Library, Knowledge entries, Alarm recipients, Alarm severity rules
+  - **Lists on the shared list page**: Roles, Users, Document library, Knowledge entries, Alarm recipients, Alarm severity rules
     and Alarm deadbands by their tabs' `list_rows` and `list_filters`, with the classic lists' search placeholders and
     empty texts; Alarms and Alarm snoozes from `alarms/pages.py`, the Database overview from `core/dbview.py`
     (`overview_props`, a plate per section of the application). A person's invitation is one sentence for both looks
@@ -10376,7 +10445,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   a grid of cards of one size, its head the site's name, code and status chip, its facts Type, Location, Area and
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
-  species, the list page's `groups`), Water freshness, Medicines, Handling rules, Card templates (Copy a post), Card
+  species, the list page's `groups`), Water value age limits, Medicines, Handling rules, Monitoring card templates (Copy a post), Card
   template rules, pH window scales, Sea-lice limits, Health controls, Mortality limits, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
@@ -10428,10 +10497,7 @@ log in the same transaction, an outdated `version` is refused, models with soft 
 rather than erased, and forms and confirmations open in a dialog (`templates/modal_base.html`) or,
 opened directly, as a page. The menu is data (`config/navigation.py`: panels, main headings, groups,
 entries) and shows each entry only to people allowed to read it; an entry can carry a number (a `Badge`, the
-unread messages) that the page polls. Production's menu has, in this order, **Operations** (the daily production records, with Feeding, Harvest and Health),
-**Research** (Experiments), **Reports** (Regulatory reports), **Communication** (Messages), **Team** and, last and folded,
-**Setup** (the farm's structure under Facility structure, the reference lists the production side picks from under Reference
-data, the slaughter facilities under Harvest and logistics, and the suppliers under Purchasing). The source calls the
+unread messages) that the page polls. Its names, order, folded parts and search are described under Look and themes, The menu. The source calls the
 reference lists "Records"; this console does not, because Operations holds the daily records. The menu is the one place that says
 where a page sits: the role matrix and the small heading above a tab's title follow it
 (`core.navigation.place`). There are no built-in roles: the platform admin creates roles
@@ -10629,7 +10695,25 @@ What one tab needed and the next ones will too lives in `core/`:
   (`EntryKey.note` / `record_of`, cross review F7): one mechanism. A key that already stands for a record of another
   kind (tampering, a broken client) is refused with a reason on the form, never a server error (F7c).
 - `Output` (`core/widgets.py`): a value the form shows but nobody types (a unit's volume), on a
-  disabled field so a posted value is never read.
+  disabled field so a posted value is never read. `CODE`: the attributes of a box for a code read off a bag or a plate (a lot,
+  a serial number), where a scanner's Enter goes to the next box instead of saving (`frontend/code-box.ts`).
+- **How a form asks** is said in the form's class and worked out on the server (`core/asking.py`), the same for the
+  islands' payload and the server's own field template (`{% asked field as ask %}`); the browser draws what it is told:
+  - `rare = (names)`: what is asked now and then. It stands folded as "More", last in its group, with the names of what is
+    in it and any value it starts with, and is open as soon as one is filled in or wrong. `Fieldset(…, rare=True)` folds a whole group under
+    its own name. What must be answered is never in it unless it starts with a value (`core/tests_asking.py`, every form);
+  - a unit at the end of a figure's name ("Feed given (kg)") stands in its box; a screen reader hears the whole name;
+  - of a long help the first sentence stands under the box and the rest behind "More about this". What is so of this record
+    (`asking.remark(form, name, text)`: what the day has already, what is left of a leave) and what a tick means are never behind it;
+  - "optional" is said of every box that may stay empty, once over a group of them; a list of four choices at most that must be
+    answered is drawn as buttons;
+  - what is usual is filled in and said under the box: `asking.suggest(form, name, value)` ("As last time": the feed a unit had last; not where two kinds of fish live in one unit, as the feed says whose it is),
+    `mine = 'site'` (the person's own site, else the only one), `again = (names)` (what the next new record keeps of the one just
+    made, with "Create and add another" beside Create). Never for a figure somebody measures, counts or weighs;
+  - a refused form says over it how many things are to be put right, with a press to each box.
+- **From unit to unit** (`farm/onward.py`): the dialogs of one unit's dead fish, weight, meal and water sample offer "Save, then N-06", the
+  next unit with fish on the site as the list of units stands; the last one offers nothing. A round opened without a site
+  opens at the person's own (`farm/rounds.py`).
 - `core/formpayload.py`: a form as the JSON a new page's island draws (`?ui=next`). It is what Django's own renderer is
   handed for the old page (the bound field's label, help, required, errors; the widget's formatted value, attributes with
   the server's bounds, options), projected to JSON, so the server stays the only validator and the island posts the same
@@ -10744,26 +10828,53 @@ shows the current tab, the charts' text size):
 - **A field keeps its distance from what follows it**, in both looks: a grid of fields gives it (`.form-grid`, `.ui-form-grid`), a
   field that stands in its form or a notice itself has it as its own margin. Without it a label is read as the box's above it.
   `frontend/test/fieldgap.browser.test.ts` reads from the templates what a field stands in and measures each, a new one too.
-- **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
-  on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
+- **On a phone a list's row is a card** (under 900 px: a tablet held upright too, and an office screen at 200 %; the rows of a form
+  under 640 px): its name, then each value under its column's name, two on a line (four from 640 px), its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
   columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`
   sets it on every `.data-table` and `.ui-table` a template writes, the parts that come later included, and takes the names
   from the table's own heads; the islands' `ui/Table.tsx` says it itself. A table that is **read across** (a week's days,
   a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
   table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
   `frontend/test/cards.browser.test.ts` holds it.
-- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction shows two lines
-  with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
+- **What a page tells** has four places, and nothing else stands over the work (new look; `core/listprops.py` for the islands,
+  `core/templatetags/readpage.py` for a server template, the same markup in `frontend/islands/ui/Notices.tsx`, `How.tsx` and
+  `templates/ui/_notices.html`, `_how.html`):
+  - **A notice** (`L.notice(key, tone, text, link, more, items, detail)`, `{% notices list %}`) is what needs a person today, critical or
+    warning and no other tone: one sentence and the link that leads to doing something about it. What it is about stands in the
+    notice itself behind "Which (2)", a further sentence behind "Why". `L.over` puts the worst first and leaves two in sight; the
+    others stand behind "3 more warnings" in the same place. **A critical one never goes behind that button.** What only an
+    administrator can do something about goes through `L.at_the_server`: the link to the Server page for who may open it, "Tell an
+    administrator." to anybody else; a command stands on the Server page or here, never on a farm's page.
+  - **How it is worked out** (`L.column(help=)` for what a column means, `L.how(text, title)` for the rest, `L.explained`;
+    `{% how name|titled:words %}`) is one closed `<details>` at the foot of the table, the plate or the tiles it explains, and a "?"
+    beside the column's name on the desk. What explains no figure (`figures=False`) is called "About this page". The browser's
+    own search finds the words and opens them, a screen reader and the keyboard know the button, and paper has all of it.
+  - **The foot** (`L.foot(text, (href, label))`) is the way to a file or another page; **a line** (`lines`) says how many or of which days.
+  - **Nothing here, not loaded, not drawn** each say in one sentence what it is, with the one button that does something about
+    it (`templates/ui/_empty.html`, `listprops.empty`). An island that is not drawn says so in its own place, where "Loading…" used
+    to stand for good: `{% island %}` writes `templates/ui/_lost.html` beside it, hidden, with "Try again" and what can still be
+    done without it (`L.ways_left`: the list's Add and the links of its foot). The sheet alone shows it after 15 s when no
+    script came (`ui-lost`, as the Monitoring page's watchdog); `frontend/stale.ts` at once when the page is loaded and the
+    island's file did not come; and the one boundary of the islands (`frontend/islands/ui/Boundary.tsx`, put round every island
+    by `mount`) when something in it cannot be drawn, a row its component cannot read. A list that follows is tried again with its
+    next answer. A second boundary stands round a list's or a form's charts, so the list stays when only the charts' file is
+    missing (`frontend/test/said.browser.test.ts`).
+
+  A tile says its name, its figure and at most one short line; where the figures come from stands once behind "How it is worked
+  out" under them. `core/tests_said.py` holds the shapes, and that no notice of the program is longer than a short sentence or two;
+  `frontend/test/said.browser.test.ts` holds the keyboard, the finger, the search and the paper.
+- **On a phone a list's filters stand behind one button** (under 640 px, both looks), and a long introduction a template still
+  writes (`{% folded_intro %}`) shows two lines with "Read it all": Tasks' first row stood under seven filters, more than a screen down. The button says how many filters
   are in force (`Filters (2)`); it stands open when the address sets one, so a filtered list never looks like the whole list,
   and while it is closed those in force stand beside it in words, a period the page sets by itself among them. The search and
   the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
   a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
+  A list of the new look has its own toolbar (How a list reads): chips in place of the words, and `{% list_bar %}` around a form;
+  it is one line from 900 px, the search and the button below, as its rows are cards there.
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
   keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
-  from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a
-  warning never is, nor what says a state of today (`whole` in `listprops.notice`). `frontend/test/filters.browser.test.ts`
-  holds both.
+  from 240 characters; a warning never is. `frontend/test/filters.browser.test.ts` holds both.
 - **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
   What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
   values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
@@ -10816,7 +10927,8 @@ withdrawal's advice, a long note cut by the list). The list's title opens it for
 and the form has "View" beside its buttons for who may. It is made from the tab's own form (`core/readable.py`), so a
 field a form gets is on it the same day and there is no second list of fields: the inner tabs are its parts, each field
 is its label and its stored value in the form's words, the row lists are tables, and the latest 20 changes stand below
-(`core.audit.about`, the seal's rules kept). An empty value is said ("–"), never left out. A private field
+(`core.audit.about`, the seal's rules kept). An empty value is said ("–"); with four or more of them the page offers "Leave out the empty ones", a press of the person's
+own, never the page's (`readable.empties`; paper follows what is shown). A private field
 (`private_fields`) says "Private text", as in the log, unless the tab names it in `read_private`: a site's and a
 supplier's contacts are there to be called, so their phone and e-mail are shown, as links that call and write. A tab
 says what else it needs: `read_first` (the part that stands first: a site's Contact), `read_words(obj)` (a value the form
@@ -10847,6 +10959,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 2. The form on `TabbedForm` and the `Resource`, each in its own module (`farm/forms/<tab>.py`,
    `farm/resources/<tab>.py`, the model in `farm/models/<tab>.py`); the URLs and the admin follow from
    the registered resource and the model, nothing to add by hand.
+   Put the questions in the order a person knows the answers, name what is seldom asked in `rare`, what the next new one
+   keeps in `again`, and its site field in `mine` (Shared form parts, How a form asks).
    A form that names `copied` fields gives the tab a **Copy** (`Resource.copies`): the New form filled in from a record
    (`?copy=<id>`), saved by the same create. Name only what the record is, never what happened to it, and say on the form
    what is to be looked at again (Tanks, ponds & cages).
@@ -10855,10 +10969,12 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
    page draws has its rule in `static/css/components.css`, never in one page's own sheet (`core/tests_page_sheets.py`).
    A list that opens on a part of its records (Leave on those waiting, Attendance on the last days) says so with `all_at`,
    the query that shows them all: its empty part then never reads "No leave requests yet" (`Resource.filtered_out`).
+   The list says what it is sorted by (`list_sorts`), gives its filters in the order of their use, and words each cell as one
+   value and one line (How a list reads).
 3. **The permission matrix**: the area in `config/access.py`, so a role can be given it.
 4. **The menu entry** in `config/navigation.py`, in the right panel, under the right main heading
    (Setup for structure and reference lists, Operations for daily records) and group, with the read
-   permission. The role matrix and the page heading take their grouping from it.
+   permission, under a name that says what it is alone, and its everyday words in `config/menu_words.py`. The role matrix and the page heading take their grouping from it.
 5. Tests that create, read, edit and delete through the pages and check the stored rows, the
    validation and link rules, the delete plan, the activity-log rows and the permissions. **What the log compares**
    (`Resource.snapshot`) is every column the form saves: the default derives it from the form, and a tab that
@@ -11222,9 +11338,9 @@ runs the server:
 | `/suppliers/` | Purchasing › Suppliers; `<id>/contacts/` saves a supplier's contact persons |
 | `/operations/units/` | Operations › Production units; `?unit=<id>` opens a unit's drawer |
 | `/monitoring-boards/` | Setup › Facility structure › Monitoring boards: the named wall screens, each with its Units tab |
-| `/card-templates/`, `/card-templates/<id>/copy/` (POST), `/card-templates/preview/` (POST JSON) | Setup › Reference data › Card templates: the designer, Copy, the designer's preview |
+| `/card-templates/`, `/card-templates/<id>/copy/` (POST), `/card-templates/preview/` (POST JSON) | Setup › Reference data › Monitoring card templates: the designer, Copy, the designer's preview |
 | `/card-template-rules/` | Setup › Reference data › Card template rules |
-| `/operations/monitoring/` | Operations › Monitoring: a live card per unit, drawn with its card template (`?mode=simple|detailed` picks a built-in for a page without a board); `?wall=1`, `?site=`, `?department=`, `?system=`, `?kind=`, `?occupancy=stocked\|empty\|all`, `?mode=detailed`, `?flip=<id,id>`, `?units=<id,id>`, `?q=`. The page is the shell (its cards come with the grid's first poll); `?full=1` draws them in the page |
+| `/operations/monitoring/` | Operations › Monitoring screen: a live card per unit, drawn with its card template (`?mode=simple|detailed` picks a built-in for a page without a board); `?wall=1`, `?site=`, `?department=`, `?system=`, `?kind=`, `?occupancy=stocked\|empty\|all`, `?mode=detailed`, `?flip=<id,id>`, `?units=<id,id>`, `?q=`. The page is the shell (its cards come with the grid's first poll); `?full=1` draws them in the page |
 | `/operations/monitoring/cards/` | The grid's children for the same address; `&after=<token>` answers 204 while nothing changed, `X-Poll-Next` is the next address |
 | `/operations/units/round/` | The mortality round: the day's dead of a site, a production department or a system on one page |
 | `/operations/units/new-batch/` | A new batch (`?unit=<id>` chooses the unit) |
@@ -11235,11 +11351,11 @@ runs the server:
 | `/operations/units/<id>/feeding/` | Records a feeding of a unit (`?next=` goes back to the page it came from) |
 | `/operations/feeding/board/` | Operations › Feeding › Meal board |
 | `/operations/feeding/board/round/` | The feeding round: what was fed in the units of a site, a production department or a system on one page |
-| `/operations/feeding/` | Operations › Feeding › Records: the feeding records, `?format=csv`, `excel` as a file; `?view=days` by unit and day |
+| `/operations/feeding/` | Operations › Feeding › Feeding records: the feeding records, `?format=csv`, `excel` as a file; `?view=days` by unit and day |
 | `/operations/feeding/new/` | Record feeding from the list: the units with fish |
 | `/operations/units/<id>/feeding/?meal=next` | Record meal from the Meal board: the next meal filled in |
-| `/operations/feeding/protocols/` | Operations › Feeding › Protocols; `<id>/table/` saves a protocol's feeding table, `<id>/duplicate/` copies it |
-| `/operations/feeding/assignments/` | Operations › Feeding › Assignments |
+| `/operations/feeding/protocols/` | Setup › Feeding rules › Feeding protocols; `<id>/table/` saves a protocol's feeding table, `<id>/duplicate/` copies it |
+| `/operations/feeding/assignments/` | Setup › Feeding rules › Feeding protocol assignments |
 | `/operations/feeding/void/<id>/` | Voids a feeding |
 | `/operations/feed-plan/` | Operations › Feeding › Feed plan: until when the feed in stock lasts, and what to order by which day |
 | `/sampling-points/` | Setup › Facility structure › Sampling points: the points of the units, loops and equipment; `?unit=<id>`, `?system=<id>` or `?equipment=<id>` one owner's, filters by site, owner and kind |
@@ -11251,15 +11367,15 @@ runs the server:
 | `/operations/water/record/` | Record a water sample (`?unit=<id>`, `?system=<id>` or `?equipment=<id>` offers that owner's points with its middle one chosen; `?point=<id>` names one) |
 | `/operations/water/round/` | A water round: the middle points of the units and loops of a site, production department or system (`include=` adds other kinds of point, or the equipment's) |
 | `/operations/water/void/<id>/` | Voids a water sample |
-| `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
+| `/operations/harvests/` | Operations › Harvest › Harvests: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
 | `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file, `?format=excel` for a spreadsheet |
 | `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/equipment-types/` | Setup › Reference data › Equipment types: the kinds of equipment and their technical fields, read only |
-| `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |
-| `/operations/feeding/profile-assignments/` | Operations › Feeding › Profile assignments: which profile applies to which fish from which day |
+| `/operations/feeding/temperature-profiles/` | Setup › Feeding rules › Water temperature profiles: the water temperature over the fish's weight, per species |
+| `/operations/feeding/profile-assignments/` | Setup › Feeding rules › Temperature profile assignments: which profile applies to which fish from which day |
 | `/operations/units/<id>/harvest/?plan=<id>` | A harvest (or `transfer/`, a transfer) recorded from its plan; `next=` goes back to the plan |
 | `/slaughter-facilities/` | Harvest and logistics › Slaughter facilities |
 | `/handling-rules/` | Reference data › Handling rules |
@@ -11272,7 +11388,7 @@ runs the server:
 | `/lice-limits/` | Reference data › Sea-lice limits |
 | `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
 | `/mortality-limits/` | Reference data › Mortality limits: from which share of dead fish mortality is raised and critical |
-| `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water freshness |
+| `/water-limits/`, `/water-freshness/` | Reference data › Water limits and Water value age limits |
 | `/ph-window-scales/` | Reference data › pH window scales |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |
 | `/operations/storage/` | Operations › Storage; `?tab=stock`, `movements` or `counts` |
@@ -11299,7 +11415,7 @@ runs the server:
 | `/messages/<id>/rename/` | Rename a channel (its owners) |
 | `/messages/<id>/leave/`, `/messages/<id>/messages/<message>/delete/` | Leave a channel; delete one's own message |
 | `/messages/list/`, `/messages/<id>/title/`, `/messages/unread/` | Fragments the page polls: the list of conversations, the name over an open channel, the menu's unread number |
-| `/knowledge/library/` | Knowledge › Library (`?q=` searches, `topic`, `species`, `year` filter) |
+| `/knowledge/library/` | Knowledge › Document library (`?q=` searches, `topic`, `species`, `year` filter) |
 | `/knowledge/library/<id>/view/` | A document's read page (`?q=` shows the pages where the words are) |
 | `/knowledge/library/<id>/file/` | A document's PDF, to people who may read the library (`?download` as an attachment) |
 | `/knowledge/library/<id>/text/` | The text read from a document's PDF, page by page |
@@ -11310,6 +11426,7 @@ runs the server:
 | `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
 | `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too, `?state=most` counts what opens most); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
+| `/alarms/state/` | Whether the alarms are checked and sent, for a person who may not open Alarms (where the line of state leads them) |
 | `/alarms/snoozes/` | Alarms › Alarm snoozes: who snoozed which alarm, until when and why |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
@@ -11368,7 +11485,7 @@ runs the server:
 | `tasks/` | Tasks and recurring tasks: models (`models.py`), the place as a choice (`places.py`), the one write path and the planned tasks (`services.py`), overdue and the views on read (`read.py`), the tabs (`resources.py`, `forms.py`), the drawer's actions and the overview tiles (`views.py`), `manage.py generate_tasks`, `templates/tasks/`, `static/css/tasks.css` |
 | `experiments/` | Experiments (its own app, reading the farm): the design, the placements and the team (`models.py`), the endpoints (`variables.py`), the tab, its design view and its team list (`resources.py`, `forms.py`), what is wrong with a design (`design.py`), the seeded deal (`allocation.py`), the reads that every figure goes through and the deviations (`read.py`), the check of every started experiment (`integrity.py`, `manage.py check_experiments`), the write path of the design and the places (`services.py`), the constraints and composite keys (`migrations/0001_initial.py`), the triggers that freeze a started design (`migrations/0002_design_frozen.py`), `templates/experiments/`, tests, `docs/experiments.md` |
 | `hr/` | Human resources (Company › HR, its own app): people, departments, placements, shifts, leave and attendance (`models/`), the rules and the scope (`rules.py`, `scope.py`, `roles.py`), the write path (`services.py`), the reads (`read.py`), what the database cannot hold (`checks.py`, `manage.py check_hr`), the tabs (`resources/`, `forms/`), `templates/hr/`, tests (README, Human resources) |
-| `monitoring/` | Operations › Monitoring: the one card read and its state ladder with its words (`read.py`), the copy of a card template (`services.py`), the band above the cards (`read.band`), the card templates' catalogue, validator, resolution, drawing and the wall's slot rule (`cards/`, `cards/slots.py`), boards and templates (`models.py`, `resources.py`, `forms.py`), the page, the fragment and the designer's preview (`views.py`), `templates/monitoring/`, `static/css/monitor.css`, `frontend/poll.ts`, `frontend/announce.ts`, `frontend/designer.ts`, `frontend/windows.ts`, `frontend/wall.ts`, tests (README, Monitoring) |
+| `monitoring/` | Operations › Monitoring screen: the one card read and its state ladder with its words (`read.py`), the copy of a card template (`services.py`), the band above the cards (`read.band`), the card templates' catalogue, validator, resolution, drawing and the wall's slot rule (`cards/`, `cards/slots.py`), boards and templates (`models.py`, `resources.py`, `forms.py`), the page, the fragment and the designer's preview (`views.py`), `templates/monitoring/`, `static/css/monitor.css`, `frontend/poll.ts`, `frontend/announce.ts`, `frontend/designer.ts`, `frontend/windows.ts`, `frontend/wall.ts`, tests (README, Monitoring) |
 | `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, the one judging of a rule `judging.py`, what a rule would have done `rehearsal.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts (`chart.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
@@ -11384,7 +11501,7 @@ runs the server:
 | `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |
 | `core/crud.py`, `templates/crud/`, `templates/modal_base.html`, `frontend/components.ts` | One format for every tab: list, form, delete, dialog, permissions, audit |
-| `core/navigation.py`, `config/navigation.py`, `core/middleware.py` | The menu as data: panels (workspaces) with main headings, groups and entries, filtered by permission; the panel in use is remembered; where a page sits (`place`) for the role matrix and page headings |
+| `core/navigation.py`, `config/navigation.py`, `core/middleware.py` | The menu as data: panels (workspaces) with main headings, groups and entries, filtered by permission, its folded parts and its search (`find_lines`, `config/menu_words.py`); the panel in use is remembered; where a page sits (`place`) for the role matrix and page headings |
 | `farm/resources/`, `templates/farm/` | Farm tabs declared on top of `core.crud`; their URLs come from the registry |
 | `core/admin.py` | The admin for farm records: shows deleted ones, restores them (checked like a new one), edits nothing; reference data (equipment types) is shown read-only |
 | `static/css/components.css` | Shared page components (buttons, cards, tabs, form grids, audit trail), on the tokens |

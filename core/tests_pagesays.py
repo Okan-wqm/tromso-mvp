@@ -5,8 +5,10 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from django.utils import translation
+from django.utils.translation import gettext
 
-from .pagesays import clock_held, says, unsaid
+from .pagesays import ANEW, clock_held, says, unsaid
 from .testing import FrozenClock, StartedClock, one_moment
 
 OLD = """<html><body><nav><a href="/menu/">Menu</a></nav>
@@ -49,6 +51,40 @@ class SaysTests(FrozenClock, SimpleTestCase):
                             {'name': 'Silo 2', 'onHand': '0'}, {'name': 'Silo 3', 'onHand': '0'}]}
         self.assertEqual(unsaid(OLD, payload), [])
 
+    def test_the_state_of_the_alarms_is_carried_by_the_line_at_the_top_only_while_that_line_says_it(self):
+        old = '<main><p class="notice" data-alarm-state>NOT checked</p><p>Tank 1</p></main>'
+        page = '<div>{}</div><main><p>Tank 1</p></main>'
+        self.assertEqual(unsaid(old, {}, new_html=page.format('<a data-strip="watch">Not checked</a>')), [])
+        self.assertEqual(unsaid(old, {}, new_html=page.format('')), [('text', 'NOT checked')])
+
+    def test_the_way_back_to_the_list_is_carried_by_a_trail_that_leads_to_the_same_list(self):
+        old = '<main><p>Tank 1</p><a class="button button-ghost" href="/tanks/" data-modal-close>All tanks</a></main>'
+        page = '<nav>{}</nav><main><p>Tank 1</p></main>'
+        self.assertEqual(unsaid(old, {}, new_html=page.format('<a class="ui-way-here" href="/tanks/">Tanks</a>')), [])
+        for trail in ('<a class="ui-way-here" href="/feeds/">Feeds</a>', '<span class="ui-way-here">Tanks</span>'):
+            self.assertEqual(unsaid(old, {}, new_html=page.format(trail)), [('href', '/tanks/'), ('text', 'All tanks')])
+
+    def test_a_lists_filters_are_carried_by_a_toolbar_that_sends_them_and_has_a_chip_for_each_in_force(self):
+        old = ('<main><form><button type="submit" class="ui-btn">Filtrer</button></form>'
+               '<p class="ui-filters-said">Unit: TT-01 · Hall A · Open only</p><button type="submit">Void</button></main>')
+        line, void = ('text', 'Unit: TT-01 · Hall A · Open only'), ('text', 'Void')
+
+        def page(*chips, submit='Apply'):
+            return {'toolbar': {'submit': submit, 'fold': {'chips': [{'label': each} for each in chips]}}}
+        self.assertEqual(unsaid(old, page('Unit: TT-01 · Hall A', 'Open only')), [void])       # another button is another matter
+        self.assertEqual(unsaid(old, page('Open only')), [line, void])
+        self.assertEqual(unsaid(old, page('Unit: TT-01 · Hall A', 'Open only', submit='')), [('text', 'Filtrer'), line, void])
+        self.assertEqual(unsaid(old, {}), [('text', 'Filtrer'), line, void])
+
+        # one the server draws
+        from django.template.loader import render_to_string
+
+        def drawn(*chips):
+            fold = {'label': 'Filters', 'rest': None, 'takeOff': 'Take off', 'chips': [{'label': each, 'href': href} for each, href in chips]}
+            return f"<main>{render_to_string('ui/_toolbar.html', {'form': '', 'fold': fold})}</main>"
+        self.assertEqual(unsaid(old, {}, new_html=drawn(('Unit: TT-01 · Hall A', '?'), ('Open only', None))), [void])
+        self.assertEqual(unsaid(old, {}, new_html=drawn(('Open only', '?'))), [line, void])
+
     def test_a_dropped_column_link_or_repeated_figure_is_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},
                    'columns': ['Location'],
@@ -56,6 +92,32 @@ class SaysTests(FrozenClock, SimpleTestCase):
                             {'name': 'Silo 2', 'onHand': '0'}, {'name': 'Silo 3'}]}
         self.assertEqual(unsaid(OLD, payload),
                          [('text', 'On hand now'), ('href', '/storage-locations/1/'), ('text', '0')])
+
+    def test_a_paragraph_said_anew_counts_only_while_the_page_carries_all_that_says_it_now(self):
+        old = ('<main><p>A draft.</p><p>A recurring task plans its tasks up to 14 days ahead; they are on the <a href="/tasks/">Tasks</a> '
+               'page. Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
+               'are.</p></main>')
+        kept = ['A draft.', '/tasks/', 'Tasks']
+        self.assertEqual(unsaid(old, [*kept, 'How far ahead', 'When it is changed or paused']), [])
+        self.assertEqual([value[:25] for _kind, value in unsaid(old, [*kept, 'How far ahead'])],
+                         ['A recurring task plans it', 'page. Changing or pausing'])
+        with translation.override('tr'):
+            said = gettext('The withdrawal is the product’s, as its SPC states it per species, in degree-days, days or both, with your own '
+                           'safety margin on top; nothing is filled in for you. A treatment counts it from its last day, on the water '
+                           'temperature of the fish’s units (Operations › Treatments). Fish of a species with no withdrawal recorded are '
+                           'held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days '
+                           'and 500 degree-days unless changed) after the course’s last day; then they are free.')
+            names = [gettext(each) for each in ANEW['The withdrawal is the product’s, as its SPC']]
+        self.assertFalse(said.startswith('The withdrawal'), 'the catalogue has it in Turkish')
+        self.assertEqual(unsaid(f'<main><p>{said}</p></main>', names), [])
+        self.assertEqual(len(unsaid(f'<main><p>{said}</p></main>', names[:-1])), 1)          # (the first name stands in the last, in Turkish)
+
+    def test_a_figures_unit_said_beside_its_box_is_carried_by_the_label_that_ends_with_it_and_by_no_other(self):
+        page = '<main><label>pH <span>(m)</span></label><input name="box"></main>'
+        field = {'name': 'box', 'label': 'pH (m)', 'unit': 'm'}
+        self.assertEqual(unsaid(page, {'fields': [field]}), [])
+        self.assertEqual(unsaid(page, {'fields': [{**field, 'unit': ''}]}), [('text', 'pH'), ('text', '(m)')])
+        self.assertEqual(unsaid(page + page.replace('box', 'again'), {'fields': [field, {'name': 'again'}]}), [('text', 'pH'), ('text', '(m)')])
 
     def test_a_bare_figure_is_never_found_inside_a_longer_text(self):
         old = '<main><p>3</p><p>kg on hand</p></main>'
@@ -105,6 +167,15 @@ class SaysTests(FrozenClock, SimpleTestCase):
         declared = {'2250': '37 h 30 min', 'Standard week (minutes)': 'Standard week'}
         self.assertEqual(unsaid(old, new, said_as=declared), [])
         self.assertEqual(unsaid(old, {'label': 'Standard week', 'value': '37 h'}, said_as=declared), [('text', '2250')])
+
+
+    def test_a_paragraph_is_carried_when_each_of_its_sentences_is_said_somewhere(self):
+        old = '<main><p>2 units are critical. 1 unit has no open alarm. As it was at 23.11.2026 13:42.</p></main>'
+        new = {'text': '2 units are critical. 1 unit has no open alarm.', 'why': 'As it was at 23.11.2026 13:42.'}
+        self.assertEqual(unsaid(old, new), [])
+        for lost in ('why', 'text'):                        # one sentence lost, or another moment: the whole is not said
+            self.assertEqual(len(unsaid(old, {**new, lost: 'As it was at 23.11.2026 13:41.'})), 1, lost)
+        self.assertEqual(len(unsaid('<main><p>It is late. Act now.</p></main>', {'a': 'It is late.', 'b': 'Act now.'})), 1)
 
 
 class HeldClockTests(SimpleTestCase):

@@ -8,7 +8,7 @@
   <title>Gallery · Suderra</title>
   <script src="/static/js/nav-boot.js"></script>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-  <script type="importmap" nonce="layout">{"imports": {"/static/js/announce.js": "/static/js/announce.js", "/static/js/auth.js": "/static/js/auth.js", "/static/js/cardfit.js": "/static/js/cardfit.js", "/static/js/cards.js": "/static/js/cards.js", "/static/js/chartframe.js": "/static/js/chartframe.js", "/static/js/collapse.js": "/static/js/collapse.js", "/static/js/components.js": "/static/js/components.js", "/static/js/date-input.js": "/static/js/date-input.js", "/static/js/designer.js": "/static/js/designer.js", "/static/js/dom.js": "/static/js/dom.js", "/static/js/field-note.js": "/static/js/field-note.js", "/static/js/grid/history.js": "/static/js/grid/history.js", "/static/js/grid/keyboard.js": "/static/js/grid/keyboard.js", "/static/js/grid/layout.js": "/static/js/grid/layout.js", "/static/js/grid/types.js": "/static/js/grid/types.js", "/static/js/hand.js": "/static/js/hand.js", "/static/js/link-list.js": "/static/js/link-list.js", "/static/js/nav-boot.js": "/static/js/nav-boot.js", "/static/js/panel.js": "/static/js/panel.js", "/static/js/paper.js": "/static/js/paper.js", "/static/js/poll.js": "/static/js/poll.js", "/static/js/redraw.js": "/static/js/redraw.js", "/static/js/roster.js": "/static/js/roster.js", "/static/js/save.js": "/static/js/save.js", "/static/js/scrolls.js": "/static/js/scrolls.js", "/static/js/shell.js": "/static/js/shell.js", "/static/js/sign-key.js": "/static/js/sign-key.js", "/static/js/stale.js": "/static/js/stale.js", "/static/js/strip.js": "/static/js/strip.js", "/static/js/wall.js": "/static/js/wall.js", "/static/js/wall/slots.js": "/static/js/wall/slots.js", "/static/js/whole.js": "/static/js/whole.js", "/static/js/windows.js": "/static/js/windows.js"}}</script>
+  <script type="importmap" nonce="layout">{"imports": {"/static/js/announce.js": "/static/js/announce.js", "/static/js/auth.js": "/static/js/auth.js", "/static/js/cardfit.js": "/static/js/cardfit.js", "/static/js/cards.js": "/static/js/cards.js", "/static/js/chartframe.js": "/static/js/chartframe.js", "/static/js/code-box.js": "/static/js/code-box.js", "/static/js/collapse.js": "/static/js/collapse.js", "/static/js/components.js": "/static/js/components.js", "/static/js/date-input.js": "/static/js/date-input.js", "/static/js/designer.js": "/static/js/designer.js", "/static/js/dom.js": "/static/js/dom.js", "/static/js/field-note.js": "/static/js/field-note.js", "/static/js/filters.js": "/static/js/filters.js", "/static/js/grid/history.js": "/static/js/grid/history.js", "/static/js/grid/keyboard.js": "/static/js/grid/keyboard.js", "/static/js/grid/layout.js": "/static/js/grid/layout.js", "/static/js/grid/types.js": "/static/js/grid/types.js", "/static/js/hand.js": "/static/js/hand.js", "/static/js/keys.js": "/static/js/keys.js", "/static/js/link-list.js": "/static/js/link-list.js", "/static/js/menu.js": "/static/js/menu.js", "/static/js/menufind.js": "/static/js/menufind.js", "/static/js/nav-boot.js": "/static/js/nav-boot.js", "/static/js/panel.js": "/static/js/panel.js", "/static/js/paper.js": "/static/js/paper.js", "/static/js/pick.js": "/static/js/pick.js", "/static/js/poll.js": "/static/js/poll.js", "/static/js/redraw.js": "/static/js/redraw.js", "/static/js/roster.js": "/static/js/roster.js", "/static/js/save.js": "/static/js/save.js", "/static/js/scrolls.js": "/static/js/scrolls.js", "/static/js/shell.js": "/static/js/shell.js", "/static/js/sign-key.js": "/static/js/sign-key.js", "/static/js/stale.js": "/static/js/stale.js", "/static/js/strip.js": "/static/js/strip.js", "/static/js/wall.js": "/static/js/wall.js", "/static/js/wall/slots.js": "/static/js/wall/slots.js", "/static/js/whole.js": "/static/js/whole.js", "/static/js/windows.js": "/static/js/windows.js"}}</script>
   <link rel="stylesheet" href="/static/css/fonts.css">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/base.css">
@@ -45,11 +45,22 @@
       <p class="ui-panel-switch workspace-single"><span class="workspace-name">Company</span></p>
       
 
-      <nav class="rail-nav ui-rail-nav">
+      <search class="rail-find" data-menu-find="/ui/menu/" data-none="Nothing in the menu is called that. Try another word for it." data-only-here="The server does not answer: only the lines of this panel are searched." data-found-one="1 line found" data-found="# lines found" hidden>
+        <button type="button" class="rail-find-open" title="Search the menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+</svg>
+<span class="sr-only">Search the menu</span></button>
+        <span class="rail-find-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+</svg>
+<input type="search" id="menu-find" aria-label="Search the menu" placeholder="Search the menu" autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K" aria-controls="menu-found"><kbd aria-hidden="true">Ctrl K</kbd></span>
+        <p class="sr-only" role="status" data-find-said></p>
+      </search>
+      <div class="rail-found" id="menu-found" hidden></div>
+      <nav class="rail-nav ui-rail-nav" aria-label="Company">
+        
+        <details class="rail-collapse" data-collapse="company-facility" open data-current>
+        <summary class="rail-section" title="Facility"><span class="rail-section-name">Facility</span></summary>
         
         
-        
-        <p class="rail-group">Facility</p>
         
         <a class="rail-link" href="/farm/sites/" title="Sites" aria-current="page" data-area="farm">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>
@@ -59,7 +70,7 @@
         </a>
         
         
-        
+        </details>
         
       </nav>
 
@@ -70,9 +81,9 @@
     <div class="console">
       <header class="topbar ui-topbar">
         <nav class="ui-crumbs" aria-label="You are here">
-          <p class="eyebrow">Company<span aria-hidden="true"> › </span>Facility<span aria-hidden="true"> › </span><span class="ui-crumb-here">Sites</span></p>
+          <p class="eyebrow ui-way"><span class="ui-way-to"><span class="ui-way-part">Company</span><span class="ui-way-sep" aria-hidden="true">›</span><span class="ui-way-part">Facility</span><span class="ui-way-sep" aria-hidden="true">›</span></span><span class="ui-way-here">Sites</span></p>
         </nav>
-        <div class="ui-strip" role="group" aria-label="Status" data-poll="/ui/strip/" data-poll-every="30" data-poll-state="loading" data-poll-stale-after="1" data-poll-if-shown data-unread-text="Not updated: the alarms cannot be read" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert"><a class="ui-strip-item" href="/alarms/" data-strip="alarms">Reading the alarms…</a><span class="ui-strip-item" data-strip="clock">06.11.2026, 10:19 · Europe/Oslo</span></div>
+        <div class="ui-strip" role="group" aria-label="Status" data-poll="/ui/strip/" data-poll-every="30" data-poll-merge="data-strip" data-poll-state="loading" data-poll-stale-after="1" data-unread-text="Not updated: the alarms cannot be read" data-zone="Europe/Oslo" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert"><a class="ui-strip-item" href="/alarms/" data-strip="alarms" data-said="Reading the alarms…"><span class="ui-strip-words">Reading the alarms…</span></a><span class="ui-strip-item" data-strip="clock" title="06.11.2026, 10:19 · Europe/Oslo"><span class="ui-strip-whole">06.11.2026, </span>10:19<span class="ui-strip-whole ui-strip-zone"> · Europe/Oslo</span></span></div>
         <p class="sr-only" id="ui-strip-said" role="status"></p><p class="sr-only" id="ui-strip-alert" role="alert"></p>
         <div class="topbar-language">
 <form class="language-switch" method="post" action="/language/">
@@ -97,6 +108,15 @@
               <strong>Test Person</strong>
               <span>test.person@example.com</span>
             </p>
+            <div class="menu-language menu-language-here"><span>Language</span>
+<form class="language-switch" method="post" action="/language/">
+  <input type="hidden" name="csrfmiddlewaretoken" value="layout-token">
+  <input type="hidden" name="next" value="/farm/sites/">
+  <div role="group" aria-label="Language">
+    
+  </div>
+</form>
+</div>
             <div class="menu-language menu-theme"><span>Theme</span>
               <form class="theme-switch" method="post" action="/theme/">
                 <input type="hidden" name="csrfmiddlewaretoken" value="layout-token">
@@ -125,7 +145,6 @@
         
         <div class="page-head ui-head" data-area="farm">
           <div class="page-title">
-            <span class="ui-head-group">Facility</span>
             <span class="ui-area" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>
 </svg>
 </span>
@@ -133,8 +152,11 @@
             
           </div>
           
+
+
         </div>
-        <div class="ui-island" data-island="gallery" data-props="island-gallery-1"><p class="ui-loading" role="status">Loading the gallery…</p></div><script id="island-gallery-1" type="application/json">{"rows": [{"code": "TK-01", "name": "Test Store", "site": "Test Site North", "capacity": "5,000 kg", "status": "ok", "word": "Active"}], "errors": {"organisation_number": ["Enter nine digits, with or without spaces."]}}</script><link rel="stylesheet" href="/static/islands/assets/gallery.css"><script type="module" src="/static/islands/gallery.js"></script>
+        <div class="ui-island" data-island="gallery" data-props="island-gallery-1"><p class="ui-loading" role="status">Loading the gallery…</p></div><div class="ui-empty ui-lost" role="alert"><p class="ui-empty-title" data-late>This is taking long</p><p class="ui-empty-title" data-lost>This part of the page could not be shown</p><p class="ui-empty-text">Try again. If it stays like this, tell an administrator.</p><p class="ui-lost-ways"><a class="ui-btn" data-variant="primary" href="">Try again</a></p></div>
+<script id="island-gallery-1" type="application/json">{"rows": [{"code": "TK-01", "name": "Test Store", "site": "Test Site North", "capacity": "5,000 kg", "status": "ok", "word": "Active"}], "errors": {"organisation_number": ["Enter nine digits, with or without spaces."]}}</script><link rel="stylesheet" href="/static/islands/assets/gallery.css"><script type="module" src="/static/islands/gallery.js"></script>
       </main>
     </div>
   </div>
@@ -146,7 +168,7 @@
 </svg>
 <span class="ui-bottombar-label">More</span></button>
   </nav>
-  <dialog class="modal" id="modal" closedby="any" aria-labelledby="modal-title" data-forbidden="You do not have permission to do this." data-unanswered="The server cannot be reached or cannot answer. Check the connection and try again." data-unsaved="The server cannot be reached or could not answer, so it is not certain that this was saved. Look for the record before you save it again." data-undrawn="The server cannot be reached or cannot answer, so the form still shows what belongs to the earlier choice. It can be saved once it is drawn again." data-resend="No answer came from the server, so it is not certain that this was saved. What you entered is still here. Save it again: it is recorded only once." data-offline="There is no network, so this is not saved. What you entered is still here. Save it again when the network is back." data-signedout="You are signed out, so this is not saved. What you entered is still here. Sign in on the page this button opens, come back here and save again." data-signin="Sign in" data-refused="The server did not accept this, so it is not saved. What you entered is still here." data-leave="What you entered is not saved." data-stay="Go on" data-discard="Close without saving" data-saving="Saving…" data-updating="Updating…" data-changed="The form changed while it was being updated, so nothing is saved yet. Look at it, then save it." data-unkept="This was typed while the form was being updated and is not in it any more, because the form asks for something else there now. Enter it again where it belongs:" data-retry="Try again"><div data-modal-content></div></dialog>
+  <dialog class="modal" id="modal" closedby="any" aria-labelledby="modal-title" data-forbidden="You do not have permission to do this." data-unanswered="The server cannot be reached or cannot answer. Check the connection and try again." data-unsaved="The server cannot be reached or could not answer, so it is not certain that this was saved. Look for the record before you save it again." data-undrawn="The server cannot be reached or cannot answer, so the form still shows what belongs to the earlier choice. It can be saved once it is drawn again." data-resend="No answer came from the server, so it is not certain that this was saved. What you entered is still here. Save it again: it is recorded only once." data-offline="There is no network, so this is not saved. What you entered is still here. Save it again when the network is back." data-signedout="You are signed out, so this is not saved. What you entered is still here. Sign in on the page this button opens, come back here and save again." data-signin="Sign in" data-refused="The server did not accept this, so it is not saved. What you entered is still here." data-leave="What you entered is not saved." data-stay="Go on" data-discard="Close without saving" data-saving="Saving…" data-updating="Updating…" data-changed="The form changed while it was being updated, so nothing is saved yet. Look at it, then save it." data-unkept="This was typed while the form was being updated and is not in it any more, because the form asks for something else there now. Enter it again where it belongs:" data-retry="Try again" data-search="Search" data-nothing="Nothing fits what you typed." data-close="Close"><div data-modal-content></div></dialog>
   <script type="module" src="/static/js/shell.js"></script>
   <script type="module" src="/static/js/components.js"></script>
   <script type="module" src="/static/js/poll.js"></script>

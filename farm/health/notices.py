@@ -22,7 +22,7 @@ from datetime import datetime
 
 from django.db.models import Q
 from django.utils import formats
-from django.utils.translation import gettext as _, gettext_noop
+from django.utils.translation import gettext as _, gettext_noop, ngettext
 
 from core.templatetags.dates import site_clock
 
@@ -114,6 +114,13 @@ def why(event):
     if event.notifiable:
         return str(words.A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED)
     return _('An event was serious for the welfare of the fish: notify Mattilsynet at once (akvakulturdriftsforskriften § 14).')
+
+
+def heading(listed, count):
+    """How many events Mattilsynet is to be told of: listed diseases, or events serious for the welfare."""
+    return (ngettext('%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of', count)
+            if listed else ngettext('%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
+                                    '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', count)) % {'count': count}
 
 
 def start_url(event, user):

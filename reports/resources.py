@@ -1,7 +1,7 @@
 import uuid
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
@@ -21,7 +21,7 @@ from .forms import (
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
 from .models import (
-    ASKED_AT_FILING, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
+    ASKED_AT_FILING, DueClosure, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
 )
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
@@ -139,26 +139,28 @@ class OpenQuestionResource(Resource):
     def list_filters(cls, view, context):
         return [L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])]
 
+    list_sorts = {'authority': 'authority', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         day = lambda value: formats.date_format(value, 'DATE_FORMAT')     # noqa: E731
         return {
-            'notices': [L.notice('unverified', 'neutral', _(
-                'What only the authority can answer, and on which a rule of a report rests. Until a question is answered '
-                'the rule is unverified: the report says so when it is filed. Send the questions, write down who asked '
-                'and when, and record the answer here.'))],
+            'how': [L.how(_('What only the authority can answer, and a rule of a report rests on. Until it is answered the rule is unverified, '
+                            'and the report says so when it is filed.'), _('Why these questions'), figures=False),
+                    L.how(_('Send the question, write down who asked and when, and record the answer here.'), _('What to do'),
+                          figures=False)],
             'columns': [L.column('number', _('Number')), L.column('question', _('Question')),
-                        L.column('authority', _('Asked of')), L.column('affects', _('The report rule it affects')),
+                        L.column('authority', _('Asked of'), phone=False), L.column('affects', _('The report rule it affects'), folded=True),
                         L.column('status', _('Status')), L.column('answer', _('Answer'))],
             'rows': [L.row(question.pk, {
                 'number': L.title(view, context, question, question.code),
-                'question': L.cell(question.shown_question),
+                'question': L.cell(question.shown_question, cut=True),
                 'authority': L.cell(question.authority, sub=[
                     L.named(_('Asked'), day(question.asked_on) if question.asked_on else '–', question.asked_by)]),
-                'affects': L.cell(question.shown_affects),
+                'affects': L.cell(question.shown_affects, cut=True),
                 'status': L.cell(chip=L.chip(cls.STATUS_CHIPS.get(question.status, 'neutral'),
                                              question.get_status_display())),
-                'answer': L.cell(question.answer or '–',
+                'answer': L.cell(question.answer or '–', cut=True,
                                  sub=[day(question.answered_on)] if question.answered_on else []),
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}
 
@@ -187,15 +189,15 @@ class LossCategoryResource(Resource):
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
-            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'how': [L.how(LOSS_HOW, figures=False)],
             'columns': [L.column('name', _('Category')), L.column('kind', _('Kind of loss')),
-                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it')),
+                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it'), folded=True),
                         L.column('code', _('The authority’s code'))],
             'rows': [L.row(category.pk, {
                 'name': L.title(view, context, category, str(category)),
                 'kind': L.cell(category.get_kind_display()),
-                'words': L.cell(category.words or '–'),
-                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '–'),
+                'words': L.cell(category.words or '–', cut=True),
+                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '–', cut=True),
                 'code': L.cell(category.official_code) if category.official_code
                 else L.cell(chip=L.chip('warning', _('No code yet'))),
             }, L.edit_delete(view, context, category, str(category))) for category in objects]}
@@ -234,15 +236,47 @@ class LossPlacementResource(Resource):
     @classmethod
     def list_rows(cls, view, objects, context):
         return {
-            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'how': [L.how(LOSS_HOW, figures=False)],
             'columns': [L.column('cause', _('Cause')), L.column('kind', _('Recorded as')),
                         L.column('category', _('The authority’s category')), L.column('basis', _('Why this category'))],
             'rows': [L.row(row.pk, {
                 'cause': L.title(view, context, row, str(row.cause_label)),
                 'kind': L.cell(row.get_kind_display()),
                 'category': L.cell(str(row.category)) if row.category_id else L.cell(chip=L.chip('warning', _('Not placed'))),
-                'basis': L.cell(row.basis or '–'),
+                'basis': L.cell(row.basis or '–', cut=True),
             }, L.edit_delete(view, context, row, str(row))) for row in objects]}
+
+
+def _over_the_list(user, changed, outside, not_set_up):
+    """What the list of reports says above its rows, in the new look: the filed reports their records no longer give, the annual
+    duties `outside` this system that are overdue (they stand under the reports), and the sites that hold fish and are not set up, each
+    with what it lacks and, for who may edit the site, the way to it."""
+    found = []
+    if changed:
+        found.append(L.notice('changed', 'critical', ngettext_lazy(
+            'The records no longer give what was filed in %(count)s report.',
+            'The records no longer give what was filed in %(count)s reports.', len(changed)) % {'count': len(changed)},
+            items=[(report, reverse('reports:report_detail', args=[report.pk])) for report in changed]))
+    late = [line for line in outside if line.status == 'overdue']
+    if late:
+        found.append(L.notice('duties', 'warning', ngettext_lazy(
+            '%(count)s duty outside this system is overdue.', '%(count)s duties outside this system are overdue.', len(late)) % {'count': len(late)},
+            link=(reverse('reports:outside_duties'), _('Duties outside this system')),
+            items=[f'{line.duty.title} · {line.site.name} · {line.year} · {formats.date_format(line.deadline, "DATE_FORMAT")}' for line in late]))
+    if not_set_up:
+        edit = user.has_perm('farm.change_site')
+        found.append(L.notice('not-set-up', 'warning', ngettext_lazy(
+            '%(count)s site with fish is not set up for reports: what it owes is not known.',
+            '%(count)s sites with fish are not set up for reports: what they owe is not known.', len(not_set_up)) % {'count': len(not_set_up)},
+            items=[(f'{item.site} · {", ".join(_lacks(item))}', reverse('farm:site_edit', args=[item.site.pk]) if edit else None)
+                   for item in not_set_up]))
+    return found
+
+
+def _lacks(item):
+    """What a site's reports cannot be worked out without (due.SetUp), in words."""
+    return [*([str(_('no production form'))] if item.production_form else []), *([str(_('no reports-from date'))] if item.reports_from else []),
+            *(str(_('no official code for %(species)s')) % {'species': species} for species in item.species)]
 
 
 class ReportResource(Resource):
@@ -258,6 +292,8 @@ class ReportResource(Resource):
     detail_template = 'reports/report_detail.html'
     # The new look: the same context drawn by the server (every kind, its notices, its due list and its reports)
     list_template_next = 'reports/report_list_next.html'
+    list_sorts = {'report': 'kind', 'for': ('period_start', 'occurred_on'), 'status': 'submitted_at'}
+    list_heads = (('report', _('Report')), ('for', _('For')), ('status', _('Status')))
     form_template = 'reports/report_form.html'
     icon = 'file-text'
     page_size = 50
@@ -273,7 +309,9 @@ class ReportResource(Resource):
     @classmethod
     def queryset(cls):
         return Report.objects.select_related('site', 'facility', 'submitted_by', 'corrects').annotate(
-            has_filed_correction=Exists(Report.objects.filter(corrects=OuterRef('pk'), submitted_at__isnull=False)))
+            has_filed_correction=Exists(Report.objects.filter(corrects=OuterRef('pk'), submitted_at__isnull=False)),
+            has_closure=Exists(DueClosure.objects.filter(
+                Q(site=OuterRef('site')) | Q(facility=OuterRef('facility')), kind=OuterRef('kind'), period_start=OuterRef('period_start'))))
 
     @classmethod
     def form(cls, request, *args, **kwargs):
@@ -333,12 +371,19 @@ class ReportResource(Resource):
         return objects, {'sites': sites, 'chosen_kind': chosen_kind, 'closed': closed,
                          'chosen_site': chosen_site, 'statuses': STATUSES, 'chosen_status': chosen_status,
                          'today': periods.oslo_today(), 'due': rows, 'changed': changed, 'lines': lines,
+                         'notices_over': _over_the_list(request.user, changed, *(([], []) if chosen_kind else (owed.duties, owed.not_set_up))),
                          'not_set_up': [] if chosen_kind else owed.not_set_up,
                          'duty_lines': [] if chosen_kind else [line for line in owed.duties
                                                                if line.status in ('overdue', 'due_soon')],
                          'tabs': _tabs(request, owed.rows, chosen_kind),
                          'kind_start_url': f'{start_url}?kind={chosen_kind}' if start_url and chosen_kind else '',
-                         'start_url': start_url}
+                         'start_url': start_url, 'head_others': [
+                             {'href': reverse('reports:year') + (f'?site={chosen_site}' if chosen_site else ''),
+                              'label': _('A site’s reports of a year')}]}
+
+    @classmethod
+    def counted(cls, everything, context):
+        return (everything.filter(kind=context['chosen_kind']) if context['chosen_kind'] else everything).count()
 
     @staticmethod
     def standing(report, user):

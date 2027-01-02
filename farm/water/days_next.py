@@ -34,11 +34,9 @@ def days_props(request, context):
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
     ]
-    notices = [L.notice(f'catching-up-{at}', 'warning', line) for at, line in enumerate(context['catching_up'])]
-    notices += [L.notice(f'closed-{at}', 'neutral', text, link=(context['history_url'], _('Water chemistry')) if at == 0 else None,
-                         whole=True)
-                for at, text in enumerate(context['closed'])]
-    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
+    notices = [L.notice('catching-up', 'warning', context['catching_said'], items=context['catching_up'])] if context['catching_up'] else []
+    foot = [L.foot(text, *([(context['history_url'], _('Water chemistry'))] if at == 0 else [])) for at, text in enumerate(context['closed'])]
+    foot += [L.foot(line) for line in context['unshown']]
     if context['filtered']:
         empty = {'title': _('No temperature day matches these filters.'),
                  'text': _('The withdrawal is counted from the water samples, or from the species’ assumed temperature.'),
@@ -48,5 +46,5 @@ def days_props(request, context):
                  'text': _('The withdrawal is counted from the water samples, or from the species’ assumed temperature.'),
                  'link': None, 'add': None}
     return L.page_props(request, label=context['title'], columns=columns, rows=[_row(row) for row in context['rows']],
-                        filters=filters, notices=notices, lines=[context['count_line']], empty=empty, page=context['page'],
+                        filters=filters, notices=notices, foot=foot, lines=[context['count_line']], empty=empty, page=context['page'],
                         pager_query=context['pager_query'])

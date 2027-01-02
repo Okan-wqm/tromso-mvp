@@ -1,4 +1,4 @@
-"""Feeding protocols and where they apply (Operations › Feeding › Protocols and Assignments).
+"""Feeding protocols and where they apply (Setup › Feeding rules › Feeding protocols and Feeding protocol assignments).
 
 A protocol is a feeding table for one species: weight bands, each with its feed, its meals a day and
 optionally its expected FCR, and per band a specific feeding rate (SFR, % of the body weight a day) at

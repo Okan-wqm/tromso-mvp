@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import dialogs
 from core.crud import done, render_page
@@ -90,11 +90,15 @@ def closed_text(clocks=None):
     closings = ProbeDayClosing.objects.order_by('timezone', '-day').distinct('timezone')
     last = closings if clocks is None else closings.filter(timezone__in=clocks)
     if not last:
-        return [_('No day is closed yet: the daily job closes a day once it is over.')]
+        return [_('No day is closed yet: a day is closed once it is over.')]
     return [_('The days up to %(day)s are closed (%(zone)s). A day counts with a good reading in at least %(hours)s hours; a '
               'reading stands for at most %(minutes)s min.') % {
         'day': shown_date(closing.day), 'zone': closing.timezone, 'hours': closing.hours_needed,
         'minutes': round(closing.hold_seconds / 60)} for closing in last]
+
+
+CATCHING_UP = gettext_lazy('The temperature days are being caught up after a stop. Until then no medicine withdrawal counted in degree-days '
+                           'frees any fish.')
 
 
 def catching_up():
@@ -102,10 +106,8 @@ def catching_up():
     clock, whatever place the page is of: a withdrawal waits for the whole of it."""
     found = degree_days.catch_ups()
     return [ngettext(
-        'The closing of the days is catching up after a stop, since %(since)s: %(count)d day up to %(through)s (%(zone)s) is not '
-        'closed yet. A medicine withdrawal counted in degree-days frees no fish until it is done.',
-        'The closing of the days is catching up after a stop, since %(since)s: %(count)d days up to %(through)s (%(zone)s) are not '
-        'closed yet. A medicine withdrawal counted in degree-days frees no fish until it is done.', each.left) % {
+        'Since %(since)s: %(count)d day up to %(through)s (%(zone)s) is not closed yet.',
+        'Since %(since)s: %(count)d days up to %(through)s (%(zone)s) are not closed yet.', each.left) % {
             'since': _when(each.since), 'count': each.left, 'through': shown_date(each.through), 'zone': each.clock}
             for each in [each for each in found if each.left] or found]
 
@@ -165,7 +167,7 @@ def temperature_days(request):
     site = None if owner is None else owner.production_department.site if isinstance(owner, Tank) else owner.site
     context = _context(
         rows=_rows(request, page.object_list), page=page, params=params, choices=choices, owner=owner,
-        may_work_out=request.user.has_perm(VOID), catching_up=catching_up(),
+        may_work_out=request.user.has_perm(VOID), catching_up=catching_up(), catching_said=CATCHING_UP,
         pager_query=urlencode(kept), filtered=bool(kept.keys() - {'voided'}), clear_url=reverse('farm:temperature_days'),
         closed=closed_text(None if owner is None else [degree_days.zone_key(site)]),
         history_url=history_url(owner) if owner is not None else reverse('farm:water'),

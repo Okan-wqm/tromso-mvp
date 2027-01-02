@@ -1,4 +1,4 @@
-from django.utils.translation import gettext_lazy as _, pgettext
+from django.utils.translation import gettext_lazy as _, ngettext, pgettext
 
 from core import listprops as L
 from core.crud import Resource, filter_by, offered
@@ -65,18 +65,15 @@ class WaterLimitResource(Resource):
 
         notices = []
         if context['missing']:
-            notices.append(L.notice('missing', 'warning', _(
-                'These fish are kept today, and no limit judges these values for them: their monitoring cards say “No '
-                'limit” whatever the value is. Add the limits your vet or guideline gives.'), title=_('Fish with no limit'),
+            missing = context['missing']
+            notices.append(L.notice('missing', 'warning', ngettext(
+                '%(count)s kind of fish with a value no limit judges', '%(count)s kinds of fish with a value no limit judges', len(missing))
+                % {'count': len(missing)} + '.', detail=_(
+                    'These fish are kept today. Their monitoring cards say “No limit” whatever the value is. Add the limits your vet or '
+                    'guideline gives.'),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')
-                       + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters)
-                       for entry in context['missing']]))
-        notices.append(L.notice('limits', 'info', _(
-            'The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds '
-            'critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any '
-            'water. Nothing is filled in for you: enter the values your vet or guideline gives, and say where they come '
-            'from.')))
+                       + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters) for entry in missing]))
         rows, groups = [], []
         for at, (_species, limits) in enumerate(groupby(objects, key=lambda limit: limit.species_id)):
             limits = list(limits)
@@ -98,6 +95,12 @@ class WaterLimitResource(Resource):
                         L.column('critical_high', _('Critical above'), numeric=True),
                         L.column('reference', _('Source of the values'))],
             'notices': notices, 'rows': rows, 'groups': groups,
+            'how': [
+                L.how(_('Outside the warning bounds it is a warning, outside the critical bounds critical. On a bound it is still inside.'),
+                      _('How a value is judged'), figures=False),
+                L.how(_('The one for the unit’s own water type, before the one for any water.'), _('Which row holds'), figures=False),
+                L.how(_('Nothing is filled in for you: enter what your vet or guideline gives, and say where it comes from.'),
+                      _('The values'), figures=False)],
         }
 
 

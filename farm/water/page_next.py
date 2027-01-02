@@ -2,8 +2,8 @@
 table on the shared list page (island `list-page`, frontend/islands/ui/ListPage.tsx, words of core/listprops.py) from the
 context the view read for the classic page (templates/farm/water.html), in its words: the same rows, the same values
 judged on read (farm/water/read.py), the same filters as one GET form with the same names and values. The tabs, the
-alarms' safety line ({% alarm_watch promise=True %}), "How values are judged" and a history's heading are the server's,
-as on the classic page (templates/farm/water_next.html).
+"How it is worked out" (what a value is judged by, what raises an alarm) and a history's heading are the island's and the server's
+(templates/farm/water_next.html).
 
 A value is said as Production units says it (farm.stock.units_next.value_cell): its figure, in its status's chip when it
 is critical, a warning, cannot be evaluated or is stale (never drawn as an OK one), what was measured when it is stored
@@ -12,8 +12,9 @@ it came from and how old it is. A point's status is its chip in the classic word
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import listprops as L
+from core import listprops as L, ui
 from core.people import recorder
+from core.templatetags.dates import site_clock
 
 from .. import words
 from ..models.water_point import owner_key
@@ -21,6 +22,21 @@ from ..stock.units_next import POINT_CHIP, point_said, value_cell
 from ..templatetags.water import sample_clock
 
 ALERT_ROWS = ('critical', 'warning')
+
+
+def judged():
+    """How a value of Latest and History is judged and what one outside its limits does, at the table's foot (core.listprops.explained);
+    when the alarms were last checked only while they are (alarms/watch.py): that they are not stands at the page's top."""
+    from alarms import watch
+    now, raises = watch.state(), _('A warning or a critical value raises an alarm (Company › Alarms).')
+    if now.checked:
+        raises += ' ' + _('The alarms were last checked %(at)s.') % {'at': formats.date_format(site_clock(now.last_pass_at), 'DATETIME_FORMAT')}
+    return L.hows([
+        (_('How a value is judged'), _('Against the water limits as they are now, for the fish in the unit that day. A sample of a loop is '
+                                       'judged for every unit of the loop.')),
+        (_('A unit without fish'), _('Its values are shown with no limit.')),
+        (_('Where a value was taken'), _('Each says its sampling point. The water of a unit is that of its middle point.')),
+        (_('What raises an alarm'), raises)])
 
 
 def _columns(parameters):
@@ -63,11 +79,9 @@ def latest_props(request, context):
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), [_sites(context), _status(context)]),
-        'notices': _sensors_failed(context), 'lines': [],
-        'table': {'label': _('Latest water values, scrolls sideways'),
-                  'columns': [L.column('point', _('Sampling point')), L.column('status', _('Status')),
-                              *_columns(context['columns'])],
-                  'rows': rows, 'actionsLabel': _('History')},
+        **L.over(_sensors_failed(request, context)), 'lines': [], 'how': L.explained([], judged()),
+        'table': L.table(_('Latest water values, scrolls sideways'), [
+            L.column('point', _('Sampling point')), L.column('status', _('Status')), *_columns(context['columns'])], rows),
         'empty': {'title': _('No %(plural)s match these filters') % {'plural': _('sampling points')}, 'text': None,
                   'link': {'href': context['latest_url'], 'label': _('Clear filters')}, 'add': None}
         if context['chosen_status'] else {'title': _('No units yet'), 'text': _(
@@ -87,24 +101,22 @@ def waiting_props(request, context):
         rows.append(L.row('-'.join(map(str, owner_key(owner))), {
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
                             sub=[point.name_and_kind if point else _('No sampling point'), place]),
-            'waits': L.cell(sub=row['waits']),
+            'waits': L.cell(row['asked'], sub=row['waits'], keep=0),        # when each was last measured: in the fold-out
         }, [L.link(row['record_url'], _('Record sample'), 'plus', labelled=True)] if row['record_url'] else []))
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), [_sites(context)], keep=[('view', 'waiting')]),
-        'notices': _sensors_failed(context), 'lines': [str(context['sampled_every'])],
-        'table': {'label': _('Waiting for a sample'),
-                  'columns': [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))],
-                  'rows': rows, 'actionsLabel': _('Actions')},
+        **L.over(_sensors_failed(request, context)), 'lines': [str(context['sampled_every'])],
+        'table': L.table(_('Waiting for a sample'), [L.column('point', _('Sampling point')), L.column('waits', _('Waits for'))], rows),
         'empty': {'title': _('No unit waits for a sample today.'), 'text': None, 'link': None, 'add': None},
         'pager': None,
     }
 
 
-def _sensors_failed(context):
+def _sensors_failed(request, context):
     return [L.notice('sensors-failed', 'warning', _(
-        'The live sensor values could not be read: the values below come from the water samples only.'))] \
-        if context['sensors_failed'] else []
+        'The live sensor values could not be read: the values below come from the water samples only.'),
+        link=(ui.url_open(request.user, 'sensors:live'), _('Live sensor values')))] if context['sensors_failed'] else []
 
 
 def history_props(request, context):
@@ -148,18 +160,17 @@ def history_props(request, context):
         notices.append(L.notice('clipped', 'warning', ngettext(
             'A page shows at most %(days)s day: the first day was moved.',
             'A page shows at most %(days)s days: the first day was moved.', context['span']) % {'days': context['span']}))
-    notices += [L.notice(f'unshown-{at}', 'neutral', line, whole=True) for at, line in enumerate(context['unshown'])]
+    foot = [L.foot(line) for line in context['unshown']]
     if rows:
-        notices.append(L.notice('file', 'neutral', context['file_holds'], link=(context['files']['csv'], _('Download the samples (CSV)')),
-                                more=[(context['files']['excel'], str(words.FOR_EXCEL))]))
+        foot.append(L.foot(context['file_holds'], (context['files']['csv'], _('Download the samples (CSV)')),
+                           (context['files']['excel'], words.FOR_EXCEL)))
     return {
         'csrfToken': '', 'tabs': None,
         'toolbar': L.bar(request, _('Water chemistry'), filters, keep=[('view', 'history')]),
-        'notices': notices, 'lines': [],
-        'table': {'label': _('Water samples, scrolls sideways'),
-                  'columns': [L.column('measured', _('Measured at')), L.column('point', _('Sampling point')),
-                              L.column('source', _('Source')), *_columns(context['columns']), L.column('by', _('By'))],
-                  'rows': rows, 'actionsLabel': _('Actions')},
+        **L.over(notices), 'lines': [], 'how': L.explained([], judged()), 'foot': foot,
+        'table': L.table(_('Water samples, scrolls sideways'), [
+            L.column('measured', _('Measured at')), L.column('point', _('Sampling point')), L.column('source', _('Source')),
+            *_columns(context['columns']), L.column('by', _('By'))], rows),
         'empty': {'title': _('No samples match these filters.'), 'text': _('From %(start)s to %(end)s.') % {
             'start': formats.date_format(context['start'], 'DATE_FORMAT'),
             'end': formats.date_format(context['end'], 'DATE_FORMAT')}, 'link': None, 'add': None},

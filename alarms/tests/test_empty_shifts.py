@@ -110,7 +110,7 @@ class EmptyShiftTests(EmptyShiftCase):
             self.client.force_login(person)
             for look in ('classic', 'next'):
                 with self.subTest(person=person.username, look=look):
-                    self.assertContains(self.client.get(schedule, {'ui': look}), 'data-empty-shift', count=count)
+                    self.assertContains(self.client.get(schedule, {'ui': look}), 'data-notice="empty-shift"', count=count)
 
     def test_the_recipients_page_says_when_and_what_an_alarm_does_then(self):
         self.free(6)
@@ -121,7 +121,7 @@ class EmptyShiftTests(EmptyShiftCase):
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 page = self.client.get(reverse('alarms:recipientrule_list'), {'ui': look})
-                self.assertContains(page, f'{self.site} · Critical:</strong>')
+                self.assertContains(page, f'{self.site} · Critical: ')
                 for said in ('is on shift from 06.03.2026 22:00 to 07.03.2026 06:00.', '1 more time in the next 7 days.',
                              'has no plan yet for the people they name from 10.03.2026 06:00 to 11.03.2026 12:00.',
                              'An alarm then reaches nobody by these rules.'):

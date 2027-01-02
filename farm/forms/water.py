@@ -17,11 +17,11 @@ from django.db.models import Q
 from django.http import QueryDict
 from django.utils import formats, timezone
 from django.utils.crypto import salted_hmac
-from django.utils.html import format_html_join
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
-from core.crud import Fieldset, TabbedForm, tab_fields
+from core import asking
+from core.crud import DRAFT, Fieldset, TabbedForm, tab_fields
 from core.dates import on_clock, on_clock_or_earlier, on_clock_or_later
 from core.numbers import takes_negative
 from core.widgets import MomentInput
@@ -246,8 +246,7 @@ class OxygenInputs:
             said = _('Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time '
                      '(%(now)s).') % {'point': point, 'now': now}
             self.fields[code].offered = now                  # a round says it in the cell (farm/water_round.html)
-            self.fields[code].help_text = format_html_join(' ', '{}', ((part,) for part in (
-                self.fields[code].help_text, said) if part))
+            asking.remark(self, code, ' '.join(filter(None, [getattr(self, 'remarks', {}).get(code), said])))
 
 
 def with_oxygen_inputs(columns):
@@ -287,6 +286,9 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
     site's clock; each value's help shows the limits for the fish there. `replaced`: the sample it is entered again in place of,
     corrected (farm/water/again.py): what was entered for that one is offered, its own point among them all."""
 
+    rare = ('ph_scale', 'notes')
+    whole = ('phosphate_unit',)     # the wrong one is a threefold error in a dose
+
     token = forms.UUIDField(widget=forms.HiddenInput)
     point = forms.ChoiceField(label=_('Sampling point'))
     measured_at = SiteClockField(label=_('Measured at'),
@@ -300,16 +302,20 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
 
     service_fields = {}
 
-    def __init__(self, *args, owner=None, point=None, limits=None, replaced=None, **kwargs):
+    # Another point: the dialog again with its limits and with what is measured there, nothing saved.
+    refresh_on = ('point',)
+
+    def __init__(self, *args, owner=None, point=None, limits=None, replaced=None, draft=None, **kwargs):
+        """`draft`: what was entered so far (a POST), for the form drawn again and nothing saved."""
+        if draft is not None:
+            kwargs['initial'] = {**draft.dict(), 'unusual_ack': ''}       # a question drawn away is asked again, in its words
         super().__init__(*args, **kwargs)
         self.replaced = replaced
         for parameter in MEASURED:
             rows = (limits or {}).get(parameter.code, [])
-            # The form's help is shown as HTML (registration/_field.html): a species' name in a limit is a person's
-            # text, so each part is escaped as it is put in.
-            help_text = format_html_join(' ', '{}', ((part,) for part in (parameter.help, *(limit_text(row)
-                                                                                           for row in rows)) if part))
-            self.fields[parameter.code] = value_field(parameter, help_text)
+            self.fields[parameter.code] = value_field(parameter, parameter.help)
+            if rows:                         # the limits of the fish there: always in sight, never behind the help's press
+                asking.remark(self, parameter.code, ' '.join(limit_text(row) for row in rows))
         points = SamplingPoint.objects.filter(is_active=True).with_owners()
         if owner is not None:
             points = points.filter(**{owner_type_of(owner): owner})
@@ -322,9 +328,13 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
         if self.fixed:
             field.initial = str(points[0].pk)
             field.widget = forms.HiddenInput()
+        else:
+            field.widget.attrs['data-refresh'] = DRAFT
+        here = point or (points[0] if self.fixed else None)
+        self.measured_last = read.measured_last(here) if here is not None else set()
         self.fields['token'].initial = uuid.uuid4()
-        self.fields['measured_at'].initial = now_on(clock(point or (points[0] if self.fixed else None)))
-        self._offer(point or (points[0] if self.fixed else None))
+        self.fields['measured_at'].initial = now_on(clock(here))
+        self._offer(here)
         if replaced is not None:
             self.offered = again.entered(replaced)
             self.initial = {**self.offered, 'replaces': replaced.pk, **self.initial}
@@ -334,6 +344,17 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
                     help_text=_('The sample recorded before is voided with this reason when you save.'))
         self.order_fields(['point', 'measured_at', 'source', *(parameter.code for parameter in MEASURED), 'ph_scale',
                            'phosphate_unit', 'notes'])
+
+    def fieldsets(self):
+        """The form's groups in the order a person knows the answers: where and when, then what was measured. The groups the
+        last sample here measured stand open, or the temperature and oxygen; the others are folded under their names."""
+        groups = self.value_groups()
+        measured = self.measured_last | {code for code in parameters.COLUMNS if self[code].value() not in (None, '')}
+        open_here = [label for label, fields in groups if measured & {field.name for field in fields}]
+        return [Fieldset('', ['point', 'measured_at', 'source']),
+                *(Fieldset(label, [field.name for field in fields], rare=label not in (open_here or [groups[0][0]]))
+                  for label, fields in groups),
+                Fieldset('', ['void_reason', 'notes'])]
 
     def clean_point(self):
         point = find_point(self.cleaned_data['point'])
@@ -382,6 +403,10 @@ class RoundScopeForm(PlacesForm):
         choices=[(parameter.code, parameter.label) for parameter in MEASURED])
     include = forms.MultipleChoiceField(label=_('Also list'), required=False, widget=forms.CheckboxSelectMultiple,
                                         choices=INCLUDE_CHOICES)
+
+    def behind(self):
+        """The values the table asks for are chosen behind the same button."""
+        return f'{self.said()} · {self.fields["columns"].label}'
 
     def scope(self):
         """(site, department, system, columns, include) chosen; columns default to the morning round's."""
@@ -456,6 +481,8 @@ class RoundRowForm(OxygenInputs, ValuesMixin, forms.Form):
         for parameter in MEASURED:
             if parameter.code in columns:
                 self.fields[parameter.code] = value_field(parameter)
+        for field in self.fields.values():
+            field.offered = ''              # what the cell says under its box (farm/water_round.html)
         if {parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT} & set(columns):
             self._offer(point, water, assumed)
         self.order_fields([*columns, 'notes'])
@@ -511,6 +538,8 @@ class WaterLimitForm(TabbedForm):
     """A species' limits for one parameter. The bounds are in the parameter's unit, shown once it is chosen
     (the form is drawn again when the parameter changes, TabbedForm.refresh_on). What it would change now is said while it is
     typed, and at the latest once at the save (the suggestions, A10): a statement, never a refusal of the limit."""
+
+    again = ('species', 'water_type')
 
     tabs = WATER_LIMIT_TABS
     refresh_on = ('parameter', 'species', 'water_type', *BOUNDS)        # what it would change now follows them (`_say_effect`)
@@ -619,6 +648,8 @@ class CalculatorForm(forms.Form):
     (farm/water/deffeyes.py; the bug document, WQ-30 on). A measured value has its parameter's label, range
     and precision. `point` is where the values were taken from (a unit or a loop, or none: entered by hand) and
     `loaded` the point they were last filled in from (farm/water/views.py, the calculator)."""
+
+    whole = ('phosphate_p_mg_l',)       # in the wrong unit every recipe and dose is wrong
 
     point = forms.CharField(label=_('Values from'), required=False, widget=forms.Select(attrs={'data-autosubmit': ''}))
     loaded = forms.CharField(required=False, widget=forms.HiddenInput)

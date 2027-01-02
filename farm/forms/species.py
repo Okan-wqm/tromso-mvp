@@ -3,6 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import asking
 from core.crud import CodedFormMixin, Fieldset, TabbedForm, tab_fields
 
 from .. import species_catalog
@@ -14,7 +15,7 @@ def say_deleted_species(form):
     cannot offer them, and a save keeps them."""
     note = form.instance.deleted_species_note()
     if note:
-        form.fields['species'].help_text = f'{form.fields["species"].help_text} {note}'
+        asking.remark(form, 'species', note)
 
 
 SPECIES_FORM_TABS = [
@@ -56,6 +57,8 @@ class SpeciesForm(CodedFormMixin, TabbedForm):
     blank are filled in from it when the species is created or its scientific name changes; a typed
     value is never replaced, and an edit that keeps the name fills nothing, so any field can be cleared.
     What was filled is in `instance.catalogue_filled` (the field names), for the message after saving."""
+
+    rare = ('local_name', 'description')
 
     tabs = SPECIES_FORM_TABS
 

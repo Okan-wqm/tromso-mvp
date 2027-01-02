@@ -8,9 +8,10 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext, pgettext
 
-from core import ui
+from core import listprops as L, ui
 from core.dates import company_zone
 from core.formprops import by, when
+from core.navigation import name_of
 from core.text import capfirst
 from farm.templatetags.stock import fish as whole, kilos, number, tonnes
 from farm.words import ESTIMATED_SINCE
@@ -53,10 +54,8 @@ def upcoming_props(upcoming):
         'badge': count_of(ngettext('%(count)s overdue', '%(count)s overdue', upcoming['overdue']), upcoming['overdue']) if upcoming['overdue'] else None,
         'link': {'href': upcoming['url'], 'label': label},
         'notSetUp': count_of(ngettext(
-            '%(count)s site with fish is not set up for reports: what it owes is not known, so nothing is listed as due '
-            'for it.',
-            '%(count)s sites with fish are not set up for reports: what they owe is not known, so nothing is listed as '
-            'due for them.', sites), sites) if sites else None,
+            '%(count)s site with fish is not set up for reports: what it owes is not known.',
+            '%(count)s sites with fish are not set up for reports: what they owe is not known.', sites), sites) if sites else None,
     }
 
 
@@ -125,23 +124,20 @@ def _tiles(user, found, now):
                           'figure': tonnes(sum(row['biomass_kg'] for row in stocked)),
                           'sub': ' · '.join([
                               count_of(ngettext('%(count)s unit stocked', '%(count)s units stocked', units), units),
-                              *([str(ESTIMATED_SINCE)] if any(row['estimated'] for row in stocked) else [])]),
-                          'source': _('Stock ledger · %(time)s') % {
-                              'time': formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')},
+                              *([_('estimated')] if any(row['estimated'] for row in stocked) else [])]),
                           'href': reverse('farm:production_units')})
     if alarms is not None:
-        # alarms.read.attention, the one reader: the figure counts open alarms; its second line counts units (their water
-        # as the alarm engine judges it now), and says so, never mixed with the Water chips' sampling points
+        # alarms.read.attention, the one reader: the figure counts open alarms, by severity under it; its units (their water
+        # as the alarm engine judges it now) are said on the plate Open alarms, never mixed with the Water chips' points
         found = alarms['attention']
         tiles.append({'key': 'alarms', 'label': _('Open alarms'), 'figure': whole(found.alarms),
                       'href': reverse('alarms:alarm_list'), 'status': found.status or None,
                       'statusLabel': {'critical': _('Critical'), 'warning': _('Warning')}.get(found.status),
-                      'sub': ' · '.join(_alarm_counts(found)) or None,
-                      'sub2': ' · '.join(units_said(found)) or None})
+                      'sub': ' · '.join(_alarm_counts(found)) or None})
     if people is not None:
         tiles.append({'key': 'on_site', 'label': _('On site now'), 'figure': whole(people['on_site']),
-                      'href': ui.url_open(user, *ui.TODAY) or None, 'sub': _('Everyone clocked in, all teams'),
-                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['board'].split_sites) or None})
+                      'href': ui.url_open(user, *ui.TODAY) or None, 'sub': ' · '.join(f'{name} {count}' for name, count in people['board'].split_sites)
+                      or _('Everyone clocked in, all teams')})
     if reports is not None:
         late = len(reports['late']) + len(reports['late_duties'])
         tiles.append({'key': 'reports', 'label': _('Reports due'), 'figure': whole(reports['count']),
@@ -153,14 +149,20 @@ def _tiles(user, found, now):
                       'href': reverse('messaging:inbox'),
                       'sub': count_of(ngettext('in %(count)s conversation', 'in %(count)s conversations', messages['conversations']), messages['conversations'])
                       if messages['unread'] else None})
-    # Each figure says where it comes from and when it was read (the design's tile foot): the page it is read from, by the
-    # menu's own name, and the moment, on the company's clock. The stock tile already names the ledger.
-    time = formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')
-    sources = {'sites': str(_('Sites')), 'alarms': f"{_('Alarms')} · {time}", 'on_site': f"{_('Today & attendance')} · {time}",
-               'reports': f"{_('Regulatory reports')} · {time}", 'messages': f"{_('Messages')} · {time}"}
-    for tile in tiles:
-        tile.setdefault('source', sources.get(tile['key']))
     return tiles
+
+
+def _read_from(tiles, now, estimated):
+    """Where each figure of `tiles` comes from and when it was read, behind "How it is worked out" at the plate's foot: the
+    page it is read from, by the menu's own name, and the moment, on the company's clock."""
+    time = formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')
+    sources = {'sites': str(_('Sites')), 'biomass': _('Stock records at %(clock)s') % {'clock': time}, 'alarms': f"{_('Alarms')} · {time}",
+               'on_site': ' · '.join(filter(None, [name_of(next((tile['href'] for tile in tiles if tile['key'] == 'on_site'), None)), time])), 'reports': f"{_('Regulatory reports')} · {time}",
+               'messages': f"{_('Messages')} · {time}"}
+    return L.explained([], [
+        L.how(capfirst(str(ESTIMATED_SINCE)), _('Biomass')) if estimated else None,
+        L.how(_('Everyone clocked in, all teams'), _('On site now')) if any(tile['key'] == 'on_site' for tile in tiles) else None,
+        L.how('', _('Where the figures come from'), items=[f"{tile['label']}: {sources[tile['key']]}" for tile in tiles])])
 
 
 def _alarm_counts(found):
@@ -223,10 +225,6 @@ def _sites(user, sites, now):
 def _alarms(alarms):
     return {
         'title': _('Open alarms'), 'link': {'href': reverse('alarms:alarm_list'), 'label': _('Alarms')},
-        # the classic page's test (alarms/_not_sent.html: connected.push), in words for a page with no outbox under it
-        'safety': None if alarms['connected'].get('push') else _(
-            'Nothing is sent yet: the push transport is not connected (the mobile app comes later). Every notification '
-            'waits in the outbox on the Alarms page, with its recipient and level, and is sent once it is.'),
         'columns': {'severity': _('Severity'), 'what': _('What')},
         'rows': [{'key': str(alarm.pk), 'severity': str(alarm.get_severity_display()),
                   'kind': 'critical' if alarm.severity == 'critical' else 'warning', 'what': alarm.said,
@@ -259,7 +257,7 @@ def _people(people):
     if people['to_decide'] is not None:
         tiles.append({'key': 'to_decide', 'label': _('Leave to decide'), 'figure': whole(people['to_decide']),
                       'href': reverse('hr:leaverequest_list')})
-    return {'title': _('Office people today'), 'link': {'href': reverse('hr:today'), 'label': _('Today & attendance')},
+    return {'title': _('Office people today'), 'link': {'href': reverse('hr:today'), 'label': name_of(reverse('hr:today'))},
             'tiles': tiles}
 
 
@@ -320,10 +318,11 @@ def overview_props(user, moment=None, found=None):
     read none of them is told so (`empty`)."""
     found = overview(user, moment) if found is None else found
     now = found['now']
+    tiles = _tiles(user, found, now)
     blocks = {
         'today': {'title': _('Company today'),
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': found['zone']},
-                  'tiles': _tiles(user, found, now)},
+                  'tiles': tiles, 'how': _read_from(tiles, now, any(row.get('estimated') for row in (found['sites'] or {}).get('rows', ())))},
         'sites': _sites(user, found['sites'], now) if found['sites'] is not None else None,
         'alarms': _alarms(found['alarms']) if found['alarms'] is not None else None,
         # the office's people, for who may open their page: a person whose HR is all in Production sees none of them, and

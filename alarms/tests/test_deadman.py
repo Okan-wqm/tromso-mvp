@@ -9,6 +9,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -38,6 +39,7 @@ class DeadManCase(AlarmsCase):
             failed_steps=steps, stale_after_seconds=45, last_send_at=now))
 
 
+@override_settings(ATTENTION_CACHE_SECONDS=0)
 class PageTests(DeadManCase):
     def setUp(self):
         super().setUp()
@@ -59,6 +61,50 @@ class PageTests(DeadManCase):
                     page = self.said(name)
                     self.assertIn('NOT being checked', page)
                     self.assertIn(words, page)
+
+    def test_in_the_new_look_the_line_at_the_top_says_it_on_every_page_and_only_the_alarms_page_again(self):
+        """The state of the alarms is said once (core/ui.py `watch_item`): in the line at the top of every page, in a few words,
+        leading to the Alarms page, which has the whole of it. The monitoring wall has no such line: it says it itself."""
+        cases = [(lambda: None, 'Alarms are NOT being checked'),
+                 (lambda: self.row(120), 'Alarms are NOT being checked'),
+                 (lambda: self.row(10, ok_seconds_ago=300, steps='water'), 'Part of the alarms is NOT checked')]
+        for prepare, words in cases:
+            AlarmWorkerStatus.objects.all().delete()
+            prepare()
+            for name in {*PAGES, 'home', 'farm:site_list'}:
+                with self.subTest(words=words, page=name):
+                    page = self.client.get(reverse(name), {'ui': 'next'}).content.decode()
+                    top, body = page[:page.index('<main')], page[page.index('<main'):]
+                    self.assertRegex(top, rf'<a class="ui-strip-item" href="{reverse("alarms:alarm_list")}" data-strip="watch" '
+                                          rf'data-said="{words}" data-status="critical">')
+                    self.assertEqual('NOT being checked' in body, name == 'alarms:alarm_list')
+        wall = self.client.get(reverse('monitoring:monitor'), {'ui': 'next', 'wall': '1'}).content.decode()
+        self.assertNotIn('data-strip=', wall)
+        self.assertIn('NOT being checked', wall)
+
+    def test_a_person_without_the_alarms_is_told_too_and_led_to_what_to_do(self):
+        nobody = get_user_model().objects.create_user('nobody', 'nobody@example.com', 'x')
+        self.client.force_login(nobody)
+        state = reverse('alarms:alarm_state')
+        page = self.client.get(reverse('home'), {'ui': 'next'})
+        self.assertContains(page, f'href="{state}" data-strip="watch"')
+        told = self.client.get(state)
+        self.assertContains(told, 'The alarms are NOT being checked: no alarm worker has run here.')
+        self.assertContains(told, 'look at the fish and read the meters yourself')
+        self.assertNotContains(told, '<a class="ui-way-here"')             # no way back to a page that refuses them
+        self.row(5)
+        told = self.client.get(state)
+        self.assertNotContains(told, 'NOT being checked')
+        self.assertContains(told, 'The alarms were last checked')
+        # who reads no water and no stock is not told of the phones; who does is
+        self.assertNotContains(self.client.get(reverse('home'), {'ui': 'next'}), 'data-strip="watch"')
+        nobody.groups.add(role('Water reader', 'view_watermeasurement'))
+        self.client.force_login(get_user_model().objects.get(pk=nobody.pk))
+        with override_settings(ALARM_TRANSPORTS={}):
+            self.assertContains(self.client.get(reverse('home')), 'Alarms are not sent to anyone')
+            self.assertContains(self.client.get(state), 'nobody’s phone rings')
+        self.client.force_login(get_user_model().objects.get(username='admin'))
+        self.assertRedirects(self.client.get(state), reverse('alarms:alarm_list'))
 
     def test_nothing_is_said_while_they_are_checked_and_the_water_page_says_when(self):
         self.row(5)

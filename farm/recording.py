@@ -47,6 +47,13 @@ class Kind:
         query = {**({'next': back} if back and self.goes_back else {}), **({} if self.in_path else {'unit': unit.pk})}
         return reverse(self.route, args=[unit.pk] if self.in_path else []) + (f'?{urlencode(query)}' if query else '')
 
+    def offered(self, user, unit=None, back=''):
+        """(address, words) of its form, for a warning that asks for the record; None to who may not make it. Without a `unit`, the
+        form asks which."""
+        if not user.has_perm(self.record_right):
+            return None
+        return self.address(unit, back) if unit is not None else reverse(self.route), self.action
+
 
 def _operation(kind, action):
     """An operation on the unit's fish: any line of it at the unit, while it counts."""

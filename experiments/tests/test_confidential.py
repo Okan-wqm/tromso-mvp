@@ -29,7 +29,7 @@ from unittest import mock
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import URLResolver, get_resolver, reverse
 from django.urls.converters import IntConverter, UUIDConverter
 from django.utils import timezone
@@ -164,6 +164,9 @@ def normal(data, ids=()):
     return data
 
 
+# The line at the top of every page says at once what was read of the units in the last seconds, else "Reading the alarms…" (core/ui.py
+# `context`): with nothing kept two pages drawn some seconds apart are the same, and every reading of the alarms is a fresh one.
+@override_settings(ATTENTION_CACHE_SECONDS=0)
 class WalkCase(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -403,7 +406,7 @@ STOCK_FIGURES = ('inventory:storage',)
 KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
-KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+KILOS_SAID = 'Need ahead'                          # the chart's words: [term, text]
 # The amount to order with the work's feed in it (inventory/feed_plan_page.py order_cell, _file_rows): [(where, what it reads)].
 ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2013', 'href': None, 'strong': False, 'chip': None, 'chips': [],
                                             'sub': ['No amount: difference from confidential work.']}),
@@ -510,7 +513,8 @@ def kilos(value):
 def anonymous(rows, path):
     """The anonymous lines of a list with X (rows keyed `confidential`): at most one, of its fixed shape, the unit's
     words and its one sub-line, a dash for its days (and for its fish, weight and target, shown with the production
-    plans' right), only its kilos free (review REVIEW-4 F4-2): [finding]."""
+    plans' right), only its kilos free (review REVIEW-4 F4-2); on a phone every cell with a dash waits in its fold-out
+    (`later`), and no cell that says something: [finding]."""
     from core import listprops as L
     from farm.templatetags.stock import DASH
     if len(rows) > 1:
@@ -523,7 +527,7 @@ def anonymous(rows, path):
         shape = json.loads(json.dumps(L.row(ANONYMOUS[1], {
             'unit': L.cell(ANONYMOUS_UNIT, strong=True, sub=[ANONYMOUS_SUB]),
             **{name: L.cell(DASH) for name in dashes}, 'kg': L.cell(kg, strong=True)})))
-        if row != shape:
+        if {key: value for key, value in row.items() if key != 'later'} != shape or set(row.get('later', ())) != set(dashes):
             found.append(f'{path}: the anonymous line is not its fixed shape: {row!r:.800}')
         if not kilos(kg) or kg == DASH:
             found.append(f'{path}: the kilos of the anonymous line read {kg!r}')
@@ -571,6 +575,7 @@ def kilos_apart(before, after):
     return apart(before.drawn, after.drawn)
 
 
+@override_settings(ATTENTION_CACHE_SECONDS=0)        # as the walk's
 class NonInterferenceTests(TestCase):
     """What an outsider reads on every list is the same before X exists and after: on the feed plan's pages and files
     too (review REVIEW-3), whose world has rows (world.build_feed)."""

@@ -26,6 +26,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/operations/tasks/recurring/new/",
+    "label": "Legg til gjentakende oppgave"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Søk i gjentakende oppgaver",
    "search": {
@@ -55,46 +62,101 @@
        "label": "På pause"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filtre",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Ta bort",
     "covered": "Status: Aktive og satt på pause"
    },
-   "submit": "Filtrer",
-   "add": {
-    "href": "/operations/tasks/recurring/new/",
-    "label": "Legg til gjentakende oppgave"
+   "sort": {
+    "name": "sort",
+    "label": "Sorter etter",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Vanlig rekkefølge"
+     },
+     {
+      "value": "title",
+      "label": "Gjentakende oppgave ↑"
+     },
+     {
+      "value": "-title",
+      "label": "Gjentakende oppgave ↓"
+     },
+     {
+      "value": "next",
+      "label": "Neste ↑"
+     },
+     {
+      "value": "-next",
+      "label": "Neste ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Bruk",
+   "count": {
+    "text": "3 i alt",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "plan",
-    "tone": "neutral",
-    "text": "En gjentakende oppgave planlegger oppgavene sine opptil 14 dager fram; de står på siden Oppgaver. Å endre eller sette den på pause planlegger på nytt oppgavene fra i dag som ingen har rørt; de andre blir som de er."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Om denne siden",
+   "parts": [
+    {
+     "title": "Hvor langt fram",
+     "text": "En gjentakende oppgave planlegges 14 dager fram. Oppgavene står på siden Oppgaver.",
+     "items": []
+    },
+    {
+     "title": "Når den endres eller settes på pause",
+     "text": "Fra i dag planlegges oppgavene ingen har rørt, på nytt. De andre blir som de er.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Gjentakende oppgaver",
    "columns": [
     {
      "key": "title",
      "label": "Gjentakende oppgave",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=title",
+      "direction": null
+     }
     },
     {
      "key": "repeats",
      "label": "Gjentas",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "place",
      "label": "Plassering",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "assignees",
@@ -104,23 +166,31 @@
     {
      "key": "next",
      "label": "Neste",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=next",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "54458692-5ded-4bcf-99be-366737366e74",
+     "key": "ea429a63-81c8-4d4b-b25d-69d5c0451ecd",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -183,21 +253,26 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/delete/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/delete/",
        "label": "Slett Test filter wash",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "next",
+      "status"
      ]
     },
     {
-     "key": "66c471fc-b4a2-496d-b133-76b394b8b471",
+     "key": "4ed5d3a0-cdda-49a4-8685-074c2589fa88",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -261,21 +336,25 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/delete/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/delete/",
        "label": "Slett Test oxygen round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "cbe53c36-a65f-4354-9977-1f21f53cc9d0",
+     "key": "94ce915c-4c83-47b7-a034-74b66871f7e1",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -338,15 +417,21 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/delete/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/delete/",
        "label": "Slett Test round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "status"
      ]
     }
    ],
-   "actionsLabel": "Handlinger"
+   "actionsLabel": "Handlinger",
+   "moreLabel": "Mer",
+   "openLabel": "Detaljer"
   },
   "timeline": null,
   "empty": {
@@ -363,6 +448,13 @@
  "questions": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/authority-questions/new/",
+    "label": "Legg til åpent spørsmål"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Søk i åpne spørsmål",
    "search": {
@@ -396,29 +488,70 @@
        "label": "Besvart: annerledes"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filtre",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Ta bort",
     "covered": "Status: Alle statuser"
    },
-   "submit": "Filtrer",
-   "add": {
-    "href": "/authority-questions/new/",
-    "label": "Legg til åpent spørsmål"
+   "sort": {
+    "name": "sort",
+    "label": "Sorter etter",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Vanlig rekkefølge"
+     },
+     {
+      "value": "authority",
+      "label": "Stilt til ↑"
+     },
+     {
+      "value": "-authority",
+      "label": "Stilt til ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Bruk",
+   "count": {
+    "text": "20 i alt",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "unverified",
-    "tone": "neutral",
-    "text": "Det bare myndigheten kan svare på, og som en rapportregel hviler på. Til et spørsmål er besvart er regelen ikke bekreftet: rapporten sier det når den sendes inn. Send spørsmålene, skriv ned hvem som spurte og når, og registrer svaret her."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Om denne siden",
+   "parts": [
+    {
+     "title": "Hvorfor disse spørsmålene",
+     "text": "Det bare myndigheten kan svare på, og som en regel i en rapport bygger på. Til det er besvart, er regelen ubekreftet, og rapporten sier fra om det når den sendes inn.",
+     "items": []
+    },
+    {
+     "title": "Hva du gjør",
+     "text": "Send spørsmålet, noter hvem som spurte og når, og registrer svaret her.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Spørsmål til myndighetene",
    "columns": [
@@ -430,22 +563,34 @@
     {
      "key": "question",
      "label": "Spørsmål",
-     "numeric": false
+     "numeric": false,
+     "wide": "long"
     },
     {
      "key": "authority",
      "label": "Stilt til",
-     "numeric": false
+     "numeric": false,
+     "phone": false,
+     "wide": "some",
+     "sort": {
+      "href": "?sort=authority",
+      "direction": null
+     }
     },
     {
      "key": "affects",
      "label": "Rapportregelen den gjelder",
-     "numeric": false
+     "numeric": false,
+     "folded": true
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "answer",
@@ -455,25 +600,26 @@
    ],
    "rows": [
     {
-     "key": "431294e2-02f2-4caa-9aed-0abc156a06ae",
+     "key": "33d9ba39-461a-48bb-b4b1-d48b3d759b97",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q1",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Er mengden i virkestoff.mengde mengden av preparatet eller av virkestoffet? Hva multipliseres styrke med?",
+       "text": "Er mengden i virkestoff.mengde mengden av preparatet eller av…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Er mengden i virkestoff.mengde mengden av preparatet eller av virkestoffet? Hva multipliseres styrke med?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -516,40 +662,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "label": "Rediger Q1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/delete/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/delete/",
        "label": "Slett Q1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "41dab990-da5e-4770-bb9b-299d97625796",
+     "key": "22cc22c4-b158-471a-8b2e-b1ac2d317a9a",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q10",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Hvordan klassifiseres en landlokalitet for forskning (annen produksjon, § 3 l), og hvilke plikter følger med?",
+       "text": "Hvordan klassifiseres en landlokalitet for forskning (annen…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Hvordan klassifiseres en landlokalitet for forskning (annen produksjon, § 3 l), og hvilke plikter følger med?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -592,28 +745,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "label": "Rediger Q10",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/delete/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/delete/",
        "label": "Slett Q10",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "b24f54f6-3a98-4c50-a530-79457663c3e1",
+     "key": "091e3db2-fbcd-479b-bc69-67bb76fc40fc",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q11",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -668,40 +827,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "label": "Rediger Q11",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/delete/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/delete/",
        "label": "Slett Q11",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "57347d0b-121e-4ab4-9f87-283688d57ca8",
+     "key": "77391943-3dc5-4af9-ada2-202faf3a77c7",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q12",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Flyttes den 7., eller tirsdagen, når den faller på en helg eller en helligdag? Hvilket år gjelder for en uke som går over 1. januar?",
+       "text": "Flyttes den 7., eller tirsdagen, når den faller på en helg eller en…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Flyttes den 7., eller tirsdagen, når den faller på en helg eller en helligdag? Hvilket år gjelder for en uke som går over 1. januar?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -744,40 +910,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "label": "Rediger Q12",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/delete/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/delete/",
        "label": "Slett Q12",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9cd61ac2-3953-48a4-a17e-dc88a7a630a7",
+     "key": "bb64ced5-2d27-473e-91ab-c4c63e759c24",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q2",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Definisjonene av FORBEHANDLING, BADEBEHANDLING og ANNEN_BEHANDLING: er en injeksjon ANNEN_BEHANDLING, er medisinfôr FORBEHANDLING?",
+       "text": "Definisjonene av FORBEHANDLING, BADEBEHANDLING og ANNEN_BEHANDLING…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Definisjonene av FORBEHANDLING, BADEBEHANDLING og ANNEN_BEHANDLING: er en injeksjon ANNEN_BEHANDLING, er medisinfôr FORBEHANDLING?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -820,40 +993,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "label": "Rediger Q2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/delete/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/delete/",
        "label": "Slett Q2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "a4fa8e87-a638-40cb-b7ec-c73638c97b91",
+     "key": "e3b7aa5a-9feb-48b8-b35a-f34100b414b6",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q3",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Settefisk: hva er antallet ved månedsslutt for en enhet som ble tømt i løpet av måneden, og kan samme karId stå to ganger for to arter?",
+       "text": "Settefisk: hva er antallet ved månedsslutt for en enhet som ble tømt…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Settefisk: hva er antallet ved månedsslutt for en enhet som ble tømt i løpet av måneden, og kan samme karId stå to ganger for to arter?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -896,40 +1076,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "label": "Rediger Q3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/delete/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/delete/",
        "label": "Slett Q3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "fbfe01d7-f328-4295-a63f-f24fbb62033d",
+     "key": "9f6b8a84-6de1-49a6-be35-a8b18cf5fe70",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q4",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Rensefisk: hvor føres fisk som er levert ut av selskapet eller sendt til slakting (antallFlyttetUt eller antallKanIkkeGjøresRedeFor)? Gjelder fôret bare rensefiskgruppene, eller alt fôr i enheten?",
+       "text": "Rensefisk: hvor føres fisk som er levert ut av selskapet eller sendt…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Rensefisk: hvor føres fisk som er levert ut av selskapet eller sendt til slakting (antallFlyttetUt eller antallKanIkkeGjøresRedeFor)? Gjelder fôret bare rensefiskgruppene, eller alt fôr i enheten?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -972,40 +1159,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "label": "Rediger Q4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/delete/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/delete/",
        "label": "Slett Q4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "63d4fa12-3b15-411c-8f81-e513d5a1d7b1",
+     "key": "92f175e1-fa1b-4a4d-9383-ed09a06ce1c3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q5",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Godtas et oppdrettsanlegg som den som melder planlagt slakting, og regnes kiloene i rund eller sløyd vekt? Betyr ukedagen slaktedagen?",
+       "text": "Godtas et oppdrettsanlegg som den som melder planlagt slakting, og…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Godtas et oppdrettsanlegg som den som melder planlagt slakting, og regnes kiloene i rund eller sløyd vekt? Betyr ukedagen slaktedagen?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1048,40 +1242,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "label": "Rediger Q5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/delete/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/delete/",
        "label": "Slett Q5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "032394a7-7c6b-4120-87a1-22d2014a63f1",
+     "key": "21213be0-63ef-4319-a227-3553109c0c61",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q6",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Sendes driftsplanen og planen etter lakselusforskriften § 4 bare inn i Altinn 3, eller også gjennom API-et? Godtas en for sen plan for 2027-28 fortsatt, og hva er konsekvensen?",
+       "text": "Sendes driftsplanen og planen etter lakselusforskriften § 4 bare inn…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Sendes driftsplanen og planen etter lakselusforskriften § 4 bare inn i Altinn 3, eller også gjennom API-et? Godtas en for sen plan for 2027-28 fortsatt, og hva er konsekvensen?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1124,40 +1325,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "label": "Rediger Q6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/delete/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/delete/",
        "label": "Slett Q6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "70a4e718-fc4e-40b1-8598-c1803412d682",
+     "key": "a5501f8c-8575-4dc3-be11-2fca9d44db58",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q7",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Sendes årsbeholdningen på en landlokalitet og meldingene om en lokalitet tatt i bruk eller tømt inn gjennom et skjema eller gjennom et API, og hvor?",
+       "text": "Sendes årsbeholdningen på en landlokalitet og meldingene om en…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Sendes årsbeholdningen på en landlokalitet og meldingene om en lokalitet tatt i bruk eller tømt inn gjennom et skjema eller gjennom et API, og hvor?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1170,12 +1378,13 @@
        ]
       },
       "affects": {
-       "text": "Årlig beholdning på en landlokalitet, og en lokalitet tatt i bruk eller tømt (R21)",
+       "text": "Årlig beholdning på en landlokalitet, og en lokalitet tatt i bruk…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Årlig beholdning på en landlokalitet, og en lokalitet tatt i bruk eller tømt (R21)"
       },
       "status": {
        "text": null,
@@ -1200,28 +1409,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "label": "Rediger Q7",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/delete/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/delete/",
        "label": "Slett Q7",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1728f1bc-921e-44e4-bc08-68616d6342e3",
+     "key": "5056d423-081e-41ec-ada6-a5c592d15ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q8",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1276,40 +1491,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "label": "Rediger Q8",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/delete/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/delete/",
        "label": "Slett Q8",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c5dbb354-6d32-42a9-b6ed-d4043641973a",
+     "key": "1b5e4083-5163-43ff-be8a-9cb50b621345",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q9",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Gjelder årsrapporten til Statsforvalteren for vår tillatelse og vårt fylke, og når er fristen?",
+       "text": "Gjelder årsrapporten til Statsforvalteren for vår tillatelse og vårt…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Gjelder årsrapporten til Statsforvalteren for vår tillatelse og vårt fylke, og når er fristen?"
       },
       "authority": {
        "text": "Statsforvalteren",
@@ -1352,40 +1574,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "label": "Rediger Q9",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/delete/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/delete/",
        "label": "Slett Q9",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "4267b0f0-f5ed-4974-8213-bfd3547791f4",
+     "key": "eb218227-06dd-4142-8d16-9b14e9cbb1de",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T1",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Hvilken kategori skal død fisk i når årsaken er ukjent, eller er stress, sult, kannibalisme eller en genetisk årsak? Og fisk som avlives ved sortering fordi den er liten, misdannet eller vokser dårlig?",
+       "text": "Hvilken kategori skal død fisk i når årsaken er ukjent, eller er…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Hvilken kategori skal død fisk i når årsaken er ukjent, eller er stress, sult, kannibalisme eller en genetisk årsak? Og fisk som avlives ved sortering fordi den er liten, misdannet eller vokser dårlig?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1398,12 +1627,13 @@
        ]
       },
       "affects": {
-       "text": "Månedlig biomasse fra januar 2027: et tap der årsaken ikke er i kategoriene (LAW-1)",
+       "text": "Månedlig biomasse fra januar 2027: et tap der årsaken ikke er i…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Månedlig biomasse fra januar 2027: et tap der årsaken ikke er i kategoriene (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1428,40 +1658,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "label": "Rediger T1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/delete/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/delete/",
        "label": "Slett T1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c2a8b79e-84f0-4f0c-8174-770810ba623a",
+     "key": "4bd7e925-9f5b-449f-93a5-b17ab96fd7af",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T2",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Skal et anlegg rapportere fisk som en ny telling eller en tømt enhet viser at mangler (før: tellefeil og uforklarlig), under tap eller et annet sted, og hva med fisk funnet utover beholdningen?",
+       "text": "Skal et anlegg rapportere fisk som en ny telling eller en tømt enhet…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Skal et anlegg rapportere fisk som en ny telling eller en tømt enhet viser at mangler (før: tellefeil og uforklarlig), under tap eller et annet sted, og hva med fisk funnet utover beholdningen?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1504,40 +1741,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "label": "Rediger T2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/delete/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/delete/",
        "label": "Slett T2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "f253611e-9ef6-4142-a15c-fa0371621caa",
+     "key": "48cbdb36-d090-401a-b7e2-04c24f623ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T3",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Er hele fiskegrupper som slaktes og deretter destrueres eller ensileres, «avliving» med sin årsak, eller «utkast slakteri»? Er de «utkast» (antall kasserte fisk) i skjemaet fra før januar 2027?",
+       "text": "Er hele fiskegrupper som slaktes og deretter destrueres eller…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Er hele fiskegrupper som slaktes og deretter destrueres eller ensileres, «avliving» med sin årsak, eller «utkast slakteri»? Er de «utkast» (antall kasserte fisk) i skjemaet fra før januar 2027?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1550,12 +1794,13 @@
        ]
       },
       "affects": {
-       "text": "Månedlig biomasse: fisk som er høstet og deretter destruert eller ensilert (HRP-3)",
+       "text": "Månedlig biomasse: fisk som er høstet og deretter destruert eller…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Månedlig biomasse: fisk som er høstet og deretter destruert eller ensilert (HRP-3)"
       },
       "status": {
        "text": null,
@@ -1580,40 +1825,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "label": "Rediger T3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/delete/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/delete/",
        "label": "Slett T3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9f0d8041-df71-433e-8e45-6ae3f6a853d7",
+     "key": "9866eda7-b5c0-4e1e-837b-96b39ac1070e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T4",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Skal det tidligere månedsskjemaet (beholdning, høsting, fôr) fortsatt sendes inn fra januar 2027 ved siden av de daglige tapene og beholdningene, eller erstatter «tap» og «beholdning» det?",
+       "text": "Skal det tidligere månedsskjemaet (beholdning, høsting, fôr) fortsatt…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Skal det tidligere månedsskjemaet (beholdning, høsting, fôr) fortsatt sendes inn fra januar 2027 ved siden av de daglige tapene og beholdningene, eller erstatter «tap» og «beholdning» det?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1656,40 +1908,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "label": "Rediger T4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/delete/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/delete/",
        "label": "Slett T4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1f03a974-b632-46c8-a22e-5d1b5c4a5412",
+     "key": "6de1ef3c-06c4-4cee-b5f4-e73a29932745",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T5",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Skal klekkerier og andre landlokaliteter, og rensefisken på en sjølokalitet, også rapportere tap og beholdning per dag?",
+       "text": "Skal klekkerier og andre landlokaliteter, og rensefisken på en…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Skal klekkerier og andre landlokaliteter, og rensefisken på en sjølokalitet, også rapportere tap og beholdning per dag?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1702,12 +1961,13 @@
        ]
       },
       "affects": {
-       "text": "Månedlig biomasse fra januar 2027: landlokaliteter, klekkerier og rensefisk (LAW-1)",
+       "text": "Månedlig biomasse fra januar 2027: landlokaliteter, klekkerier og…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Månedlig biomasse fra januar 2027: landlokaliteter, klekkerier og rensefisk (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1732,40 +1992,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "label": "Rediger T5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/delete/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/delete/",
        "label": "Slett T5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "e059bc5e-a625-4df0-ac50-bef2d5cd386d",
+     "key": "5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T6",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Kan snittvekten for en dag være anleggets anslag ut fra fôringen mellom to veiinger, slik biomassen ved månedsslutt er?",
+       "text": "Kan snittvekten for en dag være anleggets anslag ut fra fôringen…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Kan snittvekten for en dag være anleggets anslag ut fra fôringen mellom to veiinger, slik biomassen ved månedsslutt er?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1808,28 +2075,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "label": "Rediger T6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/delete/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/delete/",
        "label": "Slett T6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "af5f954d-4f13-431c-98dd-ad18b5d0cfb3",
+     "key": "8e08518c-237c-4f8f-8da6-826e2d55478e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1884,28 +2157,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "label": "Rediger TQ1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/delete/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/delete/",
        "label": "Slett TQ1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "aebfe35d-a497-44fd-ab09-c5e52273584b",
+     "key": "14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1962,22 +2241,29 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "label": "Rediger TQ2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/delete/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/delete/",
        "label": "Slett TQ2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "authority"
      ]
     }
    ],
-   "actionsLabel": "Handlinger"
+   "actionsLabel": "Handlinger",
+   "moreLabel": "Mer",
+   "openLabel": "Detaljer"
   },
   "timeline": null,
   "empty": {
@@ -2013,6 +2299,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Legg til forsøk"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Søk i forsøk",
    "search": {
@@ -2046,7 +2339,8 @@
        "label": "Avsluttet"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2059,11 +2353,12 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2076,90 +2371,211 @@
        "label": "Alle arter"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtre",
-    "open": false,
-    "said": "",
+    "rest": "Filtre",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Ta bort",
     "covered": "Status: Alle statuser · Lokalitet: Alle lokaliteter · Art: Alle arter"
    },
-   "submit": "Filtrer",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Legg til forsøk"
+   "sort": {
+    "name": "sort",
+    "label": "Sorter etter",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Vanlig rekkefølge"
+     },
+     {
+      "value": "experiment",
+      "label": "Forsøk ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Forsøk ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Lokalitet ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Lokalitet ↓"
+     },
+     {
+      "value": "species",
+      "label": "Art ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Art ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Dag 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Dag 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Dager ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Dager ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Grupper ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Grupper ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replikater ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replikater ↓"
+     }
+    ]
+   },
+   "submit": "Bruk",
+   "count": {
+    "text": "Viser 4 av 5 (1 er filtrert bort)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene og karene og dagene hver av dem er booket til. Et utkast reserverer karene sine; å starte det låser designet, og tallene leses fra anleggets egne registre."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Om denne siden",
+   "parts": [
+    {
+     "title": "Hva et forsøk er",
+     "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene deres og karene og dagene hvert av dem er satt av til.",
+     "items": []
+    },
+    {
+     "title": "Fra utkast til start",
+     "text": "Et utkast reserverer karene sine. Når forsøket startes, er oppsettet låst. Tallene leses fra anleggets egne registreringer.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Forsøk",
    "columns": [
     {
      "key": "experiment",
      "label": "Forsøk",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Lokalitet",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Art",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Dag 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Dager",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Grupper",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replikater",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "31c5ebc8-f431-447e-8c1c-8eb99f653058",
+     "key": "c48dcfa0-b1e0-48f0-983d-767c2606c01e",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/view/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2230,21 +2646,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/",
        "label": "Rediger Test started trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2315,28 +2737,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Rediger Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Slett Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "0b5c6e1d-bb33-40bf-92a2-f04bc70f9472",
+     "key": "7713ceaa-ae69-4e41-91b3-794e8642eddf",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/view/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2407,28 +2836,36 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/",
        "label": "Rediger Test light trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/delete/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/delete/",
        "label": "Slett Test light trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2499,22 +2936,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Rediger Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Slett Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Handlinger"
+   "actionsLabel": "Handlinger",
+   "moreLabel": "Mer",
+   "openLabel": "Detaljer"
   },
   "timeline": null,
   "empty": {
@@ -2549,6 +2995,13 @@
      "current": false
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Legg til forsøk"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Søk i forsøk",
@@ -2588,7 +3041,8 @@
        "label": "Avsluttet"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2601,11 +3055,12 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2618,90 +3073,211 @@
        "label": "Alle arter"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtre",
-    "open": false,
-    "said": "",
+    "rest": "Filtre",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Ta bort",
     "covered": "Status: Alle statuser · Lokalitet: Alle lokaliteter · Art: Alle arter"
    },
-   "submit": "Filtrer",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Legg til forsøk"
+   "sort": {
+    "name": "sort",
+    "label": "Sorter etter",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Vanlig rekkefølge"
+     },
+     {
+      "value": "experiment",
+      "label": "Forsøk ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Forsøk ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Lokalitet ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Lokalitet ↓"
+     },
+     {
+      "value": "species",
+      "label": "Art ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Art ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Dag 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Dag 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Dager ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Dager ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Grupper ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Grupper ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replikater ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replikater ↓"
+     }
+    ]
+   },
+   "submit": "Bruk",
+   "count": {
+    "text": "Viser 2 av 5 (3 er filtrert bort)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene og karene og dagene hver av dem er booket til. Et utkast reserverer karene sine; å starte det låser designet, og tallene leses fra anleggets egne registre."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Om denne siden",
+   "parts": [
+    {
+     "title": "Hva et forsøk er",
+     "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene deres og karene og dagene hvert av dem er satt av til.",
+     "items": []
+    },
+    {
+     "title": "Fra utkast til start",
+     "text": "Et utkast reserverer karene sine. Når forsøket startes, er oppsettet låst. Tallene leses fra anleggets egne registreringer.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Forsøk",
    "columns": [
     {
      "key": "experiment",
      "label": "Forsøk",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Lokalitet",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Art",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Dag 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Dager",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Grupper",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replikater",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2772,28 +3348,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Rediger Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Slett Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2864,22 +3447,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Rediger Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Slett Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Handlinger"
+   "actionsLabel": "Handlinger",
+   "moreLabel": "Mer",
+   "openLabel": "Detaljer"
   },
   "timeline": null,
   "empty": {
@@ -2914,6 +3506,13 @@
      "current": true
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Legg til forsøk"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Søk i forsøk",
@@ -2953,7 +3552,8 @@
        "label": "Avsluttet"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2966,11 +3566,12 @@
        "label": "Alle lokaliteter"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2983,90 +3584,211 @@
        "label": "Alle arter"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Laks"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Laks"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filtre",
-    "open": false,
-    "said": "",
+    "rest": "Filtre",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Ta bort",
     "covered": "Status: Alle statuser · Lokalitet: Alle lokaliteter · Art: Alle arter"
    },
-   "submit": "Filtrer",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Legg til forsøk"
+   "sort": {
+    "name": "sort",
+    "label": "Sorter etter",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "Vanlig rekkefølge"
+     },
+     {
+      "value": "experiment",
+      "label": "Forsøk ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Forsøk ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Lokalitet ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Lokalitet ↓"
+     },
+     {
+      "value": "species",
+      "label": "Art ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Art ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Dag 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Dag 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Dager ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Dager ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Grupper ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Grupper ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replikater ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replikater ↓"
+     }
+    ]
+   },
+   "submit": "Bruk",
+   "count": {
+    "text": "Viser 1 av 5 (4 er filtrert bort)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene og karene og dagene hver av dem er booket til. Et utkast reserverer karene sine; å starte det låser designet, og tallene leses fra anleggets egne registre."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "Om denne siden",
+   "parts": [
+    {
+     "title": "Hva et forsøk er",
+     "text": "Et forsøk med én art på én lokalitet: gruppene, replikatene deres og karene og dagene hvert av dem er satt av til.",
+     "items": []
+    },
+    {
+     "title": "Fra utkast til start",
+     "text": "Et utkast reserverer karene sine. Når forsøket startes, er oppsettet låst. Tallene leses fra anleggets egne registreringer.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Forsøk",
    "columns": [
     {
      "key": "experiment",
      "label": "Forsøk",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Lokalitet",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Art",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Dag 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Dager",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Grupper",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replikater",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "a097b322-7f34-4869-a597-c85cf3a755ea",
+     "key": "9214e063-cd2c-432c-8d97-4024d74287e0",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/view/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -3142,22 +3864,32 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/",
        "label": "Rediger Test design kept",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Rediger"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/delete/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/delete/",
        "label": "Slett Test design kept",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Slett"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Handlinger"
+   "actionsLabel": "Handlinger",
+   "moreLabel": "Mer",
+   "openLabel": "Detaljer"
   },
   "timeline": null,
   "empty": {

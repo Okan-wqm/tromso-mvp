@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n stock feeding farm_words %}
-{% comment %} Operations › Feeding › Protocol assignments and Profile assignments (farm.resources.assignment_tab): which table
+{% comment %} Setup › Feeding rules › Feeding protocol assignments and Temperature profile assignments (farm.resources.assignment_tab): which table
    (a feeding protocol, a temperature profile: `kind`) applies to which fish from which day. The rows one dialog
    wrote (several units at once) are listed together; "Feeds now" counts the fish the row applies to today, after
    the more specific rows (batch in unit, then unit, then whole batch).{% endcomment %}
@@ -38,7 +38,7 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}{% farm_words as fw %}<p class="panel-help">{{ kind.how }}</p>{% endblock %}
+{% block notice %}{% farm_about parts=kind.about %}{% endblock %}
 {% block empty_text %}{{ kind.empty }}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="table-wrap">

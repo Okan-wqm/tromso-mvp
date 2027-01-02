@@ -72,6 +72,35 @@ class SiteReportsTests(DueTestCase):
         rows = self.rows(ReportKind.SMOLT)
         self.assertEqual([(row.period.key, row.report) for row in rows], [('2026-10', draft)])
 
+    def test_a_draft_the_records_do_not_ask_for_is_listed_and_counted_as_the_list_of_reports_says_it(self):
+        """Three drafts past their deadline at a site without a reports-from date stood as overdue in the list while the overview
+        said that no report was due."""
+        self.october()
+        Site.objects.filter(pk=self.hatchery.pk).update(reports_from=None)
+        self.hatchery.refresh_from_db()
+        draft = Report.objects.create(kind=ReportKind.SMOLT, site=self.hatchery, period_start=date(2026, 9, 1))
+        running = Report.objects.create(kind=ReportKind.SMOLT, site=self.hatchery, period_start=date(2026, 11, 1))
+        row, = self.rows(ReportKind.SMOLT)
+        self.assertEqual((row.report, row.period.key, row.deadline, row.overdue), (draft, '2026-09', date(2026, 10, 7), True))
+        self.assertEqual(row.note, 'started by hand: the records do not say it is owed')
+        self.assertNotEqual(row.report, running)                                 # its month is not over yet
+        self.assertEqual([found.report for found in due.due_of(self.hatchery, Report.objects.filter(site=self.hatchery), lambda period: True,
+                                                               (date(2026, 1, 1), date(2026, 12, 31)), TODAY)[0].rows
+                          if found.kind == ReportKind.SMOLT], [draft])
+        # closed with a reason it is neither due nor overdue, on the page of the report as in the list
+        self.assertTrue(draft.is_closed is False and compute.overdue(draft))
+        services.close_due(self.user, kind=ReportKind.SMOLT, place=self.hatchery, period=row.period, reason='Filed in the old system')
+        self.assertEqual(self.rows(ReportKind.SMOLT), [])
+        self.assertFalse(compute.overdue(Report.objects.get(pk=draft.pk)))
+        from ..resources import ReportResource
+        self.assertEqual({report.pk: report.is_closed for report in ReportResource.queryset()}, {draft.pk: True, running.pk: False})
+
+    def test_a_notice_a_person_wrote_of_a_site_that_is_not_set_up_is_listed(self):
+        Site.objects.filter(pk=self.hatchery.pk).update(reports_from=None)
+        draft = Report.objects.create(kind=ReportKind.WELFARE, site=self.hatchery, occurred_on=date(2026, 10, 30))
+        row, = self.rows(ReportKind.WELFARE)
+        self.assertEqual((row.report, row.deadline, row.overdue, row.about), (draft, None, True, ''))
+
     def test_a_sea_site_owes_the_lice_weeks_it_held_salmonids_and_the_monthly_biomass(self):
         self.stock(self.m1, 1000, '100', day(10, 5))
         weeks = self.rows(ReportKind.SEA_LICE)
@@ -378,6 +407,17 @@ class TheListPageTests(DueTestCase):
         self.assertContains(page, '<li>Hatchery (HA) ·')
         may_record(self.user, 'change_site')
         self.assertContains(self.client.get(reverse('reports:report_list')), link)
+
+    def test_the_new_look_says_it_in_one_line_over_the_reports_and_each_site_behind_it(self):
+        self.hatchery.reports_from = None
+        self.hatchery.save()
+        edit = reverse('farm:site_edit', args=[self.hatchery.pk])
+        said = {each['key']: each for each in self.client.get(reverse('reports:report_list'), {'ui': 'next'}).context['notices_over']}
+        self.assertEqual(said['not-set-up']['text'], '1 site with fish is not set up for reports: what it owes is not known.')
+        self.assertEqual(said['not-set-up']['which']['items'], [{'text': 'Hatchery (HA) · no reports-from date', 'href': None}])
+        may_record(self.user, 'change_site')
+        page = self.client.get(reverse('reports:report_list'), {'ui': 'next'})
+        self.assertContains(page, f'<a href="{edit}">Hatchery (HA) · no reports-from date</a>')
 
 
 class CheckReportsTests(DueTestCase):

@@ -43,11 +43,11 @@ class TasksMessagesStoryTests(StartedClock, TestCase):
                       (reverse('messaging:conversation', args=[f['hall_channel'].pk]), 'Test hall')]
         company = [(reverse('knowledge:document_list'), 'Test notifiable diseases of salmonids'),
                    (reverse('knowledge:knowledgeentry_list'), 'bacterial kidney disease')]
-        for language, menus in (('en', (('Tasks', 'Recurring tasks', 'Messages'), ('Library', 'Knowledge entries'))),
+        for language, menus in (('en', (('Tasks', 'Recurring tasks', 'Messages'), ('Document library', 'Knowledge entries'))),
                                 ('nb', (('Oppgaver', 'Gjentakende oppgaver', 'Meldinger'),
-                                        ('Bibliotek', 'Kunnskapsoppføringer'))),
+                                        ('Dokumentbibliotek', 'Kunnskapsoppføringer'))),
                                 ('tr', (('Görevler', 'Yinelenen görevler', 'Mesajlar'),
-                                        ('Kütüphane', 'Bilgi kayıtları')))):
+                                        ('Belge kütüphanesi', 'Bilgi kayıtları')))):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': production[0][0]})
                 for look in ('classic', 'next'):

@@ -186,6 +186,19 @@ class SelfPunchTests(PeopleTestCase):
         self.client.post(reverse('hr:production_punch', args=['out']))
         self.assertIsNotNone(AttendanceRecord.objects.get().clock_out)
 
+    def test_the_page_opens_while_in_and_says_since_when_and_the_way_out(self):
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.client.force_login(self.ann)
+                self.client.get(reverse('hr:production_today'), {'ui': look})
+                inside = self.client.post(reverse('hr:production_punch', args=['in']), follow=True)
+                self.assertContains(inside, 'Clocked in since')
+                self.assertContains(inside, 'Clock out</button>')
+                out = self.client.post(reverse('hr:production_punch', args=['out']), follow=True)
+                self.assertNotContains(out, 'Clocked in since')
+                self.assertFalse(AttendanceRecord.objects.filter(clock_out=None).exists())
+                AttendanceRecord.objects.all().delete()                     # for the other look: an empty day again
+
 
 class EnteredPresenceTests(PeopleTestCase):
     def setUp(self):
@@ -290,7 +303,7 @@ class EnteredPresenceTests(PeopleTestCase):
     def test_the_page_heading_is_attendance_not_today_though_the_permission_is_shared(self):
         self.client.force_login(self.lead)
         response = self.client.get(reverse('hr:production_attendancerecord_list'))
-        self.assertEqual((response.context['title'], response.context['group']), ('Attendance', 'Time & attendance'))
+        self.assertEqual((response.context['title'], response.context['group']), ('Production attendance records', 'Time & attendance'))
 
 
 class BoardTests(PeopleTestCase):
@@ -331,7 +344,7 @@ class BoardTests(PeopleTestCase):
 
     def test_the_tiles_share_out_the_people_planned_and_count_who_is_there_unplanned_apart(self):
         """Every person planned today is in exactly one tile, so the tiles add up to Planned today; Late is a part of
-        Here now; someone here without a plan is counted apart (Production › Team, Today & attendance)."""
+        Here now; someone here without a plan is counted apart (Production › Team, Production people today)."""
         dee, eve, fia, gus = (employee(f'E-9{n}', name) for n, name in enumerate(('Dahl', 'Eide', 'Fosse', 'Gran')))
         for person in (dee, eve, fia, gus):
             place(person, self.dept_a)
@@ -431,17 +444,18 @@ class BoardTests(PeopleTestCase):
         sites, showed a dash at the site they were on and at the others."""
         from config import company, company_props
         root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        everyone = 'Everyone clocked in, all teams'           # its people are not parted by site: the line says who is counted
         annex = Site.objects.create(name='Annex', code='AN', timezone='UTC')
 
         def said():
             found = company.overview(root, at(10))
             tile = next(tile for tile in company_props._tiles(root, found, at(10)) if tile['key'] == 'on_site')
-            return {row['site'].name: row['on_site'] for row in found['sites']['rows']}, tile['figure'], tile['sub2']
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 0}, '0', None))
+            return {row['site'].name: row['on_site'] for row in found['sites']['rows']}, tile['figure'], tile['sub']
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 0}, '0', everyone))
         punch(self.in_a, at(7))
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 1}, '1', None))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 1}, '1', everyone))
         punch(self.in_fin, at(7))
-        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 2}, '2', None))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 2}, '2', everyone))
         there = employee('E-90', 'Annexen')
         place(there, ProductionDepartment.objects.create(site=annex, name='Hall', code='AN-H'))
         punch(there, at(8))

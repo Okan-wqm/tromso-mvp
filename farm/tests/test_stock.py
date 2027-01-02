@@ -1104,7 +1104,7 @@ class PermissionTests(StockTestCase):
 
     def test_the_menu_and_the_role_matrix_place_it_under_operations(self):
         response = self.client.get(reverse('farm:production_units'))
-        self.assertContains(response, '<p class="rail-section">Operations</p>', html=True)
+        self.assertContains(response, '<span class="rail-section-name">Operations</span>', html=True)
         self.assertEqual(str(navigation.place('farm.view_stockoperation').path), 'Production · Operations')
         area = next(area for area in access.areas() if area.model == 'farm.StockOperation')
         self.assertEqual((str(area.label), area.actions), ('Production units', ('view', 'add', 'delete')))

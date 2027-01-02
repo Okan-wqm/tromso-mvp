@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 
 import type { Merged } from '../../poll.js';
+import { Boundary, IslandRoot } from './Boundary.js';
 
 // React Aria's press handling adds one <style> to the page the first time a pressable mounts, unless an element with this
 // id is already there. That inline style would break `style-src 'self'`: its one rule ships in static/css/ds.css
@@ -52,16 +53,29 @@ export function mount<P extends object>(name: string, Component: ComponentType<P
   let mounted = 0;
   for (const root of doc.querySelectorAll<HTMLElement>(`[data-island="${name}"]`)) {
     if (root.dataset.mounted) continue;
-    const props = readProps<P>(root);
+    let props: P;
+    try {
+      props = readProps<P>(root);
+    } catch (error) {
+      reportError(error);
+      root.dataset.failed = '';
+      continue;
+    }
     root.dataset.mounted = 'true';
-    const react = createRoot(root);
+    const react = createRoot(root, { onCaughtError: reportError });
     let turn = 0;
     const draw = (given: P, anew: boolean): void => {
-      if (anew) turn += 1;
+      // what failed is tried anew with the next answer of a list that follows
+      if (anew || root.dataset.failed !== undefined) turn += 1;
+      delete root.dataset.failed;
       react.render(
         <StrictMode>
           <I18nProvider locale={doc.documentElement.lang || 'en'}>
-            <Component key={turn} {...given} />
+            <IslandRoot value={root}>
+              <Boundary key={turn}>
+                <Component {...given} />
+              </Boundary>
+            </IslandRoot>
           </I18nProvider>
         </StrictMode>,
       );

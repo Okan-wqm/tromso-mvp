@@ -13,7 +13,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
-from core.widgets import EMPTY_CHOICE, ClockInput, DependentSelect
+from core.widgets import CODE, EMPTY_CHOICE, ClockInput, DependentSelect
 from farm.forms.equipment import WORKING_FIRST, FeederChoice
 from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
@@ -65,6 +65,10 @@ class ProductChoice(forms.ChoiceField):
         return self.products.get(value) if value else None
 
 
+# Said at the box of a quantity whose product is chosen beside it: what the figure is of (500 kg, never 500 bags).
+COUNTED_IN = _('Feed in kg; a medicine in kg or L, as it is counted.')
+
+
 def unit_choice():
     """What a medicine the store never held is counted in (inventory.services.item_for): asked, no default."""
     return forms.ChoiceField(
@@ -100,6 +104,10 @@ LOCATION_TABS = [
 
 class StorageLocationForm(CodedFormMixin, TabbedForm):
     """A storage location: its site, chosen once; a silo may name the feeder it fills, a feeder of its site."""
+
+    rare = ('feeder',)
+    again = ('site', 'kind')
+    mine = 'site'
 
     tabs = LOCATION_TABS
     fixed_after_creation = ('site',)
@@ -206,6 +214,8 @@ ReorderLevelFormSet = inlineformset_factory(
 class Dialog(Acknowledged, ServiceErrors, forms.Form):
     """What every dialog has: the token, the date (the farm's today on the site's clock), the time it happened and
     notes."""
+
+    rare = ('at', 'notes')
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     date = forms.DateField(label=_('Date'), widget=DATE)
@@ -324,11 +334,13 @@ class ReceiptLineForm(forms.Form):
     unit (kg for feed; kg or L for a medicine, said once, "Counted in"), what one unit cost, and what a medicine was
     ordered for: its prescription and its site (inventory/ordered.py; LAW-2)."""
 
+    rare = ('unit', 'unit_cost', 'currency', 'prescription_ref', 'ordered_for')
+
     product = ProductChoice(label=_('Product'))
-    lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
+    lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False, widget=forms.TextInput(attrs=CODE))
     expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
-    quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
+    quantity = forms.DecimalField(label=_('Quantity'), help_text=COUNTED_IN, **QUANTITY_FIELD)
     unit = unit_choice()
     unit_cost = forms.DecimalField(label=_('Cost per unit'), max_digits=14, decimal_places=4, min_value=0,
                                    required=False, localize=True, widget=forms.TextInput(attrs=DECIMAL))
@@ -565,10 +577,10 @@ class FoundLotForm(forms.Form):
     found."""
 
     product = ProductChoice(label=_('Product'))
-    lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
+    lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False, widget=forms.TextInput(attrs=CODE))
     expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     unit = unit_choice()
-    quantity = forms.DecimalField(label=_('Counted'), **QUANTITY_FIELD)
+    quantity = forms.DecimalField(label=_('Counted'), help_text=COUNTED_IN, **QUANTITY_FIELD)
 
     def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)

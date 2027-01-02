@@ -6,14 +6,18 @@ only draws it, and core.pagesays holds the new page to the old one (farm/tests/t
 
 A water value is its figure in its status's chip, its parameter, what was measured, the unit's own older value and its
 origin and age, as on Production units (farm/stock/units_next.py); a stale value that was critical or a warning says so
-("Stale, was critical"). The head (its status chips and Record water sample) stays the server's, as on the classic page."""
+("Stale, was critical"). The head (Record water sample) is the server's; what is
+abnormal is said once, by its tile or its row, never again in chips beside the page's name."""
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core.dates import company_zone
+from core import listprops as L
 from core.formprops import when
+from core.navigation import name_of
 from core.templatetags.dates import company_clock
+from core.text import capfirst
 from farm.stock.units_next import VALUE_CHIP, was_said
 from farm.templatetags.health import harvest_from
 from farm.templatetags.water import reading_figure, source, status_label
@@ -23,41 +27,41 @@ POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warn
               'not_measured': 'nodata'}
 
 
-def _tile(key, card, label=None, sub=None, source_=None, status=None):
-    """One figure of a metric card (templates/_metric_card.html) as the island's tile."""
+def _tile(key, card, label=None, sub=None, status=None):
+    """One figure as the island's tile: its name, the figure and at most one line under it."""
     return {'key': key, 'label': str(label if label is not None else card['label']), 'figure': str(card['count']),
-            'href': card.get('url'), 'sub': None if sub is None else str(sub), 'source': source_, 'status': status,
+            'href': card.get('url'), 'sub': None if sub is None else str(sub), 'status': status,
             'statusLabel': {'critical': _('Critical'), 'warning': _('Warning')}.get(status)}
 
 
 def _today(context, clock):
     stock, feeding, water, tasks, upcoming = (context[key] for key in ('stock', 'feeding', 'water', 'tasks', 'upcoming'))
-    tiles = []
+    tiles, read_from = [], []
     if stock:
-        said = _('Stock records at %(clock)s') % {'clock': clock}
+        read_from.append(_('Stock records at %(clock)s') % {'clock': clock})
         fish = stock['fish']
         batches = ngettext('in %(count)s batch', 'in %(count)s batches', fish['batches']) % {'count': fish['batches']} \
             if 'batches' in fish else None
         units = ngettext('of %(total)s unit', 'of %(total)s units', stock['stocked']['of']) % {'total': stock['stocked']['of']}
-        tiles += [_tile('stock-stocked', stock['stocked'], sub=units, source_=said),
-                  _tile('stock-fish', fish, sub=batches, source_=said),
-                  _tile('stock-biomass', stock['biomass'], sub=stock['biomass'].get('sub'), source_=said)]
+        tiles += [_tile('stock-stocked', stock['stocked'], sub=units),
+                  _tile('stock-fish', fish, sub=batches),
+                  _tile('stock-biomass', stock['biomass'], sub=_('estimated') if stock['biomass'].get('sub') else None)]
     if feeding:
-        said = _('Feeding records at %(clock)s') % {'clock': clock}
-        tiles += [_tile('feed-today', feeding['today'], sub=feeding['today'].get('sub'), source_=said),
-                  _tile('feed-week', feeding['week'], sub=feeding['week'].get('sub'), source_=said)]
+        read_from.append(_('Feeding records at %(clock)s') % {'clock': clock})
+        tiles += [_tile('feed-today', feeding['today'], sub=feeding['today'].get('sub')),
+                  _tile('feed-week', feeding['week'], sub=feeding['week'].get('sub'))]
     if water:
-        said = _('Samples and sensors at %(clock)s') % {'clock': clock}
+        read_from.append(_('Samples and sensors at %(clock)s') % {'clock': clock})
         points = ngettext('of %(total)s sampling point', 'of %(total)s sampling points', water['points']) % {
             'total': water['points']}
         tiles += [_tile('water-critical', {'count': water['critical'], 'url': water['critical_url']}, _('Critical water points'),
-                        points, said, 'critical' if water['critical'] else None),
+                        points, 'critical' if water['critical'] else None),
                   _tile('water-warning', {'count': water['warning'], 'url': water['warning_url']}, _('Water points with a warning'),
-                        points, said, 'warning' if water['warning'] else None)]
+                        points, 'warning' if water['warning'] else None)]
     if tasks:
-        said = _('Tasks at %(clock)s') % {'clock': clock}
-        tiles += [_tile('tasks-due_today', tasks['due_today'], source_=said),
-                  _tile('tasks-overdue', tasks['overdue'], source_=said,
+        read_from.append(_('Tasks at %(clock)s') % {'clock': clock})
+        tiles += [_tile('tasks-due_today', tasks['due_today']),
+                  _tile('tasks-overdue', tasks['overdue'],
                         status='warning' if context['late_tasks'] else None)]
     if upcoming:
         late, at_once, unset = context['late_reports'], context['at_once'], context['not_set_up']
@@ -71,9 +75,9 @@ def _today(context, clock):
         else:
             sub = _('None overdue')
         tiles.append(_tile('reports-due', {'count': upcoming['count'], 'url': upcoming['url']}, _('Reports due'), sub,
-                           _('Reports at %(clock)s') % {'clock': clock},
                            'warning' if late or at_once or unset else None))
-    return tiles
+        read_from.append(_('Reports at %(clock)s') % {'clock': clock})
+    return tiles, read_from
 
 
 def value(reading, judged):
@@ -84,7 +88,7 @@ def value(reading, judged):
     sub = [reading.measured or '', getattr(reading, 'last_own_said', '') if reading.last_own else '',
            f"{said['origin']} · {said['age']}"]
     if reading.old_alert:
-        sub.insert(0, was_said(reading))
+        sub.insert(0, ' · '.join(was_said(reading)))
     return {'label': str(reading.parameter.short), 'figure': '?' if reading.value is None else str(reading_figure(reading)),
             'kind': VALUE_CHIP.get(judged) or VALUE_CHIP.get(reading.status) or 'neutral',
             'sub': [str(each) for each in sub if each]}
@@ -147,7 +151,7 @@ def _attention(context, clock):
         rows.append(_row('tasks-unplanned', 'tasks', {'kind': 'warning', 'text': _('Not planned')},
                          ngettext('%(count)s recurring task not planned up to today',
                                   '%(count)s recurring tasks not planned up to today', count) % {'count': count},
-                         _('Its tasks for today are missing from the counts until the task job runs.'),
+                         _('Its tasks for today are missing from the counts here.'),
                          {'href': reverse('tasks:task_list'), 'label': _('Tasks')}))
     reports = {'href': upcoming['url'], 'label': _('Regulatory reports')} if upcoming else None
     for index, row in enumerate((upcoming or {}).get('late', ())):
@@ -204,7 +208,7 @@ def _farm(context, clock):
         return None
     said = _('Setup at %(clock)s') % {'clock': clock}
     small = lambda key, item: {'key': f'{key}-{item["value"]}', 'label': str(item['label']),   # noqa: E731
-                               'figure': str(item['count']), 'href': item['url'], 'sub': None, 'source': None,
+                               'figure': str(item['count']), 'href': item['url'], 'sub': None,
                                'status': None, 'statusLabel': None}
     return {'title': _('The farm'), 'source': said,
             'tiles': [_tile(f"farm-{tile['key']}", tile) for tile in context['tiles']],
@@ -232,10 +236,8 @@ def _reports(context):
         'badge': ngettext('%(count)s overdue', '%(count)s overdue', late) % {'count': late} if late else None,
         'items': items,
         'empty': _('No report is due.') if not items and not unset else None,
-        'notSetUp': ngettext('%(count)s site with fish is not set up for reports: what it owes is not known, so nothing '
-                             'is listed as due for it.',
-                             '%(count)s sites with fish are not set up for reports: what they owe is not known, so '
-                             'nothing is listed as due for them.', unset) % {'count': unset} if unset else None,
+        'notSetUp': ngettext('%(count)s site with fish is not set up for reports: what it owes is not known.',
+                             '%(count)s sites with fish are not set up for reports: what they owe is not known.', unset) % {'count': unset} if unset else None,
         'link': {'href': upcoming['url'],
                  'label': _('and %(count)s more: all reports') % {'count': upcoming['more']} if upcoming['more']
                  else _('All reports')},
@@ -252,7 +254,7 @@ def _team(context):
     if team['unplanned']:
         line += f" · {_('Here, not planned')}: {team['unplanned']}"
     return {'title': _('Production team today'), 'stack': context['team_stack']['props'], 'line': line,
-            'link': {'href': team['url'], 'label': _('Today & attendance')}}
+            'link': {'href': team['url'], 'label': name_of(team['url'])}}
 
 
 def production_props(context):
@@ -262,11 +264,14 @@ def production_props(context):
         return {'empty': {'title': _('Your role opens none of the production figures yet.'),
                           'text': _('The pages your role opens are in the menu.')},
                 'today': None, 'attention': None, 'farm': None, 'reports': None, 'team': None}
-    tiles = _today(context, clock)
+    tiles, read_from = _today(context, clock)
     return {
         'empty': None,
         'today': {'title': _('Today on the farm'), 'tiles': tiles,
-                  'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(context['now']), 'zone': company_zone().key}}
+                  'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(context['now']), 'zone': company_zone().key},
+                  'how': L.explained([], [
+                      L.how(capfirst(str(context['stock']['biomass'].get('sub') or '')), _('Biomass')) if context['stock'] else None,
+                      L.how('', _('Where the figures come from'), items=read_from)])}
         if tiles else None,
         'attention': _attention(context, clock),
         'farm': _farm(context, clock),

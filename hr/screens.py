@@ -39,7 +39,7 @@ SCREENS = {
         columns={'via': system('self for a person\'s own clock-in and out, entered for a lead\'s form and for a stretch '
                                'whose time a lead\'s correction changed (a forgotten clock-out closed by hand)')},
         note="A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open "
-             "longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The "
+             "longer than Shift planning settings' limit is a forgotten clock-out, closed on the Attendance page. The "
              "Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and "
              "void_presence.",
     ),

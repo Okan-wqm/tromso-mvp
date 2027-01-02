@@ -1,4 +1,4 @@
-// A list on a phone: under 640 px each row stands as a card, each value under its column's name (static/css/ds.css,
+// A list on a phone: under 900 px each row stands as a card, each value under its column's name (static/css/ds.css,
 // table[data-cards]), so what a farmer in the field must see is never past a sideways scroll: a row's warning is mostly its
 // last column, and its actions come after it. One rule for every list a template writes, in both looks; the islands' lists
 // say it themselves (ui/Table.tsx, ui/RowGrid.tsx). The names are the table's own heads, so a page has nothing to write twice.
@@ -30,12 +30,28 @@ export function widen(cell: HTMLTableCellElement | null): void {
   else delete cell.dataset.wide;
 }
 
+/** What a card leaves out at first: the values under a head marked `data-later`. The row gets the button that shows them, in the table's word
+ *  for it (`data-more`, the word of it), as an island's rows do (ui/Table.tsx); a dash is no value to show. */
+function fold(line: HTMLTableRowElement, word: string, name: string): void {
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'ui-row-open';
+  open.dataset.phone = '';
+  open.setAttribute('aria-expanded', 'false');
+  open.setAttribute('aria-label', `${word}: ${name}`);
+  open.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span class="ui-row-open-word"></span>';
+  (open.lastElementChild as HTMLElement).textContent = word;
+  open.addEventListener('click', () => { open.setAttribute('aria-expanded', String(line.toggleAttribute('data-open'))); });
+  line.cells[0]?.prepend(open);
+}
+
 function draw(table: HTMLTableElement): void {
   if (table.closest('[data-island]')) return;
   keepWhole(table);
   if (table.matches(ACROSS)) return;
   const columns = names(table);
   if (columns === null || columns.length < 3) return;
+  const later = [...(table.tHead?.rows[0]?.cells ?? [])].map((head) => head.hasAttribute('data-later'));
   for (const body of table.tBodies) {
     const above: number[] = [];                    // per column, how many rows a cell from above still reaches into
     for (const line of body.rows) {
@@ -46,9 +62,13 @@ function draw(table: HTMLTableElement): void {
         const label = cell.colSpan > 1 || (at === 0 && isTitle(cell)) ? '' : columns[at] ?? '';
         if (cell.dataset.label !== label) cell.dataset.label = label;
         widen(cell);
+        if (later[at] && cell.colSpan === 1) cell.dataset.later = '';
         for (let column = 0; column < cell.colSpan; column += 1, at += 1) above[at] = cell.rowSpan - 1;
       }
       past();
+      if (table.dataset.more && !line.querySelector('.ui-row-open') && [...line.cells].some((cell) => cell.dataset.later === '' && !['', '–'].includes(cell.textContent?.trim() ?? ''))) {
+        fold(line, table.dataset.more, line.cells[0]?.querySelector('.ui-cell-strong')?.textContent?.trim() ?? line.cells[0]?.textContent?.trim() ?? '');
+      }
     }
   }
   if (!table.hasAttribute('data-cards')) table.setAttribute('data-cards', '');

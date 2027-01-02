@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import already, navigation, query, sealing, ui
+from core import already, listprops as L, navigation, query, sealing, ui
 from core import dialogs
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day, read_time
@@ -39,6 +39,7 @@ from farm.stock.views import _is_uuid, _refused
 from farm.templatetags.feeding import amount
 
 from . import feed_plan as feed_plan_read, feed_plan_page, read, services
+from .storage_page import overview_notices
 from .forms import (
     CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm, TakeForm,
     TransferForm, WriteOffForm, kept_rows, units_of,
@@ -91,11 +92,17 @@ def storage(request):
                        ('count', _('Count a location'))])]
     context = _context(tab=tab, tabs=[{'key': key, 'label': label, 'url': f'{reverse("inventory:storage")}?tab={key}',
                                        'current': key == tab} for key, label in TABS],
+                       head=L.head(next((_said(each) for each in actions if each['primary']), None),
+                                   [_said(each) for each in actions if not each['primary']]),
                        actions=actions, can_record=can_record, can_void=request.user.has_perm(VOID))
     context.update({'overview': _overview, 'stock': _stock, 'movements': _movements, 'counts': _counts}[tab](
         request, context))
     # the new look (core.ui.is_next) draws the same context with the design system's classes (inventory/storage_next.html)
     return render_page(request, 'inventory/storage_next.html' if is_next(request) else 'inventory/storage.html', context)
+
+
+def _said(action):
+    return {'href': action['url'], 'label': action['label']}
 
 
 def _overview(request, context):
@@ -107,7 +114,7 @@ def _overview(request, context):
     emptied = [{'location': location, 'item': item, 'day': day,
                 'url': f'{reverse("inventory:count")}?{urlencode({"location": location.pk, "next": here})}'
                 if context['can_record'] and not location.is_deleted else ''} for location, item, day in found.emptied]
-    return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request),
+    return {'summary': found, 'notices_over': overview_notices(found, ui.url_open(request.user, FEEDINGS)), 'waiting': _waiting(request),
             'leftover': left, 'emptied': emptied}
 
 
@@ -125,6 +132,27 @@ def _waiting(request):
             for treatment in health_read.waiting_for_store(site_today(None))]
 
 
+STOCK_SORTS = {'location': 'location__code', 'item': lambda row: str(row.item).casefold(), 'expiry': 'lot__expiry_date', 'held': 'quantity',
+               'moved': 'last_movement'}
+
+
+def _stock_menu(row, here, can_record):
+    """What may be done to one stock row, the page's actions on it (core/listprops.link)."""
+    if not can_record or row.quantity <= 0 or row.location.is_deleted:
+        return []
+    return [L.link(f'{reverse(f"inventory:{name}")}?{urlencode({"location": row.location.pk, "lot": row.lot.pk, "next": here})}', label, icon,
+                   danger=name == 'write_off', labelled=name == 'transfer') for name, label, icon in (
+        ('transfer', _('Transfer'), 'truck'), ('issue', OperationKind.ISSUE.label, 'package'),
+        ('write_off', _('Write off'), 'trash'), ('return', _('Return'), 'history')) if offered(name, row)]
+
+
+def _stock_said(sorting, shown, rows):
+    """What the stock list says of itself: how many of how many, and what a phone may sort it by."""
+    return {'sorting': sorting, 'count': L.counted(len(shown), len(rows)),
+            'sort_by': sorting.choice([L.column(key, label) for key, label in (
+                ('location', _('Location')), ('item', _('Item')), ('expiry', _('Expiry date')), ('held', _('On hand')))])}
+
+
 def _stock(request, context):
     params = {key: request.GET.get(key, '').strip() for key in ('site', 'location', 'item', 'empty')}
     rows = read.buckets(empty=params['empty'] == '1')
@@ -136,26 +164,22 @@ def _stock(request, context):
     shown = [row for row in rows if (not params['site'] or str(row.site.pk) == params['site'])
              and (not params['location'] or str(row.location.pk) == params['location'])
              and (not params['item'] or str(row.item.pk) == params['item'])]
+    sorting = query.Sorting(request, STOCK_SORTS)
+    shown = sorting.applied(shown)
     totals = defaultdict(lambda: 0)
     for row in shown:
         totals[(row.site, row.item)] += row.quantity
     can_record = context['can_record']
     here = request.get_full_path()
-
-    def act(name, row):
-        return f'{reverse(f"inventory:{name}")}?{urlencode({"location": row.location.pk, "lot": row.lot.pk, "next": here})}'
-
     return {
         'params': params, 'sites': choices['site'], 'locations': choices['location'], 'items': choices['item'],
         'rows': [{'bucket': row, 'expired': row.lot.expiry_date is not None and row.lot.expiry_date < site_today(row.site),
-                  'actions': [(act(name, row), label) for name, label in (
-                      ('transfer', _('Transfer')), ('issue', OperationKind.ISSUE.label), ('write_off', _('Write off')),
-                      ('return', _('Return'))) if can_record and row.quantity > 0 and not row.location.is_deleted and offered(name, row)],
+                  'actions': [(each['href'], each['label']) for each in menu], 'menu': menu,
                   'item_url': f'{reverse("inventory:item", args=[row.item.pk])}?site={row.site.pk}',
-                  'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown],
+                  'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown for menu in (_stock_menu(row, here, can_record),)],
         'totals': [{'site': site, 'item': item, 'quantity': quantity}
                    for (site, item), quantity in sorted(totals.items(), key=lambda entry: (entry[0][0].name, str(entry[0][1])))],
-        'filtered': any(params.values()),
+        'filtered': any(params.values()), **_stock_said(sorting, shown, rows),
     }
 
 

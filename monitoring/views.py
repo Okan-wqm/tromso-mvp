@@ -1,4 +1,4 @@
-"""Operations › Monitoring: the wall. The page (`monitor`) is the toolbar and a grid of cards, one per tank, pond or cage,
+"""Operations › Monitoring screen: the wall. The page (`monitor`) is the toolbar and a grid of cards, one per tank, pond or cage,
 simple or detailed; the fragment (`cards`) is the grid's children, which the browser asks for again (frontend/poll.ts)
 and which the server answers without a body while nothing has changed. The page is drawn first without its cards (the
 shell: "Loading the cards…") and the grid's first poll brings them; `?full=1` draws them in the page, as without
@@ -341,7 +341,7 @@ def pane(request):
                         headers=headers)
 
 
-# ---- Reference data › Card templates --------------------------------------------------------------------------------
+# ---- Reference data › Monitoring card templates --------------------------------------------------------------------------------
 @require_POST
 @permission_required(services.ADD, raise_exception=True)
 def copy_template(request, pk):

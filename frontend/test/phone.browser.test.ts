@@ -79,7 +79,7 @@ const BOXES = `<form class="record-form"><div class="form-grid"><div class="fiel
 <div class="toolbar"><form class="ui-search"><input type="search" id="search" aria-label="Search"></form></div>`;
 
 test('on a touch screen a list\'s boxes to tick stand a thumb apart, and the whole row ticks its own (UI-C4)', { skip: skipWithout(BROWSERS) }, async () => {
-  assert.deepEqual(mirrors('registration/_field.html', 'field{% if field.use_fieldset %} field-set{% endif %}', '<legend>{{ field.label }}</legend>'), []);
+  assert.deepEqual(mirrors('registration/_field.html', 'field{% if field.use_fieldset %} field-set{% endif %}', '<legend>{{ field.label }}'), []);
   await each(() => TANKS, async (look, open) => {
     const tab = await open(PHONE, true);
     const rows = await tab.evaluate(() => [...document.querySelectorAll('#tanks label')].map((row) => {

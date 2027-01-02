@@ -59,7 +59,8 @@ class TasksMessagesStory(HarvestReportStory):
         def counts():
             listed = admin.get(tasks).context
             views = {view['key']: view['count'] for view in listed['views']}
-            return views['today'], views['open'], listed['overdue_count'], listed['unplanned']
+            behind = [notice for notice in listed['notices_over'] if notice['key'] == 'unplanned']
+            return views['today'], views['open'], listed['overdue_count'], len(behind)
 
         # 12b.1 The task job is behind. Chapter 3's pump service (every 7 days from 18.11, for the owner) was planned on
         # 18.11 up to 14 days ahead, 02.12; pages only read, and the job (`manage.py generate_tasks`, hourly on the

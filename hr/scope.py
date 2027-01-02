@@ -331,7 +331,7 @@ def colleagues(user, first, last):
 # ---- menu courtesies: which menu lines a person is shown, never what they may open -------------------------------------
 def leads(user):
     """Whether the person leads production people: a holder of Everyone or All production, or the manager of a live
-    production department (Production › Team overview is shown to them)."""
+    production department (Production › Team › Production planned hours is shown to them)."""
     from farm.models import ProductionDepartment
     return (user.has_perm(ALL) or user.has_perm(ALL_PRODUCTION)
             or ProductionDepartment.objects.filter(manager=user).exists())

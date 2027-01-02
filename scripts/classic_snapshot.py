@@ -5,7 +5,7 @@ run before and after a change to those templates and compare the folders (`diff 
 Run it as scripts/record_test_world.py runs (SCRIPT=scripts/classic_snapshot.py scripts/record_test_world.sh /app/.build/FOLDER), in the throwaway database
 test_world: `python scripts/classic_snapshot.py <folder>`. Nothing is kept: one transaction, rolled back.
 
-`--monitoring` renders Operations › Monitoring instead (the test world and its monitoring units, core/test_world.py
+`--monitoring` renders Operations › Monitoring screen instead (the test world and its monitoring units, core/test_world.py
 monitoring_world): the page, the cards' fragment of every screen (Small, Simple, Detailed, Big, the Operator board, the
 wall) and the pane, in English, Norwegian and Turkish, in the classic look: the cards' templates have a new-look
 renderer beside the classic one (templates/monitoring/_card.html), and the classic one must not change."""

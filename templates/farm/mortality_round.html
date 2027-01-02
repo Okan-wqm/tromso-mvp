@@ -27,7 +27,7 @@
             {% if row.looked %}<span class="ui-cell-sub">{{ row.looked_said }}{% if can_void %} · <a href="{% url 'farm:unit_round_void' row.looked.pk %}?next={{ request.get_full_path|urlencode }}" data-modal>{% trans "Void" %}</a>{% endif %}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
           {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}
-          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} places-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }} · {{ row.batch.code }} · {{ field.label }}</label>{{ field }}{{ field.errors }}</td>
+          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} places-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }} · {{ row.batch.code }} · {{ field.label }}</label>{% if field.name == "notes" %}<details class="places-note"{% if field.value or field.errors %} open{% endif %}><summary>{{ field.label }}</summary>{{ field }}</details>{% else %}{{ field }}{% endif %}{{ field.errors }}</td>
           {% endif %}{% endfor %}
         </tr>
         {% include "farm/_round_said.html" %}

@@ -485,8 +485,9 @@ class PageTests(FreshRuleCase):
         self.assertEqual([action['icon'] for action in row['actions']], ['pencil'])
         [uncovered] = [notice for notice in props['notices'] if notice['key'] == 'uncovered']
         self.assertEqual(uncovered['tone'], 'warning')
-        self.assertIn('has no active “No fresh value” rule', uncovered['text'])
-        self.assertIn('PROBE-1 › PH', uncovered['text'])
+        self.assertEqual(uncovered['text'], '1 channel whose silence raises no alarm.')
+        self.assertIn('no active rule “No fresh value” watches them', uncovered['which']['text'])
+        self.assertEqual([item['text'] for item in uncovered['which']['items']], ['PROBE-1 › PH (pH (NBS scale))'])
 
     def test_switched_on_again_its_reason_goes(self):
         AlarmRule.objects.filter(pk=self.rule.pk).update(is_active=False, off_reason='Probes out for service.')

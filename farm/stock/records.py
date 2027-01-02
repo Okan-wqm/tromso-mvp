@@ -117,6 +117,9 @@ def _of_kind(kind):
     return found
 
 
+SORTS = {'date': 'date', 'operation': 'kind'}
+
+
 def _filtered(params, request):
     """The operations the filters choose, and the filters' choices. A value that names nothing is dropped."""
     choices = _choices(params)
@@ -125,6 +128,7 @@ def _filtered(params, request):
             params[key] = ''
     lookups = {'site': 'unit__production_department__site', 'unit': 'unit', 'batch': 'batch', 'supplier': 'batch__supplier',
                'strain': 'batch__strain'}
+    everything = of_lines() if params['voided'] == '1' else of_lines().filter(is_deleted=False)
     operations = of_lines(**{lookup: params[key] for key, lookup in lookups.items() if params[key]})
     if params['kind']:
         operations = operations.filter(_of_kind(params['kind']))
@@ -136,7 +140,7 @@ def _filtered(params, request):
         params[key] = day or ''          # a date: the input shows it as the language writes it
         if day:
             operations = operations.filter(**{lookup: day})
-    return operations, choices
+    return operations, choices, everything
 
 
 def _fish(operation, lines):
@@ -188,15 +192,17 @@ def tabs(current):
 def stock_records(request):
     from .views import _context
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
-    operations, choices = _filtered(params, request)
+    operations, choices, everything = _filtered(params, request)
     if request.GET.get('format') in FILES:
         return csvfile.answer(chain([COLUMNS], _file(operations, params)), 'stock-records', request.GET['format'] == 'excel', long=True)
-    page = query.paged(with_related(operations), PAGE_SIZE, request.GET.get('page'))
+    sorting = query.Sorting(request, SORTS)
+    page = query.paged(sorting.applied(with_related(operations)), PAGE_SIZE, request.GET.get('page'))
     kept = {key: value for key, value in params.items() if value}
     url = reverse('farm:stock_records')
     context = {
         **_context(), 'title': _('Stock records'), 'params': params, 'choices': choices, 'tabs': tabs('records'),
-        'rows': rows_of(request, page.object_list), 'page': page, 'pager_query': urlencode(kept),
+        'rows': rows_of(request, page.object_list), 'page': page, 'pager_query': urlencode(kept | sorting.kept),
+        'sorting': sorting, 'there_are': everything.count(),
         'count_line': ngettext('%(count)d record', '%(count)d records', page.paginator.count) % {
             'count': page.paginator.count},
         'filtered': bool(kept.keys() - {'voided'}), 'clear_url': url,

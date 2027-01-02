@@ -122,7 +122,8 @@ class AccountLanguageTests(TestCase):
         response = self.client.get(reverse('home'), headers={'Accept-Language': 'tr'})
         self.assertEqual(lang_of(response), 'nb')
         self.assertContains(response, 'Rollen din gir ennå ikke tilgang til noen av selskapets tall.')
-        self.assertContains(response, 'aria-current="true"', count=1)
+        chosen = re.findall(r'<button[^>]*name="language"[^>]*aria-current="true"[^>]*>', response.content.decode())
+        self.assertTrue(chosen and all('value="nb"' in each for each in chosen), chosen)     # in every switcher of the page
 
     def test_a_person_without_a_saved_language_follows_the_cookie_then_the_browser(self):
         self.assertEqual(lang_of(self.client.get(reverse('home'), headers={'Accept-Language': 'tr'})), 'tr')
@@ -213,7 +214,7 @@ class PagesInEveryLanguageTests(TestCase):
                   f"{reverse('farm:water_round')}?site={self.site.pk}",
                   reverse('farm:water_void', args=[self.sample.pk])]
         pages += [f'{reverse(name)}{query}' for name in ('farm:mortality_round', 'farm:feeding_round')
-                  for query in ('', f'?site={self.site.pk}')]
+                  for query in ('?site=', f'?site={self.site.pk}')]           # which site is asked, and its round
         calculator = (f'?point=tank%3A{self.unit.pk}&loaded=tank%3A{self.unit.pk}&temperature_c=9&ph=7&salinity_ppt=0'
                       '&alkalinity_mg_l=80&drawn=1&dose_nahco3=20&volume_m3=1&reagents=nahco3&reagents=naoh')
         pages += [reverse('farm:water_calculator'), reverse('farm:water_calculator') + calculator,

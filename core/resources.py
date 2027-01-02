@@ -93,6 +93,8 @@ class RoleResource(Resource):
     def queryset(cls):
         return Group.objects.order_by('name').prefetch_related('permissions__content_type', 'user_set')
 
+    list_sorts = {'role': 'name'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each role: its name (its edit page), how many people hold it and what it allows, as the access matrix reads it."""
@@ -102,7 +104,7 @@ class RoleResource(Resource):
             'rows': [L.row(role.pk, {
                 'role': L.title(view, context, role, role.name),
                 'users': L.cell(len(role.user_set.all())),
-                'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet')),
+                'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet'), cut=True),
             }, [L.link(reverse('core:group_opens', args=[role.pk]), gettext('What the role “%(name)s” opens') % {'name': role.name}, 'printer'),
                 *L.edit_delete(view, context, role, role.name)]) for role in objects],
         }
@@ -188,6 +190,8 @@ class UserResource(Resource):
         accountmail.sweep_before_reading()
         return super().list_queryset(request)
 
+    list_sorts = {'username': 'username', 'email': 'email', 'status': 'is_active', 'signed_in': 'last_login'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         """Each person: the username (the edit page) and Platform admin, the name, address and roles, Active or Inactive,
@@ -212,7 +216,7 @@ class UserResource(Resource):
                                     'send', labelled=True))
             if context.get('can_change'):
                 found.append(L.link(view.url('edit', person.pk), gettext('Edit %(name)s') % {'name': person.username},
-                                    'pencil'))
+                                    'pencil', word=gettext('Edit')))
             return found
 
         rows = []

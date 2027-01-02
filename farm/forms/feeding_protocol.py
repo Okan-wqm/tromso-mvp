@@ -1,4 +1,4 @@
-"""The forms of Operations › Feeding › Protocols and Assignments: a protocol's general fields (a tab of core.crud), its
+"""The forms of Setup › Feeding rules › Feeding protocols and Feeding protocol assignments: a protocol's general fields (a tab of core.crud), its
 feeding table (a grid of bands by temperature columns, saved whole by farm/feeding/protocols.py) and the assignment
 dialogs (several units at once on create, one row on edit)."""
 from decimal import Decimal, InvalidOperation
@@ -31,6 +31,8 @@ PROTOCOL_TABS = [('general', _('General'), ['name', 'species', 'status', 'expect
 class ProtocolForm(CodedFormMixin, TabbedForm):
     """A protocol's general fields. Its feeding table is a tab of its own, saved as a whole (ProtocolTableForm). Once
     it is assigned, its species, expected FCR, uneaten share and expected mortality are fixed and it cannot go back to draft (the model says why)."""
+
+    rare = ('uneaten_pct', 'mortality_pct_month', 'fcr_between', 'uneaten_between', 'sfr_between', 'notes')
 
     tabs = PROTOCOL_TABS
 

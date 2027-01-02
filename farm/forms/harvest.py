@@ -7,6 +7,7 @@ from django import forms
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from core import asking
 from core.crud import TabbedForm, tab_fields
 from core.widgets import ClockInput, DependentSelect
 
@@ -147,6 +148,9 @@ class HandlingPlanItemForm(TabbedForm):
     batch's species. Cancelling is giving a reason, and clearing it plans the item again. A plan for more fish or kilos than
     its unit is expected to hold on the day is asked about once (farm/harvest/enough.py, `expected_ack`)."""
 
+    rare = ('time', 'transport', 'vessel', 'notes', 'cancelled_reason')
+    again = ('kind', 'date', 'facility')
+
     tabs = PLAN_ITEM_TABS
     fixed_after_creation = ('kind',)
     refresh_on = ('kind', 'unit', 'batch', 'date')     # the day's note reads them (`_day`)
@@ -254,8 +258,7 @@ class HandlingPlanItemForm(TabbedForm):
         day = self.current('date')
         if harvest and day is not None:
             said.append(check.plan_text(unit, day))
-        # on the field and on its drawn copy: `current` has drawn it already
-        self.fields['date'].help_text = self['date'].help_text = ' '.join(str(text) for text in said if text)
+        asking.remark(self, 'date', ' '.join(str(text) for text in said if text))
 
     def clean_cancelled_reason(self):
         return self.cleaned_data['cancelled_reason'].strip()

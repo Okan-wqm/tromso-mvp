@@ -441,7 +441,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
         assert.deepEqual([await page.tab.inputValue('[name="sample_count"]'), await page.tab.inputValue('[name="avg_weight_g"]')], ['20', '19.5']);
         assert.equal(await page.tab.evaluate(() => document.activeElement?.getAttribute('name')), 'avg_weight_g');
         assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 0);
-        assert.equal(await page.tab.locator('[role="alert"]').count(), 0);
+        assert.equal(await page.tab.getByRole('alert').count(), 0);
         assert.equal(page.posted.length, 1, page.posted.join(' | '));
         await page.tab.keyboard.press('Tab');       // left now: the box that draws the form asks for it with what was typed
         const deadline = Date.now() + 5000;
@@ -480,8 +480,8 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
     });
 
     await t.test('a box the draft makes required keeps what is typed: the mark after its label is not what it is', async () => {
-      const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false'));
-      const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false', '"required":true'));
+      const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false,"optional":true'));
+      const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false,"optional":true', '"required":true'));
       try {
         assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 1, 'optional at first');
         await typed(page.tab, 'input[name="sample_count"]', '20');

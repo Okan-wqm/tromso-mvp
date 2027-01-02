@@ -77,7 +77,9 @@ test('every field of every tab form posts what the old page posts', () => {
   const failures: string[] = [];
   for (const { case: name, field, controls } of ORACLE.cases) {
     const drawn = controlsOf(renderToStaticMarkup(<FieldOf field={field} optional="optional" source={() => undefined} />));
-    const want = posted(controls);
+    // a short list that must be answered is buttons: with none pressed they post nothing, where the old list posted its empty
+    // line; the server asks for the answer either way (core/tests_asking.py)
+    const want = posted(controls).filter((each) => !(field.buttons && each.endsWith('=')));
     const got = posted(drawn);
     if (JSON.stringify(want) !== JSON.stringify(got)) failures.push(`${name}: posts ${JSON.stringify(got)}, the old page ${JSON.stringify(want)}`);
     const files = (list: Control[]) => list.filter((c) => c.type === 'file' && !c.disabled).map((c) => c.name).sort();
@@ -90,8 +92,9 @@ test('every choice is offered with the old page\'s words', () => {
   const failures: string[] = [];
   for (const { case: name, field, controls } of ORACLE.cases) {
     const drawn = controlsOf(renderToStaticMarkup(<FieldOf field={field} optional="optional" source={() => undefined} />));
-    // the old page draws a multiple choice as a select and its options; the new one as boxes: the values and words count
-    const words = (list: Control[]) => offered(list).map((each) => each.split('|').slice(0, 2).join('|'));
+    // the old page draws a multiple choice as a select and its options, the new one as boxes: the values and words count. A short
+    // list that must be answered is buttons, without the old list's empty line ("Select a kind"), which was no answer
+    const words = (list: Control[]) => offered(list).map((each) => each.split('|').slice(0, 2).join('|')).filter((each) => !(field.buttons && each.endsWith('|')));
     if (JSON.stringify(words(controls)) !== JSON.stringify(words(drawn))) {
       failures.push(`${name}: offers ${JSON.stringify(words(drawn)).slice(0, 200)}, the old page ${JSON.stringify(words(controls)).slice(0, 200)}`);
     }
@@ -103,7 +106,7 @@ test('a select offers every option with its words, under its group\'s heading, a
   const failures: string[] = [];
   let grouped = 0;
   for (const { case: name, field, controls } of ORACLE.cases) {
-    if (field.widget.kind !== 'select' || field.disabled) continue;
+    if (field.widget.kind !== 'select' || field.disabled || field.buttons) continue;
     const drawn = controlsOf(renderToStaticMarkup(<FieldOf field={field} optional="optional" source={() => undefined} />));
     if (controls.some((c) => c.type === 'option' && c.group)) grouped += 1;
     const said = (list: Control[]) => list.filter((c) => c.type === 'option').map((c) => `${c.value}|${c.label}|${c.group ?? ''}|${c.off ? 'off' : ''}`);
@@ -122,22 +125,11 @@ test('a field\'s label, help, errors and its required or optional mark are drawn
   assert.match(html, /class="field has-error"/);
   assert.match(html, /aria-invalid="true"/);
   for (const error of field.errors) assert.ok(squash(html).includes(squash(error)), error);
-  const optional = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'text')?.field;
-  assert.ok(optional);
-  assert.match(renderToStaticMarkup(<FieldOf field={optional} optional="optional" source={() => undefined} />), /<span class="ui-field-mark">optional<\/span>/);
-  // a tick box is never "optional": the question a save asks back goes on only with its box ticked
-  const box = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'checkbox')?.field;
-  assert.ok(box);
-  assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={box} optional="optional" source={() => undefined} />), /ui-field-mark/);
-  // nor a list without an empty choice (where harvested fish go): one of its choices is stored whatever is done
-  const choice = ORACLE.cases.find((each) => !each.field.required && each.field.widget.kind === 'select'
-    && each.field.widget.groups?.some((group) => group.options.some((option) => option.value === '')))?.field;
-  assert.ok(choice);
+  // whether a box may stay empty is the server's word (core.asking.may_be_empty, core/tests_asking.py), never worked out here
   const mark = /<span class="ui-field-mark">optional<\/span>/;
-  assert.match(renderToStaticMarkup(<FieldOf field={choice} optional="optional" source={() => undefined} />), mark);
-  const always = { ...choice, widget: { ...choice.widget, groups: choice.widget.groups?.map((group) => (
-    { ...group, options: group.options.filter((option) => option.value !== '') })) } } as typeof choice;
-  assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={always} optional="optional" source={() => undefined} />), mark);
+  const { optional: _said, ...asked } = field;
+  assert.doesNotMatch(renderToStaticMarkup(<FieldOf field={asked} optional="optional" source={() => undefined} />), mark);
+  assert.match(renderToStaticMarkup(<FieldOf field={{ ...asked, optional: true }} optional="optional" source={() => undefined} />), mark);
 });
 
 test('a picklist with nothing to choose says so under it, in a list\'s row too', () => {
@@ -242,4 +234,56 @@ test('a part the server draws is a polled element that says it loads until the f
   assert.equal(attr(part[0], 'data-poll-every'), '5');
   assert.equal(attr(part[0], 'data-poll-state'), 'loading');
   assert.equal(squash(part[1] ?? ''), 'Loading…');
+});
+
+// ---- how a form asks (core/asking.py says it, core.formpayload arranges it) --------------------------------------------------
+const box = (name: string, label: string, more: Partial<Field> = {}): Field => ({ name, label, help: null, required: false, disabled: false, fieldset: false,
+  errors: [], initial: null, widget: { kind: 'text', name, value: '', attrs: { id: `id_${name}` } } as Field['widget'], ...more });
+const fold = (label: string, holds: string, open = false) => ({ label, holds, open, valued: false, optional: true });
+
+const NEW = {
+  form: { action: '/tanks/new/', multipart: false, hidden: [], errors: [], tabs: [
+    { key: 'general', label: 'General', help: null, hasErrors: false, more: fold('More', 'Notes'), fieldsets: [{ label: '', help: null, fields: [
+      box('volume', 'Volume (m³)', { words: 'Volume', unit: 'm³', required: true }),
+      box('site', 'Site', { suggested: 'Your site', buttons: true, widget: { kind: 'select', name: 'site', value: ['1'], attrs: {}, groups: [{ label: '', options: [
+        { value: '', label: 'Select a site', selected: false, attrs: {} }, { value: '1', label: 'North', selected: true, attrs: {} },
+        { value: '2', label: 'South', selected: false, attrs: {} }] }] } as unknown as Field['widget'] }),
+      box('notes', 'Notes', { rare: true })] }] },
+    { key: 'limits', label: 'Limits', help: null, hasErrors: false, fold: fold('Limits', 'Most fish'), fieldsets: [{ label: '', help: null, fields: [box('most', 'Most fish')] }] }] },
+  csrfToken: 't', submit: 'Create tank', cancel: { href: '/tanks/', label: 'Cancel' }, optional: 'optional', about: 'More about this', tabsLabel: 'Tank form sections',
+  hasErrors: '(has errors)', delete: null, history: null, flow: true, again: { name: '_again', value: '1', label: 'Create and add another' },
+};
+
+test('a new record is one page: each part under its name, what is rarely asked folded with what is in it, no tab to find', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const page = renderToStaticMarkup(<RecordForm {...NEW} />);
+  assert.doesNotMatch(page, /role="tab"/);
+  assert.deepEqual(posted(controlsOf(page)), ['csrfmiddlewaretoken=t', 'most=', 'notes=', 'site=1', 'volume='], 'a folded box is posted as the others');
+  const folds = [...page.matchAll(/<details class="ui-fold"[^>]*>.*?<\/details>/gs)].map((match) => match[0]);
+  assert.deepEqual(folds.map((each) => squash(each.slice(0, each.indexOf('</summary>')).replace(/<\/span><span/g, '</span> <span'))), ['More optional Notes', 'Limits optional Most fish']);
+  assert.ok(folds.every((each) => !/^<details[^>]* open=/.test(each)), 'closed until something in it is wrong or filled in');
+  assert.match(page, /<label[^>]*>Volume<span class="sr-only"> \(m³\)<\/span><\/label>.*?<span class="ui-unit-label">m³<\/span>/s);
+  assert.match(page, /type="radio"[^>]*name="site"[^>]*value="1"/, 'two sites are two buttons');
+  assert.ok(squash(page).includes('Your site'), 'what was filled in for the person is said');
+});
+
+test('the buttons of every form: the way back, the next one, the save last; Delete never among them', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const page = renderToStaticMarkup(<RecordForm {...NEW} delete={{ href: '/tanks/1/delete/', label: 'Delete tank' }} />);
+  const bar = /<div class="[^"]*ui-form-bar[^"]*"[^>]*>.*?<\/div>/s.exec(page)?.[0] ?? '';
+  assert.deepEqual([...bar.matchAll(/<(?:a|button)[^>]*>(.*?)<\/(?:a|button)>/gs)].map((match) => squash(match[1] ?? '')), ['Cancel', 'Create and add another', 'Create tank']);
+  assert.match(bar, /name="_again" value="1"|value="1"[^>]*name="_again"/);
+  assert.ok(page.indexOf('Delete tank') > page.indexOf('</form>'), 'after the form');
+});
+
+test('what is wrong is counted over the form, each leads to its box, and the fold it is in stands open', async () => {
+  const { RecordForm } = await import('./RecordForm.js');
+  const [general, limits] = NEW.form.tabs;
+  assert.ok(general && limits);
+  const wrong = { said: '2 things to put right:', boxes: [{ name: 'volume', label: 'Volume' }, { name: 'most', label: 'Most fish' }] };
+  const page = renderToStaticMarkup(<RecordForm {...NEW} wrong={wrong} form={{ ...NEW.form, tabs: [general, { ...limits, hasErrors: true, fold: fold('Limits', 'Most fish', true) }] }} />);
+  const said = /<[^>]*class="[^"]*ui-wrong[^"]*"[^>]*>.*?<\/ul>/s.exec(page)?.[0] ?? '';
+  assert.ok(squash(said).startsWith('2 things to put right:'), said);
+  assert.deepEqual([...said.matchAll(/<button type="button">(.*?)<\/button>/g)].map((match) => match[1]), ['Volume', 'Most fish']);
+  assert.match(page, /<details class="ui-fold"[^>]* open=""[^>]*><summary><span class="ui-fold-name">Limits/);
 });

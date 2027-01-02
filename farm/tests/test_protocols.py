@@ -899,16 +899,16 @@ class DeletePlanAndAccessTests(ProtocolTestCase):
                     reverse('farm:feedingprotocol_duplicate', args=[protocol.pk]),
                     reverse('farm:protocolassignment_create')):
             self.assertEqual(self.client.post(url, {}).status_code, 403, url)
-        self.assertEqual({str(navigation.page(name).group.label) for name in (
-            'farm:meal_board', 'farm:feeding_records', 'farm:feedingprotocol_list', 'farm:protocolassignment_list')},
-            {'Feeding'})
+        self.assertEqual([str(navigation.page(name).group.label) for name in (
+            'farm:meal_board', 'farm:feeding_records', 'farm:feedingprotocol_list', 'farm:protocolassignment_list')],
+            ['Feeding', 'Feeding', 'Feeding rules', 'Feeding rules'])
         areas = {area.model: area for area in access.areas()}
         self.assertEqual(str(areas['farm.FeedingProtocol'].label), 'Feeding protocols')
-        self.assertEqual(str(areas['farm.ProtocolAssignment'].group), 'Production · Operations · Feeding')
+        self.assertEqual(str(areas['farm.ProtocolAssignment'].group), 'Production · Setup · Feeding rules')
         rail = self.client.get(reverse('farm:feedingprotocol_list')).context['rail_sections']
         current = [entry['label'] for section in rail for group in section['groups'] for entry in group['entries']
                    if entry['current']]
-        self.assertEqual([str(label) for label in current], ['Protocols'])
+        self.assertEqual([str(label) for label in current], ['Feeding protocols'])
 
     def test_the_database_viewer_shows_the_tables_with_their_constraints(self):
         tables = {table.name: table for _, tables in database.sections() for table in tables}

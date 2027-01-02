@@ -4,7 +4,7 @@ step). It is put together from what is stored already and works nothing out agai
 that is in time (`read.device_status`), the ingest's own state (`read.ingest_state`), the refused messages (DeadLetter), the
 clock (alarms.clock) and, for each channel, what the ingest remembers of it (ChannelState).
 
-- The last message itself is stored nowhere (a good one is its values, a refused one a dead letter, read under Dead letters
+- The last message itself is stored nowhere (a good one is its values, a refused one a dead letter, read under Sensor messages not stored
   by who may), but while somebody listens to the device (`listening`, sensors.services.listen): then the newest one is shown
   as it came, beside where each channel is looked for, so a wrong path is seen and mended.
 - Why it is silent is said in the order it is to be looked for: what stops everything first (the device or its connection
@@ -13,7 +13,7 @@ clock (alarms.clock) and, for each channel, what the ingest remembers of it (Cha
   with the same receipt (sensors-ingest pipeline.rs `process`).
 - A reader sees the channels they may see (core.sealing), and no word that there is another: a device all of whose
   channels are hidden from them reads as one without channels, here as on its Channels tab.
-- What was measured is for who may read the sensor values, why a message was refused for who may read Dead letters; what was
+- What was measured is for who may read the sensor values, why a message was refused for who may read Sensor messages not stored; what was
   measured in confidential work hidden from the reader is said to be that (sensors/withheld.py)."""
 from datetime import timedelta
 
@@ -40,7 +40,7 @@ SHOWN = 3                                            # the refusals named, the n
 def said(device, user, now=None):
     """What both looks draw of the device: {'status': (chip kind, words), 'when': the last message's moment and age or '',
     'why': [sentence], 'counts': [line], 'rows': [channel], 'values': whether the values may be shown, 'letters': the
-    address of Dead letters or '', 'as_of': when this was read}."""
+    address of Sensor messages not stored or '', 'as_of': when this was read}."""
     from .lists import moment
     from .words import counts_said
     now = now or timezone.now()
@@ -95,38 +95,37 @@ def _why(device, status, channels, may_letters, now):
 def _stopped(device, now):
     """What keeps every message of the device from being read now, or ''."""
     if not device.is_active:
-        return _('This device is switched off (Active, on General): the ingest takes no message from it.')
+        return _('This device is switched off (Active, on General): the sensor service takes no message from it.')
     named = {'connection': device.connection.name}
     if not device.connection.is_active:
-        return _('Its connection %(connection)s is switched off: the ingest takes no message from it.') % named
+        return _('Its connection %(connection)s is switched off: the sensor service takes no message from it.') % named
     reason = read.ingest_state(now).of(device.connection_id)
     if reason == read.CUT:
-        return _('The ingest is not connected to the broker of %(connection)s: nothing that is sent there comes in now, '
-                 'from any device. See Connections.') % named
+        return _('The sensor service is not connected to %(connection)s: nothing that is sent there comes in now, from any '
+                 'device. See Sensor connections.') % named
     if reason:
-        return _('The ingest service does not answer: no message of %(connection)s comes in now, from any device. See '
-                 'Connections.') % named
+        return _('The sensor service does not answer: no message of %(connection)s comes in now, from any device. See '
+                 'Sensor connections.') % named
     return ''
 
 
 def _unheard(device, status, channels):
     """Why nothing of the device itself has come in time: what is set wrong here, else what to look at out there."""
     if all(channel.state == ChannelStatus.RETIRED for channel in channels):
-        return [_('It has no channel in use: the ingest takes no message from it until it has one.')]
+        return [_('It has no channel in use: the sensor service takes no message from it until it has one.')]
     found = []
     credential = device.credential
     if credential is None:
-        found.append(_('It has no credential: the farm’s own broker refuses what it sends.'))
+        found.append(_('It has no credential: the farm’s own message server refuses what it sends.'))
     elif not credential.is_enabled or not credential.password_hash:
-        found.append(_('Its credential %(name)s is switched off or has no secret: the farm’s own broker refuses what it '
-                       'sends.') % {'name': credential.username})
+        found.append(_('Its credential %(name)s is switched off or has no secret: the farm’s own message server refuses '
+                       'what it sends.') % {'name': credential.username})
     for code, topic in taken_first(device):
         found.append(_('A message on the topic %(topic)s is taken as one of %(code)s, not of this device.') % {
             'topic': topic, 'code': code})
     if status.last_message_at is None:
         found.append(_('Nothing has arrived on its topic yet: %(topic)s. Look at its power and its network, and that it sends '
-                       'on exactly this topic, capital letters too: the broker drops a message on another one without a '
-                       'word.') % {'topic': device.topic})
+                       'on exactly this topic, capital letters too: a message on another one is dropped without a word.') % {'topic': device.topic})
     else:
         found.append(_('It sends every %(seconds)s seconds, and nothing has arrived since its last message. Look at its '
                        'power and its network, and whether its topic or its sign-in was changed.') % {
@@ -148,7 +147,7 @@ def taken_first(device):
 
 def _refused(device, last, may_letters, clock_off):
     """The device's messages refused as late as its last ones came (within the intervals after which it is silent), not
-    resolved: the newest of each reason, with the reason for who may read Dead letters."""
+    resolved: the newest of each reason, with the reason for who may read Sensor messages not stored."""
     if last is None:
         return []
     from .lists import moment
@@ -162,8 +161,8 @@ def _refused(device, last, may_letters, clock_off):
     if not newest:
         return []
     if not may_letters:
-        return [_('A message was refused at %(when)s, all of it or a part. Why is under Dead letters, for who may read '
-                  'them.') % {'when': moment(max(newest.values()), device.site)}]
+        return [_('A message was refused at %(when)s, all of it or a part. Why is under Sensor messages not '
+                  'stored, for who may read them.') % {'when': moment(max(newest.values()), device.site)}]
     return [_('A message was refused at %(when)s, all of it or a part: %(reason)s.') % {
         'when': moment(at, device.site), 'reason': DeadReason(reason).label} for reason, at in list(newest.items())[:SHOWN]]
 

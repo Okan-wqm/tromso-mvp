@@ -26,6 +26,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/operations/tasks/recurring/new/",
+    "label": "Add recurring task"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search recurring tasks",
    "search": {
@@ -55,46 +62,101 @@
        "label": "Paused"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: Active and paused"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/operations/tasks/recurring/new/",
-    "label": "Add recurring task"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "title",
+      "label": "Recurring task ↑"
+     },
+     {
+      "value": "-title",
+      "label": "Recurring task ↓"
+     },
+     {
+      "value": "next",
+      "label": "Next ↑"
+     },
+     {
+      "value": "-next",
+      "label": "Next ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "3 in all",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "plan",
-    "tone": "neutral",
-    "text": "A recurring task plans its tasks up to 14 days ahead; they are on the Tasks page. Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they are."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "About this page",
+   "parts": [
+    {
+     "title": "How far ahead",
+     "text": "A recurring task is planned 14 days ahead. Those tasks are on the page Tasks.",
+     "items": []
+    },
+    {
+     "title": "When it is changed or paused",
+     "text": "From today on, the tasks nobody has touched are planned again. The others stay as they are.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Recurring tasks",
    "columns": [
     {
      "key": "title",
      "label": "Recurring task",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=title",
+      "direction": null
+     }
     },
     {
      "key": "repeats",
      "label": "Repeats",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "place",
      "label": "Location",
-     "numeric": false
+     "numeric": false,
+     "wide": "some"
     },
     {
      "key": "assignees",
@@ -104,23 +166,31 @@
     {
      "key": "next",
      "label": "Next",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=next",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "54458692-5ded-4bcf-99be-366737366e74",
+     "key": "ea429a63-81c8-4d4b-b25d-69d5c0451ecd",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -183,21 +253,26 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/54458692-5ded-4bcf-99be-366737366e74/delete/",
+       "href": "/operations/tasks/recurring/ea429a63-81c8-4d4b-b25d-69d5c0451ecd/delete/",
        "label": "Delete Test filter wash",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "next",
+      "status"
      ]
     },
     {
-     "key": "66c471fc-b4a2-496d-b133-76b394b8b471",
+     "key": "4ed5d3a0-cdda-49a4-8685-074c2589fa88",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -261,21 +336,25 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/66c471fc-b4a2-496d-b133-76b394b8b471/delete/",
+       "href": "/operations/tasks/recurring/4ed5d3a0-cdda-49a4-8685-074c2589fa88/delete/",
        "label": "Delete Test oxygen round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "cbe53c36-a65f-4354-9977-1f21f53cc9d0",
+     "key": "94ce915c-4c83-47b7-a034-74b66871f7e1",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -338,15 +417,21 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/cbe53c36-a65f-4354-9977-1f21f53cc9d0/delete/",
+       "href": "/operations/tasks/recurring/94ce915c-4c83-47b7-a034-74b66871f7e1/delete/",
        "label": "Delete Test round",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "status"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -363,6 +448,13 @@
  "questions": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/authority-questions/new/",
+    "label": "Add open question"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search open questions",
    "search": {
@@ -396,33 +488,70 @@
        "label": "Answered: differently"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: All statuses"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/authority-questions/new/",
-    "label": "Add open question"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "authority",
+      "label": "Asked of ↑"
+     },
+     {
+      "value": "-authority",
+      "label": "Asked of ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "20 in all",
+    "left": false
    }
   },
-  "notices": [
-   {
-    "key": "unverified",
-    "tone": "neutral",
-    "text": "What only the authority can answer, and on which a rule of a report rests. Until a question is answered the rule is unverified: the report says so when it is filed. Send the questions, write down who asked and when, and record the answer here.",
-    "fold": {
-     "more": "Read it all",
-     "less": "Show less"
-    }
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "About this page",
+   "parts": [
+    {
+     "title": "Why these questions",
+     "text": "What only the authority can answer, and a rule of a report rests on. Until it is answered the rule is unverified, and the report says so when it is filed.",
+     "items": []
+    },
+    {
+     "title": "What to do",
+     "text": "Send the question, write down who asked and when, and record the answer here.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Questions for the authority",
    "columns": [
@@ -434,22 +563,34 @@
     {
      "key": "question",
      "label": "Question",
-     "numeric": false
+     "numeric": false,
+     "wide": "long"
     },
     {
      "key": "authority",
      "label": "Asked of",
-     "numeric": false
+     "numeric": false,
+     "phone": false,
+     "wide": "some",
+     "sort": {
+      "href": "?sort=authority",
+      "direction": null
+     }
     },
     {
      "key": "affects",
      "label": "The report rule it affects",
-     "numeric": false
+     "numeric": false,
+     "folded": true
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "answer",
@@ -459,25 +600,26 @@
    ],
    "rows": [
     {
-     "key": "431294e2-02f2-4caa-9aed-0abc156a06ae",
+     "key": "33d9ba39-461a-48bb-b4b1-d48b3d759b97",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q1",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "In virkestoff.mengde, is the amount the amount of the product or of the active substance? What does styrke multiply?",
+       "text": "In virkestoff.mengde, is the amount the amount of the product or of…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "In virkestoff.mengde, is the amount the amount of the product or of the active substance? What does styrke multiply?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -490,12 +632,13 @@
        ]
       },
       "affects": {
-       "text": "Sea-lice report: the amount of an active substance (virkestoff.mengde, coverage R03)",
+       "text": "Sea-lice report: the amount of an active substance…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Sea-lice report: the amount of an active substance (virkestoff.mengde, coverage R03)"
       },
       "status": {
        "text": null,
@@ -520,40 +663,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/",
        "label": "Edit Q1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/431294e2-02f2-4caa-9aed-0abc156a06ae/delete/",
+       "href": "/authority-questions/33d9ba39-461a-48bb-b4b1-d48b3d759b97/delete/",
        "label": "Delete Q1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "41dab990-da5e-4770-bb9b-299d97625796",
+     "key": "22cc22c4-b158-471a-8b2e-b1ac2d317a9a",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q10",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "How is a land research site (annen produksjon, § 3 l) classified, and which duties follow?",
+       "text": "How is a land research site (annen produksjon, § 3 l) classified, and…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "How is a land research site (annen produksjon, § 3 l) classified, and which duties follow?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -596,28 +746,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/",
        "label": "Edit Q10",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/41dab990-da5e-4770-bb9b-299d97625796/delete/",
+       "href": "/authority-questions/22cc22c4-b158-471a-8b2e-b1ac2d317a9a/delete/",
        "label": "Delete Q10",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "b24f54f6-3a98-4c50-a530-79457663c3e1",
+     "key": "091e3db2-fbcd-479b-bc69-67bb76fc40fc",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q11",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -672,40 +828,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/",
        "label": "Edit Q11",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/b24f54f6-3a98-4c50-a530-79457663c3e1/delete/",
+       "href": "/authority-questions/091e3db2-fbcd-479b-bc69-67bb76fc40fc/delete/",
        "label": "Delete Q11",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "57347d0b-121e-4ab4-9f87-283688d57ca8",
+     "key": "77391943-3dc5-4af9-ada2-202faf3a77c7",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q12",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Does the 7th, or the Tuesday, shift when it falls on a weekend or a holiday? Which year applies to a week that crosses 1 January?",
+       "text": "Does the 7th, or the Tuesday, shift when it falls on a weekend or a…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Does the 7th, or the Tuesday, shift when it falls on a weekend or a holiday? Which year applies to a week that crosses 1 January?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -748,40 +911,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/",
        "label": "Edit Q12",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/57347d0b-121e-4ab4-9f87-283688d57ca8/delete/",
+       "href": "/authority-questions/77391943-3dc5-4af9-ada2-202faf3a77c7/delete/",
        "label": "Delete Q12",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9cd61ac2-3953-48a4-a17e-dc88a7a630a7",
+     "key": "bb64ced5-2d27-473e-91ab-c4c63e759c24",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q2",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Definitions of FORBEHANDLING, BADEBEHANDLING and ANNEN_BEHANDLING: is an injection ANNEN_BEHANDLING, is a medicated feed FORBEHANDLING?",
+       "text": "Definitions of FORBEHANDLING, BADEBEHANDLING and ANNEN_BEHANDLING: is…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Definitions of FORBEHANDLING, BADEBEHANDLING and ANNEN_BEHANDLING: is an injection ANNEN_BEHANDLING, is a medicated feed FORBEHANDLING?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -824,40 +994,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/",
        "label": "Edit Q2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9cd61ac2-3953-48a4-a17e-dc88a7a630a7/delete/",
+       "href": "/authority-questions/bb64ced5-2d27-473e-91ab-c4c63e759c24/delete/",
        "label": "Delete Q2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "a4fa8e87-a638-40cb-b7ec-c73638c97b91",
+     "key": "e3b7aa5a-9feb-48b8-b35a-f34100b414b6",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q3",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Settefisk: what is the month-end count of a unit emptied during the month, and may one karId appear twice for two species?",
+       "text": "Settefisk: what is the month-end count of a unit emptied during the…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Settefisk: what is the month-end count of a unit emptied during the month, and may one karId appear twice for two species?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -900,40 +1077,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/",
        "label": "Edit Q3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a4fa8e87-a638-40cb-b7ec-c73638c97b91/delete/",
+       "href": "/authority-questions/e3b7aa5a-9feb-48b8-b35a-f34100b414b6/delete/",
        "label": "Delete Q3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "fbfe01d7-f328-4295-a63f-f24fbb62033d",
+     "key": "9f6b8a84-6de1-49a6-be35-a8b18cf5fe70",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q4",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Rensefisk: where do fish delivered out of the company or sent to slaughter go (antallFlyttetUt or antallKanIkkeGjøresRedeFor)? Is the feed the cleaner-fish batches only, or all feed of the unit?",
+       "text": "Rensefisk: where do fish delivered out of the company or sent to…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Rensefisk: where do fish delivered out of the company or sent to slaughter go (antallFlyttetUt or antallKanIkkeGjøresRedeFor)? Is the feed the cleaner-fish batches only, or all feed of the unit?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -976,40 +1160,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/",
        "label": "Edit Q4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/fbfe01d7-f328-4295-a63f-f24fbb62033d/delete/",
+       "href": "/authority-questions/9f6b8a84-6de1-49a6-be35-a8b18cf5fe70/delete/",
        "label": "Delete Q4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "63d4fa12-3b15-411c-8f81-e513d5a1d7b1",
+     "key": "92f175e1-fa1b-4a4d-9383-ed09a06ce1c3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q5",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Is a farm accepted as the reporter of a planned slaughter, and is the kilo basis round or gutted weight? Does the weekday mean the slaughter day?",
+       "text": "Is a farm accepted as the reporter of a planned slaughter, and is the…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Is a farm accepted as the reporter of a planned slaughter, and is the kilo basis round or gutted weight? Does the weekday mean the slaughter day?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1052,40 +1243,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/",
        "label": "Edit Q5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/63d4fa12-3b15-411c-8f81-e513d5a1d7b1/delete/",
+       "href": "/authority-questions/92f175e1-fa1b-4a4d-9383-ed09a06ce1c3/delete/",
        "label": "Delete Q5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "032394a7-7c6b-4120-87a1-22d2014a63f1",
+     "key": "21213be0-63ef-4319-a227-3553109c0c61",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q6",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Are the driftsplan and the lakselusforskriften § 4 plan filed only in Altinn 3, or also through the API? Is a late 2027-28 plan still accepted, and what is the consequence?",
+       "text": "Are the driftsplan and the lakselusforskriften § 4 plan filed only in…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Are the driftsplan and the lakselusforskriften § 4 plan filed only in Altinn 3, or also through the API? Is a late 2027-28 plan still accepted, and what is the consequence?"
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1128,40 +1326,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/",
        "label": "Edit Q6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/032394a7-7c6b-4120-87a1-22d2014a63f1/delete/",
+       "href": "/authority-questions/21213be0-63ef-4319-a227-3553109c0c61/delete/",
        "label": "Delete Q6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "70a4e718-fc4e-40b1-8598-c1803412d682",
+     "key": "a5501f8c-8575-4dc3-be11-2fca9d44db58",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q7",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Are the yearly stock of a land site and the notices of a site taken into use or emptied filed through a form or through an API, and where?",
+       "text": "Are the yearly stock of a land site and the notices of a site taken…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Are the yearly stock of a land site and the notices of a site taken into use or emptied filed through a form or through an API, and where?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1204,40 +1409,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/",
        "label": "Edit Q7",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/70a4e718-fc4e-40b1-8598-c1803412d682/delete/",
+       "href": "/authority-questions/a5501f8c-8575-4dc3-be11-2fca9d44db58/delete/",
        "label": "Delete Q7",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1728f1bc-921e-44e4-bc08-68616d6342e3",
+     "key": "5056d423-081e-41ec-ada6-a5c592d15ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q8",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "The annual report on cleaner-fish broodstock (stamfisk): form, deadline and channel.",
+       "text": "The annual report on cleaner-fish broodstock (stamfisk): form…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "The annual report on cleaner-fish broodstock (stamfisk): form, deadline and channel."
       },
       "authority": {
        "text": "Mattilsynet",
@@ -1280,40 +1492,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/",
        "label": "Edit Q8",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1728f1bc-921e-44e4-bc08-68616d6342e3/delete/",
+       "href": "/authority-questions/5056d423-081e-41ec-ada6-a5c592d15ebb/delete/",
        "label": "Delete Q8",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c5dbb354-6d32-42a9-b6ed-d4043641973a",
+     "key": "1b5e4083-5163-43ff-be8a-9cb50b621345",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q9",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Does the Statsforvalter annual report apply to our permit and county, and by when?",
+       "text": "Does the Statsforvalter annual report apply to our permit and county…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Does the Statsforvalter annual report apply to our permit and county, and by when?"
       },
       "authority": {
        "text": "Statsforvalteren",
@@ -1356,40 +1575,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/",
        "label": "Edit Q9",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c5dbb354-6d32-42a9-b6ed-d4043641973a/delete/",
+       "href": "/authority-questions/1b5e4083-5163-43ff-be8a-9cb50b621345/delete/",
        "label": "Delete Q9",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "4267b0f0-f5ed-4974-8213-bfd3547791f4",
+     "key": "eb218227-06dd-4142-8d16-9b14e9cbb1de",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T1",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Which category takes a dead fish whose cause is unknown, or stress, starvation, cannibalism or a genetic cause? And a fish culled at grading because it is small, deformed or grows poorly?",
+       "text": "Which category takes a dead fish whose cause is unknown, or stress…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Which category takes a dead fish whose cause is unknown, or stress, starvation, cannibalism or a genetic cause? And a fish culled at grading because it is small, deformed or grows poorly?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1402,12 +1628,13 @@
        ]
       },
       "affects": {
-       "text": "Monthly biomass from January 2027: a loss whose cause is not in the categories (LAW-1)",
+       "text": "Monthly biomass from January 2027: a loss whose cause is not in the…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Monthly biomass from January 2027: a loss whose cause is not in the categories (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1432,40 +1659,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/",
        "label": "Edit T1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4267b0f0-f5ed-4974-8213-bfd3547791f4/delete/",
+       "href": "/authority-questions/eb218227-06dd-4142-8d16-9b14e9cbb1de/delete/",
        "label": "Delete T1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "c2a8b79e-84f0-4f0c-8174-770810ba623a",
+     "key": "4bd7e925-9f5b-449f-93a5-b17ab96fd7af",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T2",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Under tap, or elsewhere, does a farm report fish a recount or an emptied unit found missing (before: tellefeil and uforklarlig), and fish found above the book?",
+       "text": "Under tap, or elsewhere, does a farm report fish a recount or an…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Under tap, or elsewhere, does a farm report fish a recount or an emptied unit found missing (before: tellefeil and uforklarlig), and fish found above the book?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1478,12 +1712,13 @@
        ]
       },
       "affects": {
-       "text": "Monthly biomass from January 2027: count corrections and unaccounted fish (LAW-1)",
+       "text": "Monthly biomass from January 2027: count corrections and unaccounted…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Monthly biomass from January 2027: count corrections and unaccounted fish (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1508,40 +1743,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/",
        "label": "Edit T2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c2a8b79e-84f0-4f0c-8174-770810ba623a/delete/",
+       "href": "/authority-questions/4bd7e925-9f5b-449f-93a5-b17ab96fd7af/delete/",
        "label": "Delete T2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "f253611e-9ef6-4142-a15c-fa0371621caa",
+     "key": "48cbdb36-d090-401a-b7e2-04c24f623ebb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T3",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Are whole batches slaughtered and then destroyed or ensiled “avliving” with their cause, or “utkast slakteri”? In the form before January 2027, are they “utkast” (antall kasserte fisk)?",
+       "text": "Are whole batches slaughtered and then destroyed or ensiled…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Are whole batches slaughtered and then destroyed or ensiled “avliving” with their cause, or “utkast slakteri”? In the form before January 2027, are they “utkast” (antall kasserte fisk)?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1584,40 +1826,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/",
        "label": "Edit T3",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/f253611e-9ef6-4142-a15c-fa0371621caa/delete/",
+       "href": "/authority-questions/48cbdb36-d090-401a-b7e2-04c24f623ebb/delete/",
        "label": "Delete T3",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "9f0d8041-df71-433e-8e45-6ae3f6a853d7",
+     "key": "9866eda7-b5c0-4e1e-837b-96b39ac1070e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T4",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "From January 2027, is the earlier monthly form (stock, harvest, feed) still filed beside the daily losses and holdings, or do “tap” and “beholdning” replace it?",
+       "text": "From January 2027, is the earlier monthly form (stock, harvest, feed)…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "From January 2027, is the earlier monthly form (stock, harvest, feed) still filed beside the daily losses and holdings, or do “tap” and “beholdning” replace it?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1660,40 +1909,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/",
        "label": "Edit T4",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/9f0d8041-df71-433e-8e45-6ae3f6a853d7/delete/",
+       "href": "/authority-questions/9866eda7-b5c0-4e1e-837b-96b39ac1070e/delete/",
        "label": "Delete T4",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "1f03a974-b632-46c8-a22e-5d1b5c4a5412",
+     "key": "6de1ef3c-06c4-4cee-b5f4-e73a29932745",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T5",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "Do hatcheries and other land sites, and the cleaner fish of a sea site, report losses and holdings per day too?",
+       "text": "Do hatcheries and other land sites, and the cleaner fish of a sea…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Do hatcheries and other land sites, and the cleaner fish of a sea site, report losses and holdings per day too?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1706,12 +1962,13 @@
        ]
       },
       "affects": {
-       "text": "Monthly biomass from January 2027: land sites, hatcheries and cleaner fish (LAW-1)",
+       "text": "Monthly biomass from January 2027: land sites, hatcheries and cleaner…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "Monthly biomass from January 2027: land sites, hatcheries and cleaner fish (LAW-1)"
       },
       "status": {
        "text": null,
@@ -1736,40 +1993,47 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/",
        "label": "Edit T5",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1f03a974-b632-46c8-a22e-5d1b5c4a5412/delete/",
+       "href": "/authority-questions/6de1ef3c-06c4-4cee-b5f4-e73a29932745/delete/",
        "label": "Delete T5",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "e059bc5e-a625-4df0-ac50-bef2d5cd386d",
+     "key": "5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T6",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "strong": true,
        "chip": null,
        "chips": [],
        "sub": []
       },
       "question": {
-       "text": "May the average weight of a day be the farm’s estimate from its feeding between two weighings, as the biomass at the month’s end is?",
+       "text": "May the average weight of a day be the farm’s estimate from its…",
        "href": null,
        "strong": false,
        "chip": null,
        "chips": [],
-       "sub": []
+       "sub": [],
+       "whole": "May the average weight of a day be the farm’s estimate from its feeding between two weighings, as the biomass at the month’s end is?"
       },
       "authority": {
        "text": "Fiskeridirektoratet",
@@ -1812,28 +2076,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/",
        "label": "Edit T6",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/e059bc5e-a625-4df0-ac50-bef2d5cd386d/delete/",
+       "href": "/authority-questions/5222acd0-b4ae-47b1-aba4-4ac8d00ea3a5/delete/",
        "label": "Delete T6",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "af5f954d-4f13-431c-98dd-ad18b5d0cfb3",
+     "key": "8e08518c-237c-4f8f-8da6-826e2d55478e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1888,28 +2158,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/",
        "label": "Edit TQ1",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/af5f954d-4f13-431c-98dd-ad18b5d0cfb3/delete/",
+       "href": "/authority-questions/8e08518c-237c-4f8f-8da6-826e2d55478e/delete/",
        "label": "Delete TQ1",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority",
+      "answer"
      ]
     },
     {
-     "key": "aebfe35d-a497-44fd-ab09-c5e52273584b",
+     "key": "14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1966,22 +2242,29 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/",
        "label": "Edit TQ2",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/authority-questions/aebfe35d-a497-44fd-ab09-c5e52273584b/delete/",
+       "href": "/authority-questions/14ff634b-6d1c-4dd3-92d8-96d7a1f0e56b/delete/",
        "label": "Delete TQ2",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "authority"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -2017,6 +2300,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Add experiment"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search experiments",
    "search": {
@@ -2050,7 +2340,8 @@
        "label": "Closed"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2063,11 +2354,12 @@
        "label": "All sites"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2080,90 +2372,211 @@
        "label": "All species"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Atlantic salmon"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Test rainbow trout"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": "Filters",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: All statuses · Site: All sites · Species: All species"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Add experiment"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "experiment",
+      "label": "Experiment ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Experiment ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Site ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Site ↓"
+     },
+     {
+      "value": "species",
+      "label": "Species ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Species ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Day 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Day 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Groups ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Groups ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replicates ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replicates ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "Showing 4 of 5 (1 filtered away)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "A trial of one species on one site: its groups, their replicates and the tanks and days each is booked to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s own records."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "About this page",
+   "parts": [
+    {
+     "title": "What an experiment is",
+     "text": "A trial of one species on one site: its groups, their replicates, and the tanks and days each is booked to.",
+     "items": []
+    },
+    {
+     "title": "From draft to start",
+     "text": "A draft reserves its tanks. Starting it fixes its design. Its figures are read from the farm’s own records.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Experiments",
    "columns": [
     {
      "key": "experiment",
      "label": "Experiment",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Site",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Species",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Day 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Days",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Groups",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replicates",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "31c5ebc8-f431-447e-8c1c-8eb99f653058",
+     "key": "c48dcfa0-b1e0-48f0-983d-767c2606c01e",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/view/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2234,21 +2647,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/31c5ebc8-f431-447e-8c1c-8eb99f653058/",
+       "href": "/research/experiments/c48dcfa0-b1e0-48f0-983d-767c2606c01e/",
        "label": "Edit Test started trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2319,28 +2738,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Edit Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Delete Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "0b5c6e1d-bb33-40bf-92a2-f04bc70f9472",
+     "key": "7713ceaa-ae69-4e41-91b3-794e8642eddf",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/view/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2411,28 +2837,36 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/",
        "label": "Edit Test light trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/0b5c6e1d-bb33-40bf-92a2-f04bc70f9472/delete/",
+       "href": "/research/experiments/7713ceaa-ae69-4e41-91b3-794e8642eddf/delete/",
        "label": "Delete Test light trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2503,22 +2937,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Edit Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Delete Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -2553,6 +2996,13 @@
      "current": false
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Add experiment"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Search experiments",
@@ -2592,7 +3042,8 @@
        "label": "Closed"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2605,11 +3056,12 @@
        "label": "All sites"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2622,90 +3074,211 @@
        "label": "All species"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Atlantic salmon"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Test rainbow trout"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": "Filters",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: All statuses · Site: All sites · Species: All species"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Add experiment"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "experiment",
+      "label": "Experiment ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Experiment ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Site ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Site ↓"
+     },
+     {
+      "value": "species",
+      "label": "Species ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Species ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Day 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Day 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Groups ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Groups ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replicates ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replicates ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "Showing 2 of 5 (3 filtered away)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "A trial of one species on one site: its groups, their replicates and the tanks and days each is booked to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s own records."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "About this page",
+   "parts": [
+    {
+     "title": "What an experiment is",
+     "text": "A trial of one species on one site: its groups, their replicates, and the tanks and days each is booked to.",
+     "items": []
+    },
+    {
+     "title": "From draft to start",
+     "text": "A draft reserves its tanks. Starting it fixes its design. Its figures are read from the farm’s own records.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Experiments",
    "columns": [
     {
      "key": "experiment",
      "label": "Experiment",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Site",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Species",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Day 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=mine&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Days",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Groups",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replicates",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=mine&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "e4c4f4a5-1af2-435d-91cb-037f0fb0ee07",
+     "key": "24e18914-f710-4d61-807a-b409b1b4a1bb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/view/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2776,28 +3349,35 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/",
        "label": "Edit Test trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/e4c4f4a5-1af2-435d-91cb-037f0fb0ee07/delete/",
+       "href": "/research/experiments/24e18914-f710-4d61-807a-b409b1b4a1bb/delete/",
        "label": "Delete Test trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     },
     {
-     "key": "288cad59-a3e3-4a72-be06-1e9d48fd7cea",
+     "key": "58203f39-fa4d-4a00-9847-b1ad67119e3a",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/view/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2868,22 +3448,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/",
        "label": "Edit Test diet trial",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/288cad59-a3e3-4a72-be06-1e9d48fd7cea/delete/",
+       "href": "/research/experiments/58203f39-fa4d-4a00-9847-b1ad67119e3a/delete/",
        "label": "Delete Test diet trial",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -2918,6 +3507,13 @@
      "current": true
     }
    ]
+  },
+  "head": {
+   "main": {
+    "href": "/research/experiments/new/",
+    "label": "Add experiment"
+   },
+   "others": []
   },
   "toolbar": {
    "label": "Search experiments",
@@ -2957,7 +3553,8 @@
        "label": "Closed"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2970,11 +3567,12 @@
        "label": "All sites"
       },
       {
-       "value": "c56c5ca1-df72-4733-b822-aaa2e3a61051",
+       "value": "b030e2e0-2a0d-4aa1-aac7-cba68219db5e",
        "label": "Test Site North"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -2987,90 +3585,211 @@
        "label": "All species"
       },
       {
-       "value": "e323807c-9417-4ded-b6c7-e88ae40587db",
+       "value": "b10260d2-9217-49f7-9997-c5d3af91be48",
        "label": "Atlantic salmon"
       },
       {
-       "value": "01d538a6-6195-4fbc-bc62-98dcc95f72db",
+       "value": "c23ec307-f87d-4645-9fcc-a7413869292b",
        "label": "Test rainbow trout"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": "Filters",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: All statuses · Site: All sites · Species: All species"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/research/experiments/new/",
-    "label": "Add experiment"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "experiment",
+      "label": "Experiment ↑"
+     },
+     {
+      "value": "-experiment",
+      "label": "Experiment ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Site ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Site ↓"
+     },
+     {
+      "value": "species",
+      "label": "Species ↑"
+     },
+     {
+      "value": "-species",
+      "label": "Species ↓"
+     },
+     {
+      "value": "day0",
+      "label": "Day 0 ↑"
+     },
+     {
+      "value": "-day0",
+      "label": "Day 0 ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days ↓"
+     },
+     {
+      "value": "groups",
+      "label": "Groups ↑"
+     },
+     {
+      "value": "-groups",
+      "label": "Groups ↓"
+     },
+     {
+      "value": "replicates",
+      "label": "Replicates ↑"
+     },
+     {
+      "value": "-replicates",
+      "label": "Replicates ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "Showing 1 of 5 (4 filtered away)",
+    "left": true
    }
   },
-  "notices": [
-   {
-    "key": "trial",
-    "tone": "neutral",
-    "text": "A trial of one species on one site: its groups, their replicates and the tanks and days each is booked to. A draft reserves its tanks; starting it fixes its design, and the figures are read from the farm’s own records."
-   }
-  ],
+  "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": {
+   "label": "About this page",
+   "parts": [
+    {
+     "title": "What an experiment is",
+     "text": "A trial of one species on one site: its groups, their replicates, and the tanks and days each is booked to.",
+     "items": []
+    },
+    {
+     "title": "From draft to start",
+     "text": "A draft reserves its tanks. Starting it fixes its design. Its figures are read from the farm’s own records.",
+     "items": []
+    }
+   ]
+  },
   "table": {
    "label": "Experiments",
    "columns": [
     {
      "key": "experiment",
      "label": "Experiment",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=experiment",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Site",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=site",
+      "direction": null
+     }
     },
     {
      "key": "species",
      "label": "Species",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=species",
+      "direction": null
+     }
     },
     {
      "key": "day0",
      "label": "Day 0",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?view=templates&sort=day0",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Days",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "groups",
      "label": "Groups",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=groups",
+      "direction": null
+     }
     },
     {
      "key": "replicates",
      "label": "Replicates",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?view=templates&sort=replicates",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "a097b322-7f34-4869-a597-c85cf3a755ea",
+     "key": "9214e063-cd2c-432c-8d97-4024d74287e0",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/view/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -3146,22 +3865,32 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/",
        "label": "Edit Test design kept",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/research/experiments/a097b322-7f34-4869-a597-c85cf3a755ea/delete/",
+       "href": "/research/experiments/9214e063-cd2c-432c-8d97-4024d74287e0/delete/",
        "label": "Delete Test design kept",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
+     ],
+     "later": [
+      "day0",
+      "days",
+      "groups",
+      "replicates"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {

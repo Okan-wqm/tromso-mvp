@@ -131,14 +131,25 @@ class SearchKeptTests(PlanCase):
                         links = [props['week']['previous']['href'], props['week']['next']['href'],
                                  *(link['href'] for link in props['line']['links'])]
                     else:
-                        import re
-                        links = [link.replace('&amp;', '&') for link in
-                                 re.findall(r'href="(\?[^"]*week=[^"]*)"', response.content.decode())]
+                        page, chips = re.subn(r'<ul class="ui-in-force">.*?</ul>', '', response.content.decode(), flags=re.S)
+                        self.assertEqual(chips, 1 if ui == 'next' else 0)            # held for themselves below
+                        links = [link.replace('&amp;', '&') for link in re.findall(r'href="(\?[^"]*week=[^"]*)"', page)]
                     self.assertEqual(len(links), 3)
                     asked = [parse_qs(urlparse(link).query) for link in links]
                     self.assertEqual({(tuple(one['q']), tuple(one['department'])) for one in asked}, {(('Many',), (chosen,))})
                     self.assertEqual(sorted((one['week'][0], one.get('page', ['1'])[0]) for one in asked),
                                      [('2026-02-23', '1'), ('2026-03-02', '2'), ('2026-03-09', '1')])
+
+    def test_a_filter_taken_off_keeps_the_week_and_the_other(self):
+        from .. import units
+        self.client.force_login(self.lead)
+        chosen = units.token(self.dept_a)
+        page = self.client.get(reverse('hr:production_overview'), {
+            'q': 'Ola', 'department': chosen, 'week': MON.isoformat(), 'ui': 'next'}).content.decode()
+        chips = re.search(r'<ul class="ui-in-force">(.*?)</ul>', page, re.S)[1]
+        asked = [parse_qs(urlparse(link.replace('&amp;', '&')).query) for link in re.findall(r'href="([^"]*)"', chips)]
+        self.assertEqual({one['week'][0] for one in asked}, {MON.isoformat()})
+        self.assertEqual([(one.get('q'), one.get('department')) for one in asked], [(None, [chosen]), (['Ola'], None), (None, None)])
 
     def test_the_overviews_two_forms_keep_each_others_choice(self):
         from .. import units

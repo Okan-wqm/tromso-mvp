@@ -51,6 +51,7 @@ NO_TANK_IS_PLACED = _('No tank is placed.')
 CONTROL = _('Control')
 SHARES_THAT_END_SOON = _('Shares that end soon')
 THEY_END_BY_THEMSELVES = _('They end by themselves. Renew on Sharing the ones that are still needed.')
+SHARES_END_SOON = _('Shares end soon by themselves. Renew the ones still needed.')
 NO_GROUP = _('No group.')
 
 # For a template: {name in lower case: the words}, said as the template's trans tag said them (a msgid's per cent signs are

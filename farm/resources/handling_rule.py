@@ -63,22 +63,22 @@ class HandlingRuleResource(Resource):
     @classmethod
     def list_rows(cls, view, objects, context):
         from ..templatetags.harvest import rule_asks
-        notices = [L.notice('fasting', 'info', _(
-            'How long fish must have been without feed before they are harvested, transported, graded or treated, counted '
-            'from their last feeding to the start of that day, in hours or days. A harvest can also ask for purging in '
-            'degree-days: the fish are held without feed, in clean water, so that any off-flavour clears; both must be '
-            'reached when both are given. A species’ own rule wins over the rule for every species; a grading takes the '
-            'longer of its rule and the transport rule. Too short a fast is a warning, never a block: going on is recorded '
-            'and logged as critical. These are the farm’s own rules: the starting values are to be checked with your '
-            'veterinarian.'))]
         return {
             'columns': [L.column('kind', _('Handling')), L.column('species', pgettext('singular', 'Species')),
                         L.column('asks', _('Fasting before it')), L.column('note', _('Source of the value'))],
-            'notices': notices,
+            'how': [
+                L.how(_('How long fish must be without feed before they are harvested, transported, graded or treated: in hours or days, from '
+                        'their last feeding to the start of that day.'), _('Fasting before it'), figures=False),
+                L.how(_('A harvest can also ask for it, in degree-days: the fish stay without feed in clean water, so that any off-flavour '
+                        'clears. When both are given, both must be reached.'), _('Purging'), figures=False),
+                L.how(_('A species’ own rule wins over the rule for every species. A grading takes the longer of its rule and the transport '
+                        'rule.'), _('Which rule holds'), figures=False),
+                L.how(_('It is a warning, never a block. Going on is recorded, and logged as critical.'), _('Too short a fast'), figures=False),
+                L.how(_('The farm’s own. Check the starting values with your veterinarian.'), _('The values'), figures=False)],
             'rows': [L.row(rule.pk, {
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
                 'species': L.cell(rule.species.shown_name if rule.species else _('Every species')),
                 'asks': L.cell(str(rule_asks(rule)), sub=[longest(rule)] if rule.max_fasting_hours else ()),
-                'note': L.cell(rule.shown_note or '–'),
+                'note': L.cell(rule.shown_note or '–', cut=True),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

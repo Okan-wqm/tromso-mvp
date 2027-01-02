@@ -41,17 +41,17 @@ function Gallery({ rows, errors }: GalleryProps) {
       </Plate>
       <Plate title="Company today" meta="Worked out 23.11.2026, 13:42" link={{ href: '#alarms', label: 'Alarms' }} span={12}>
         <Tiles label="Company today">
-          <Tile label="Sites" figure="12" sub="11 active" source="Sites · 13:42" href="#sites" />
-          <Tile label="Open alarms" figure="3" sub="2 critical" source="Alarms · 13:42" status="critical" statusLabel="Critical" href="#alarms" />
+          <Tile label="Sites" figure="12" sub="11 active" href="#sites" />
+          <Tile label="Open alarms" figure="3" sub="2 critical" status="critical" statusLabel="Critical" href="#alarms" />
           <Tile label="Reports due" figure="3" sub="1 overdue" status="warning" statusLabel="Warning" />
           <Tile label="On site now" figure="31" sub="of 38 planned today" />
-          <Tile label="Biomass" figure="1,252.6 t" sub="89 units stocked" source="Stock ledger · 13:42" />
+          <Tile label="Biomass" figure="1,252.6 t" sub="89 units stocked" />
           <Tile label="Unread messages" figure="4" sub="in 2 conversations" />
         </Tiles>
       </Plate>
       <Plate title="Label slot" span={12}>
         <Tiles label="Label slot">
-          <Tile label="Ingest" figure="Alive" sub="Heartbeat 4 s ago" />
+          <Tile label="Sensor service" figure="Alive" sub="Last heard 4 s ago" />
           <Tile label="Channels without a fresh value" figure="2" status="warning" statusLabel="Warning" />
           <Tile label="QoS 0 messages dropped on a full queue of the ingest, a label far longer than the two lines of its slot, so it is cut with an ellipsis" figure="0" />
           <Tile label="Devices not placed" figure="1" />
@@ -106,7 +106,7 @@ function Gallery({ rows, errors }: GalleryProps) {
           <ServerForm action="#saved" csrfToken="test-token" label="Add site" formErrors={errors.__all__ ?? []} actions={<>
             <Button>Cancel</Button><Button variant="primary" type="submit">Add site</Button></>}>
             <TextField name="name" label="Name" help="At most 150 characters, unique among live sites." defaultValue="Test Site North" />
-            <TextField name="capacity" label="Capacity" unit="kg" numeric help="Cannot be negative." defaultValue="120,000" />
+            <TextField name="capacity" label="Capacity" unit="kg" keys="decimal" help="Cannot be negative." defaultValue="120,000" />
             <TextField name="organisation_number" label="Organisation number" errors={errors.organisation_number ?? []} defaultValue="98765" />
             <SelectField name="site" label="Site" options={[{ value: '1', label: 'Test Site North' }, { value: '2', label: 'Test Site South' }]} />
             <FixedField label="Site" value="Test Site North" help="Chosen once, at creation." />

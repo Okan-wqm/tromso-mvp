@@ -223,12 +223,12 @@ class FilingTests(LeaveTestCase):
 
     def test_the_form_refuses_what_cannot_be_charged_or_clashes_or_goes_over_the_allowance(self):
         errors = self.file(self.ann_user, self.in_a, TUESDAY, MONDAY).context['form'].errors
-        self.assertIn('last_day', errors)
+        self.assertEqual(errors, {'last_day': ['The last day cannot be before the first.']})     # never that there is another request
         errors = self.file(self.ann_user, self.in_a, date(2026, 3, 14), date(2026, 3, 15), kind=self.limited).context['form'].errors
         self.assertIn('last_day', errors)                          # a weekend: nothing of the yearly allowance to charge
         self.file(self.ann_user, self.in_a, MONDAY, TUESDAY)
         errors = self.file(self.ann_user, self.in_a, TUESDAY, date(2026, 3, 11)).context['form'].errors
-        self.assertIn('last_day', errors)                                                         # the exclusion constraint
+        self.assertEqual(errors, {'last_day': ['This person already has a leave request for some of these days.']})
         errors = self.file(self.ann_user, self.in_a, date(2026, 4, 6), date(2026, 4, 9), kind=self.limited).context['form'].errors
         self.assertEqual(list(errors), ['leave_type'])                                          # 4 days of 3
         self.assertEqual(LeaveRequest.objects.count(), 1)

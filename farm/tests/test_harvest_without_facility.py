@@ -165,7 +165,9 @@ class WithoutFacilityTests(HarvestTestCase):
                                     '<span class="row-sub">', html=False)
         props = props_of(self.client.get(reverse('farm:harvests'), {'ui': 'next'}).content.decode(), 'list-page')
         cells = {row['key']: row['cells']['facility'] for row in props['table']['rows']}
-        self.assertEqual((cells[str(none.pk)]['text'], cells[str(none.pk)]['sub'][0]), ('No facility', 'Destroyed, not for food'))
+        cell = cells[str(none.pk)]         # that it was not for food is a chip, in the row whatever else is folded; why stands under it
+        self.assertEqual((cell['text'], [chip['text'] for chip in cell['chips']], cell['sub'][0]), ('No facility', ['Destroyed, not for food'], 'Sick'))
+        self.assertEqual(cells[str(went.pk)]['chips'], [])
         self.assertEqual(cells[str(went.pk)]['text'], 'Fjord Slakteri')
         # the facility's own list holds its harvest alone, and nothing is offered for "no facility"
         page = self.client.get(reverse('farm:harvests'), {'ui': 'classic', 'facility': str(self.facility.pk)})

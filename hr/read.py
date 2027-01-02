@@ -22,7 +22,7 @@ from core.navigation import Badge
 from core.people import person_name, who_can
 from core.query import paged
 from farm.clocks import clocks
-from farm.models import ProductionDepartment
+from farm.models import ProductionDepartment, Site
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
@@ -37,7 +37,7 @@ from .scope import OFFICE, PRODUCTION      # the two kinds of department are the
 
 @dataclass
 class DepartmentRow:
-    """One line of Company › HR › Departments: an office department (HR's own; the production departments are the farm's,
+    """One line of Company › HR › Office departments: an office department (HR's own; the production departments are the farm's,
     under Production). `depth` nests it under its parent."""
     obj: object
     depth: int = 0
@@ -108,6 +108,17 @@ def site_on(employee, day):
     return site_of_posting(posting) if posting is not None else None
 
 
+def site_of_user(user):
+    """(site, words): the site a form starts with for the person, and why: the one they are placed on today, else the only one
+    there is; (None, '') when neither says."""
+    employee = Employee.objects.filter(user=user).first()
+    site = site_on(employee, site_today(None)) if employee is not None else None
+    if site is not None:
+        return site, _('Your site')
+    sites = list(Site.objects.all()[:2])
+    return (sites[0], _('The only site')) if len(sites) == 1 else (None, '')
+
+
 # ---- which day and which site govern a person's moment -----------------------------------------------------------------
 @dataclass(frozen=True)
 class Governing:
@@ -126,7 +137,7 @@ def planned_shifts(shifts, placed, eve_from=None):
     """[rules.Planned] of a person's plan `shifts` ({day: Shift}): each shift as real instants on the clock of the site
     the person is placed on THAT day (`placed`), in day order. The one reading of a planned day, for the rules of a save
     (hr.services.evaluate) and for the week's grid (`week`): a person who moves between sites on different clocks in a
-    week is read the same by both. `eve_from`: the hour the evening before a holiday counts from (Scheduling settings)."""
+    week is read the same by both. `eve_from`: the hour the evening before a holiday counts from (Shift planning settings)."""
     found = []
     for day, shift in sorted(shifts.items()):
         start, end = clock.span(day, shift, zone_of(site_of_day(placed, day)))
@@ -1301,7 +1312,7 @@ def pending_leave(user, realm):
 
 
 def pending_leave_badge(user):
-    """The number beside Production › Team › Leave requests (pending_leave of the production people). Not polled."""
+    """The number beside Production › Team › Production leave requests (pending_leave of the production people). Not polled."""
     return Badge(pending_leave(user, PRODUCTION), '')
 
 

@@ -4,7 +4,7 @@ config/access.py; the role form shows them as a matrix (core.forms.PermissionMat
 
 Create, Edit and Delete include Read: a role that may edit sites may also see them; so does Names on site. Crew, All production and
 Everyone include nothing: they widen whose rows the role's other rights reach (HR's Production manager preset holds All
-production without Read on the Team list, and keeps it that way when it is saved in the matrix). Permissions no
+production without Read on the people lists, and keeps it that way when it is saved in the matrix). Permissions no
 area offers (roles and users among them) cannot be given to a role, so only the platform admin has
 them."""
 from dataclasses import dataclass

@@ -7,7 +7,7 @@
    (core/layout_pages.py). {% endcomment %}
 {% block title %}{% trans "Production overview" %}{% endblock %}
 {% block eyebrow %}{% trans "Production" %}{% endblock %}
-{% block heading %}{% trans "Overview" %}{% endblock %}
+{% block heading %}{% trans "Production overview" %}{% endblock %}
 {% block head_status %}{% if water or tasks or upcoming or asks %}
 <div class="ui-head-status">
   {% if water.critical %}<span class="ui-chip" data-status="critical">{% include "icons/_icon.html" with name="octagon" %}{% blocktrans trimmed count count=water.critical %}{{ count }} critical{% plural %}{{ count }} critical{% endblocktrans %}</span>{% endif %}

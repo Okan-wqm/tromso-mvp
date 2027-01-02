@@ -1,9 +1,9 @@
 {% extends "crud/list.html" %}
-{% load i18n %}
+{% load i18n farm_words %}
 {% comment %} Setup › Reference data › Weight sources (farm.resources.weight_source): how an average weight was
    measured, with the weighings that name each source.{% endcomment %}
 {% block search_placeholder %}{% trans "Search by name, code or notes" %}{% endblock %}
-{% block notice %}<p class="panel-help">{{ how }}</p>{% endblock %}
+{% block notice %}{% farm_about parts=about %}{% endblock %}
 {% block empty_text %}{% trans "How an average weight was measured: a sample weighed by hand, a biomass camera." %}{% endblock %}
 {% block items %}
 <div class="ui-table-wrap">

@@ -140,7 +140,7 @@ class SpeciesRoundTripTests(SpeciesTestCase):
             self.assertContains(response, f'data-tab="{key}">{label}</button>')
         self.assertContains(response, '<legend>Water environment</legend>', html=True)
         self.assertContains(response, '<legend>Medicine withdrawal</legend>', html=True)
-        self.assertContains(response, 'Assumed water temperature for withdrawal (°C)')
+        self.assertContains(response, 'Assumed water temperature for withdrawal<span class="sr-only"> (°C)</span>')
         self.assertContains(response, 'a low value is the conservative choice')
         self.assertNotContains(response, 'Genus:')
         # On the Regulatory tab, under the official code and the cleaner-fish type.
@@ -275,11 +275,11 @@ class SpeciesValidationTests(SpeciesTestCase):
         self.addCleanup(translation.activate, 'en')
         species = self.make(withdrawal_temperature_c=Decimal('8.5'))
         for language, label, value, legend in (
-                ('tr', 'Arınma süresi için varsayılan su sıcaklığı (°C)', '8,5', 'İlaç arınma süresi'),
-                ('nb', 'Antatt vanntemperatur for tilbakeholdelsestid (°C)', '8,5', 'Tilbakeholdelsestid')):
+                ('tr', 'Arınma süresi için varsayılan su sıcaklığı', '8,5', 'İlaç arınma süresi'),
+                ('nb', 'Antatt vanntemperatur for tilbakeholdelsestid', '8,5', 'Tilbakeholdelsestid')):
             Profile.objects.update_or_create(user=self.user, defaults={'language': language})
             page = self.client.get(reverse('farm:species_edit', args=[species.pk]))
-            self.assertContains(page, label, msg_prefix=language)
+            self.assertContains(page, f'{label}<span class="sr-only"> (°C)</span>', msg_prefix=language)
             self.assertContains(page, f'<legend>{legend}</legend>', html=True, msg_prefix=language)
             self.assertContains(page, f'value="{value}"', msg_prefix=language)
             self.assertNotContains(page, 'Assumed water temperature', msg_prefix=language)
@@ -618,7 +618,6 @@ class SpeciesPermissionTests(SpeciesTestCase):
     def test_the_menu_and_the_role_matrix_place_it_under_reference_data(self):
         response = self.client.get(reverse('farm:species_list'))
         self.assertContains(response, f'href="{reverse("farm:species_list")}"')
-        self.assertContains(response, '<p class="rail-group">Reference data</p>', html=True)
         self.assertEqual(str(response.context['group']), 'Reference data')
         self.assertEqual(str(navigation.place('farm.view_species').path), 'Production · Setup · Reference data')
         self.assertEqual(SpeciesResource.entity_type(), 'species')

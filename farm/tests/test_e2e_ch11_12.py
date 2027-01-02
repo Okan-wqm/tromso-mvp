@@ -29,7 +29,7 @@ class HarvestReportStoryTests(StartedClock, TestCase):
         HarvestReportStory(self).through(12)
 
     def test_both_looks_and_three_languages(self):
-        """After chapter 12a, in the classic look and the new one, in English, Norwegian and Turkish: Harvested, the
+        """After chapter 12a, in the classic look and the new one, in English, Norwegian and Turkish: Harvests, the
         harvest plan, the slaughter facilities, the regulatory reports, the planned-slaughter notice, the production plans,
         TT-01's growth plan and the feed plan drawn with what the walk left on them, and the menu's words for them."""
         story = HarvestReportStory(self).through(12)
@@ -40,11 +40,11 @@ class HarvestReportStoryTests(StartedClock, TestCase):
                  (reverse('farm:productionplan_list'), 'TT-01'),
                  (reverse('farm:production_plan', args=[story.facts['tank'].pk, story.facts['batch'].pk]), 'TT-01'),
                  (reverse('inventory:feed_plan'), 'TG-3')]
-        for language, words in (('en', ('Harvested', 'Harvest plan', 'Slaughter facilities', 'Regulatory reports',
+        for language, words in (('en', ('Harvests', 'Harvest plan', 'Slaughter facilities', 'Regulatory reports',
                                         'Production plans', 'Feed plan')),
-                                ('nb', ('Høstet', 'Høsteplan', 'Slakterier', 'Lovpålagte rapporter', 'Produksjonsplaner',
+                                ('nb', ('Høstinger', 'Høsteplan', 'Slakterier', 'Lovpålagte rapporter', 'Produksjonsplaner',
                                         'Fôrplan')),
-                                ('tr', ('Hasat edilenler', 'Hasat planı', 'Kesimhaneler', 'Yasal raporlar',
+                                ('tr', ('Hasatlar', 'Hasat planı', 'Kesimhaneler', 'Yasal raporlar',
                                         'Üretim planları', 'Yem planı'))):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': pages[0][0]})

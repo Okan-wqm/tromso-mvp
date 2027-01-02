@@ -13,9 +13,12 @@ the page again with the estimate for what was entered, saving nothing."""
 from django.utils.translation import gettext_lazy as _
 
 from core import dialogs, formpanels
+from core.crud import Fieldset
 from core.dialogs import register, said, voiding
 
 from . import words
+from .forms.stock import MEDICINE_FIELDS
+from .models.health import MedicineSource
 
 
 def _handling(form):
@@ -40,10 +43,11 @@ def _handling(form):
 
 
 def _dialog(request, context, intro, *, fieldsets=None, grid=None, submit=None):
-    """A farm dialog's props: core.dialogs.props with the handling check's blocks after the dialog's own."""
+    """A farm dialog's props: core.dialogs.props with the handling check's blocks after the dialog's own, and the save that
+    goes on to the next unit (farm/onward.py) where the view offers one."""
     handling, hidden = _handling(context['form'])
     return dialogs.props(request, context, [*intro, *handling], fieldsets=fieldsets, grid=grid, leave_out=hidden,
-                         last=['handling_ack'], submit=submit)
+                         last=['handling_ack'], submit=submit, again=context.get('onward'))
 
 
 @register('farm/stock_operation.html')
@@ -64,9 +68,13 @@ def stock_input(request, context):
     """A new batch (farm.stock.views.stock_input) or an opening balance (farm.stock.opening): who the fish are, how many
     arrive at what weight, and the units they go into, whose fish add up to the fish arriving (what the classic dialog
     says before its fields, farm/_stock_input_intro.html, and of its units, _stock_input_units.html, in that order)."""
-    rows = context['rows']
+    rows, asked = context['rows'], list(context['form'].fields)
     intro = [*said(request, 'farm/_stock_input_intro.html', context), *said(request, 'farm/_stock_input_units.html', context)]
+    question, *answers = MEDICINE_FIELDS
     return dialogs.props(request, context, intro,
+                         # what goes with a "Yes" stands folded right under the question, open once it is filled in or asked for
+                         fieldsets=[Fieldset('', asked[:asked.index(question) + 1]),
+                                    Fieldset(_('The medicine given before, with “Yes”'), answers, rare=True)],
                          submit=context.get('submit_label') or _('Stock the batch'),
                          grid=dialogs.rows_grid(rows, legend=words.UNITS, add=words.ADD_UNIT))
 
@@ -92,13 +100,13 @@ def feeding(request, context):
 def treatment(request, context):
     """Record treatment (farm/treatment_form.html): its fields in the classic groups, the handling check last."""
     return _dialog(request, context, said(request, 'farm/_treatment_intro.html', context), fieldsets=[
-        ('', ['units']),
-        (words.WHAT_WAS_GIVEN, ['method', 'medicine', 'reason', 'start_date', 'end_date', 'bath_minutes']),
-        (words.DOSE_AND_AMOUNT, ['dose_value', 'dose_unit', 'amount_value', 'amount_unit']),
-        (words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source', 'outside_supplier', 'outside_lots',
-                                              'outside_reference']),
-        (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
-        ('', ['partial_reason', 'notes'])])
+        Fieldset('', ['units']),
+        Fieldset(words.WHAT_WAS_GIVEN, ['method', 'medicine', 'reason', 'start_date', 'end_date', 'bath_minutes']),
+        Fieldset(words.DOSE_AND_AMOUNT, ['dose_value', 'dose_unit', 'amount_value', 'amount_unit']),
+        Fieldset(words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source']),
+        Fieldset(MedicineSource.OUTSIDE.label, ['outside_supplier', 'outside_lots', 'outside_reference'], rare=True),
+        Fieldset(words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
+        Fieldset('', ['partial_reason', 'notes'])])
 
 
 @register('farm/treatment_last_day.html')
@@ -111,6 +119,13 @@ def last_day(request, context):
 def paperwork(request, context):
     """Complete the paperwork (farm/treatment_paperwork.html): the treatment, then only its missing details."""
     return _dialog(request, context, said(request, 'farm/_paperwork_intro.html', context))
+
+
+@register('farm/water_record.html')
+def water_sample(request, context):
+    """Record water sample: where and when, then what was measured in its groups (WaterSampleForm.fieldsets)."""
+    return _dialog(request, context, said(request, 'farm/_water_record_intro.html', context),
+                   fieldsets=context['form'].fieldsets(), submit=_('Record sample'))
 
 
 @register('farm/lice_form.html')
@@ -129,9 +144,13 @@ register('farm/temperature_day_again.html')(voiding('farm/_temperature_day_entry
 register('farm/floor_lift.html')(voiding('farm/_floor_entry.html', submit=words.LIFT_THE_FLOOR))
 
 
-@register('farm/treatment_void.html')
-def treatment_void(request, context):
-    """The void of a treatment, with the way to correct one instead (`again_url`, for whoever may record one)."""
-    correct = formpanels.link(context['again_url'], words.CORRECT, 'pencil') if context.get('again_url') else None
-    return dialogs.props(request, context, [*said(request, 'farm/_treatment_void_entry.html', context), correct],
-                         submit=words.VOID, danger=True)
+def _void_or_correct(partial):
+    """The void of a record that can be corrected in one save instead (`again_url`, for whoever may record one)."""
+    def build(request, context):
+        correct = formpanels.link(context['again_url'], words.CORRECT, 'pencil') if context.get('again_url') else None
+        return dialogs.props(request, context, [*said(request, partial, context), correct], submit=words.VOID, danger=True)
+    return build
+
+
+register('farm/treatment_void.html')(_void_or_correct('farm/_treatment_void_entry.html'))
+register('farm/water_void.html')(_void_or_correct('farm/_water_void_entry.html'))

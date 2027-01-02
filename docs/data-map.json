@@ -3968,10 +3968,12 @@
           "how": "system",
           "why": "the alarm worker, on the database clock",
           "read_by": [
-            "alarms"
+            "alarms",
+            "farm/water"
           ],
           "shown_at": [
-            "alarms"
+            "alarms",
+            "farm/water"
           ],
           "unread": "",
           "unseen": ""
@@ -4805,7 +4807,6 @@
         "core/test_two_meanings.py",
         "core/test_world.py",
         "core/tests_data_access.py",
-        "core/tests_matrix_notes.py",
         "core/tests_newlook_lists.py",
         "core/tests_newlook_reads.py",
         "core/tests_read_page.py",
@@ -6169,10 +6170,12 @@
             "knowledge/resources",
             "mail",
             "monitoring",
+            "reports/templatetags",
             "sensors",
             "sensors-ingest/src",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "alarms",
@@ -6193,9 +6196,11 @@
             "knowledge/resources",
             "mail",
             "monitoring",
+            "reports/templatetags",
             "sensors",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -9141,7 +9146,6 @@
         "core/test_languages.py",
         "core/tests_account_mail.py",
         "core/tests_matrix_notes.py",
-        "core/tests_workspaces.py",
         "farm/tests/test_bound_text.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
@@ -14320,6 +14324,7 @@
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
+        "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_health.py",
         "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_lice_waiting.py",
@@ -19532,10 +19537,12 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/models"
+            "farm/models",
+            "inventory"
           ],
           "shown_at": [
-            "the read page of feeds"
+            "the read page of feeds",
+            "inventory"
           ],
           "unread": "",
           "unseen": ""
@@ -19798,6 +19805,7 @@
       "tests": [
         "core/test_datamap.py",
         "core/test_world.py",
+        "core/tests_asking.py",
         "core/tests_data_access.py",
         "core/tests_deleted.py",
         "core/tests_erasure.py",
@@ -19836,6 +19844,7 @@
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_one_after_another.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_private_contacts.py",
@@ -19846,6 +19855,7 @@
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_untimed_before_plan.py",
+        "farm/tests/test_water_history_page.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -20871,6 +20881,7 @@
             "farm",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock"
           ],
           "shown_at": [
@@ -20878,6 +20889,7 @@
             "farm",
             "farm/harvest",
             "farm/health",
+            "farm/resources",
             "farm/stock"
           ],
           "unread": "",
@@ -26940,22 +26952,48 @@
           "how": "computed",
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
           "read_by": [
+            "alarms",
+            "config",
+            "core",
+            "core/templatetags",
+            "experiments",
             "farm",
+            "farm/harvest",
+            "farm/health",
             "farm/management/commands",
+            "farm/resources",
             "farm/stock",
             "farm/water",
+            "hr",
+            "inventory",
+            "monitoring",
             "reports",
             "reports/compute",
+            "sensors",
             "sensors-ingest/src",
-            "tasks"
+            "tasks",
+            "ui"
           ],
           "shown_at": [
+            "alarms",
+            "config",
+            "core",
+            "core/templatetags",
+            "experiments",
             "farm",
+            "farm/harvest",
+            "farm/health",
+            "farm/resources",
             "farm/stock",
             "farm/water",
+            "hr",
+            "inventory",
+            "monitoring",
             "reports",
             "reports/compute",
-            "tasks"
+            "sensors",
+            "tasks",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -27844,6 +27882,7 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_mortality_round.py",
+        "farm/tests/test_one_after_another.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
@@ -30412,6 +30451,7 @@
         "core/tests_folded.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
+        "core/tests_lists.py",
         "core/tests_log_numbers.py",
         "core/tests_log_said.py",
         "core/tests_log_words.py",
@@ -30473,6 +30513,7 @@
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_mortality_round.py",
+        "farm/tests/test_one_after_another.py",
         "farm/tests/test_organisation_number.py",
         "farm/tests/test_overview_tiles.py",
         "farm/tests/test_overview_truth.py",
@@ -32175,6 +32216,7 @@
         "core/test_world.py",
         "core/tests_log_numbers.py",
         "core/tests_log_words.py",
+        "core/tests_menu.py",
         "core/tests_rev.py",
         "core/tests_scope.py",
         "core/tests_sealing.py",
@@ -33143,6 +33185,7 @@
         "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_mortality_round.py",
+        "farm/tests/test_one_after_another.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
@@ -37107,7 +37150,8 @@
             "reports",
             "sensors",
             "sensors-ingest/src",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "the read page of units",
@@ -37126,7 +37170,8 @@
             "monitoring/widgets/next",
             "reports",
             "sensors",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -38056,10 +38101,13 @@
         "core/test_languages.py",
         "core/test_lean_endpoints.py",
         "core/test_world.py",
+        "core/tests_asking.py",
         "core/tests_data_access.py",
         "core/tests_deleted.py",
         "core/tests_find.py",
+        "core/tests_lists.py",
         "core/tests_log_names.py",
+        "core/tests_pagesays.py",
         "core/tests_ready_roles.py",
         "core/tests_record_history.py",
         "core/tests_rev.py",
@@ -45732,7 +45780,7 @@
           "why": ""
         }
       },
-      "note": "A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.",
+      "note": "A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Shift planning settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.",
       "forms": [
         {
           "form": "AttendanceRecordForm",
@@ -50307,14 +50355,12 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of plans",
-            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -50874,10 +50920,8 @@
             "config",
             "core",
             "core/templatetags",
-            "farm",
             "hr",
             "hr/resources",
-            "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
@@ -50890,10 +50934,8 @@
             "config",
             "core",
             "core/templatetags",
-            "farm",
             "hr",
             "hr/resources",
-            "inventory",
             "monitoring/cards",
             "monitoring/widgets",
             "reports",
@@ -51100,8 +51142,8 @@
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_impact.py",
+        "hr/tests/test_leave_types_linked.py",
         "hr/tests/test_manager_rights.py",
-        "hr/tests/test_menu_access.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_overview_chart.py",
@@ -55049,7 +55091,7 @@
           "why": ""
         }
       },
-      "note": "Written when a file is saved on the Library tab; what the search finds and what AI agents will read.",
+      "note": "Written when a file is saved on the Document library tab; what the search finds and what AI agents will read.",
       "forms": [],
       "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
       "soft_delete": false,
@@ -56004,6 +56046,7 @@
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_e2e_ch12b.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_source.py",
         "knowledge/tests/test_citation.py",
@@ -64366,11 +64409,13 @@
           "why": "",
           "read_by": [
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "reports/templatetags"
           ],
           "shown_at": [
             "reports",
-            "reports/compute"
+            "reports/compute",
+            "reports/templatetags"
           ],
           "unread": "",
           "unseen": ""
@@ -69639,7 +69684,8 @@
             "sensors-ingest/src",
             "sensors/management/commands",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "shown_at": [
             "alarms",
@@ -69670,7 +69716,8 @@
             "reports/compute",
             "sensors",
             "tasks",
-            "templates"
+            "templates",
+            "ui"
           ],
           "unread": "",
           "unseen": ""
@@ -72450,6 +72497,7 @@
         "farm/tests/test_water_crossed.py",
         "knowledge/tests/test_extraction.py",
         "knowledge/tests/test_reading_limits.py",
+        "experiments/tests/test_confidential.py",
         "experiments/tests/test_overview.py",
         "monitoring/tests/test_bound_text.py",
         "monitoring/tests/test_next_pages.py",
@@ -75289,6 +75337,7 @@
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_formpanels.py",
+        "core/tests_lists.py",
         "core/tests_logged_fields.py",
         "core/tests_panel_next.py",
         "core/tests_private_log.py",

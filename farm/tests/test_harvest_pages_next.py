@@ -33,6 +33,25 @@ def twice(language):
         return {gettext('Edit or cancel'), gettext('Delete')}
 
 
+def shorter(old, language):
+    """{what the classic plan lists say in a sentence: the same in the new row's few words}: a fast (its day stands in the plan's own
+    row) and the end of a withdrawal (of the row's own batch, beside the chip "Withdrawal")."""
+    said = {}
+    lines = {' '.join(html.unescape(each).split()) for each in re.findall(r'>([^<>]+)<', old)}
+    with translation.override(language):
+        brief = gettext('Fast from %(start)s (%(asks)s)')
+        fasts = [gettext('Fasting before the harvest of %(date)s: from %(start)s (%(asks)s).'),
+                 gettext('Fasting before the transport of %(date)s: from %(start)s (%(asks)s).')]
+        ends = [gettext('%(batch)s: medicine withdrawal, %(end)s'), '%(batch)s: %(end)s']
+    for template, short in [*((fast, brief) for fast in fasts), *((end, '%(end)s') for end in ends)]:
+        shape = re.compile(re.sub(r'%\\\((\w+)\\\)s', r'(?P<\1>.+?)', re.escape(template)))
+        for line in lines:
+            found = shape.fullmatch(line)
+            if found and (short == brief or re.fullmatch(r'B-\d{4}-\d{3}', found['batch'])):
+                said.setdefault(line, short % found.groupdict())
+    return said
+
+
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class HarvestPagesNextTests(FrozenClock, TestCase):
     NOW = MOMENT
@@ -64,14 +83,16 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
                 views = [props_of(new, 'list-page')] + [props_of(self.pages('farm:harvests', language, view=view)[1],
                                                                  'list-page') for view in ('batch', 'site')]
                 self.assertTrue(views[0]['table']['rows'])
-                # the abbreviations' titles are lines above the table ("Round weight: The live weight …")
+                # the abbreviations' titles are the columns' own explanations ("Round weight": "The live weight …"), the book's in
+                # its words of today (core.pagesays.ANEW)
                 self.assertEqual(unsaid(old, views, new_html=new), [])
                 keep(f'harvest-harvested-{language}', {'island': 'list-page', 'props': views[0]})
                 if language == 'en':
                     keep('harvest-harvested-batch-en', {'island': 'list-page', 'props': views[1]})
                 titles = {html.unescape(each) for each in ABBR.findall(old)}
                 self.assertEqual(len(titles), 2)
-                self.assertTrue(all(any(title in line for line in views[0]['lines']) for title in titles))
+                explained = {part['text'].rstrip('.') for part in views[0]['how']['parts']}
+                self.assertEqual((len(explained), len(titles & explained)), (2, 1))
 
     def test_the_plan_tabs_say_everything_their_classic_lists_say_in_three_languages(self):
         for key, name in (('plan', 'farm:handlingplanitem_list'), ('targets', 'farm:productionplan_list')):
@@ -80,7 +101,11 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
                     old, new = self.pages(name, language)
                     props = props_of(new, 'list-page')
                     self.assertTrue(props['table']['rows'])
-                    self.assertEqual(unsaid(old, props, new_html=new, once=twice(language)), [])
+                    with translation.override(language):
+                        # the batch is a line of the plan's unit; what came of a plan is said once there is something to say
+                        by_design = {gettext('Batch'), gettext('Actual') + ': –'} if key == 'plan' else set()
+                    self.assertEqual(unsaid(old, props, new_html=new, once=twice(language), ignore=by_design,
+                                            said_as=shorter(old, language)), [])
                     self.assertIn('aria-label="Harvest pages"' if language == 'en' else 'class="ui-tabs"', new)
                     if language == 'en':
                         keep(f'harvest-{key}-en', {'island': 'list-page', 'props': props})
@@ -131,15 +156,20 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
         harvest = next(row for row in rows if row['cells']['unit']['text'] == 'TM-01')
         self.assertEqual(harvest['status'], 'critical')
         self.assertIn({'kind': 'hold', 'text': 'Withdrawal'}, harvest['cells']['before']['chips'])
-        said = [harvest['cells']['before']['text'], *harvest['cells']['before']['sub']]
-        # the cage has no temperature, so the medicine's degree-days give no end: the server says "end unknown"
-        self.assertTrue(any(line.endswith(': medicine withdrawal, end unknown') for line in said), said)
+        # the cage has no temperature, so the medicine's degree-days give no end: the server says "end unknown", beside the chip
+        before = harvest['cells']['before']
+        self.assertEqual(before['sub'][:before.get('keep')], ['end unknown'])
         transport = next(row for row in rows if row['cells']['unit']['text'] == 'TT-01')
-        self.assertEqual(transport['cells']['status']['chip'], {'kind': 'warning', 'text': 'Overdue'})
+        self.assertEqual(transport['cells']['date']['chips'], [{'kind': 'warning', 'text': 'Overdue'}])
         _old, new = self.pages('farm:productionplan_list')
         rows = props_of(new, 'list-page')['table']['rows']
         cage = next(row for row in rows if row['cells']['unit']['text'] == 'TM-01')
         self.assertEqual(cage['status'], 'critical')
-        self.assertRegex(cage['cells']['withdrawal']['text'], r'^\S+: (harvest from |end unknown)')
+        # beside the batch, and with its earliest day in the row's fold-out
+        batch = cage['cells']['batch']
+        self.assertIn({'kind': 'hold', 'text': 'Withdrawal'}, batch['chips'])
+        self.assertRegex(batch['sub'][0], r'^(harvest from |end unknown)')
+        self.assertGreaterEqual(batch['keep'], 1)
+        self.assertEqual(cage['cells']['withdrawal']['text'], batch['sub'][0])
         tank = next(row for row in rows if row['cells']['unit']['text'] == 'TT-01')
         self.assertEqual(tank['cells']['target']['text'], '250 g')

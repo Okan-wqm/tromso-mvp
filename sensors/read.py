@@ -1268,7 +1268,7 @@ class IngestState:
 
 
 def ingest_state(now):
-    """THE answer to "is the ingest working": the overview's tile, Sensors › Connections and the alarm worker's dead man
+    """THE answer to "is the ingest working": the overview's tile, Sensors › Sensor connections and the alarm worker's dead man
     read it here. Each active connection's own heartbeat decides: NEVER (none yet), DOWN (older than INGEST_DEAD_AFTER,
     or stamped ahead of the clock: core.elapsed.since), CUT (fresh, but not connected to its broker: nothing it listens
     to comes in; the cross-check of 2026-12-27, XCK-4), '' (it works). The whole: NO_CONNECTION (nothing to ingest),

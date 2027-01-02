@@ -127,11 +127,8 @@ def _health_events(user):
     url, waiting = reverse('farm:healthevent_list'), notices.waiting()
     listed = sum(event.notifiable for event in waiting)
     return _joined(_counted([
-        (CRITICAL, listed, lambda n: ngettext(
-            '%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of', n), url),
-        (CRITICAL, len(waiting) - listed, lambda n: ngettext(
-            '%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
-            '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', n), url),
+        (CRITICAL, listed, lambda n: notices.heading(True, n), url),
+        (CRITICAL, len(waiting) - listed, lambda n: notices.heading(False, n), url),
         (WARNING, len(controls.behind()), lambda n: ngettext(
             '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)]),
         _asked(attention.observations(user)))
@@ -221,7 +218,10 @@ def reports(user):
     if found is None:
         return None
     url, late, now, unset = reverse('reports:report_list'), found.get('overdue', 0), len(found['at_once']), len(found['not_set_up'])
+    from reports import due
     return _counted([
+        (CRITICAL, len(due.no_longer_match()), lambda n: ngettext(
+            '%(count)s filed report its records no longer give', '%(count)s filed reports their records no longer give', n), url),
         (WARNING, late, lambda n: ngettext('%(count)s overdue', '%(count)s overdue', n), url),
         (WARNING, now, lambda n: ngettext('%(count)s notice to file at once', '%(count)s notices to file at once', n), url),
         # what such a site owes is not known, so nothing is due for it: that is not "nothing waiting"

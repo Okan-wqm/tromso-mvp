@@ -396,17 +396,17 @@ class RuleBoundsTests(CrossReviewCase):
         self.login()
         SeverityPolicy.objects.filter(severity='critical').update(on_delay_seconds=5)
         page = self.client.get(reverse('alarms:severitypolicy_list'))
-        self.assertContains(page, 'notice-warning')
+        self.assertContains(page, 'data-notice="severity-advice" data-tone="warning"')
         self.assertContains(page, 'Critical: raised 5 s after the value')
         ParameterDeadband.objects.filter(parameter='ph').update(deadband=Decimal('0.4'))   # the warning band is 0.5 wide
         page = self.client.get(reverse('alarms:parameterdeadband_list'))
-        self.assertContains(page, 'notice-warning')
+        self.assertContains(page, 'data-notice="deadband-advice" data-tone="warning"')
 
     def test_the_seeded_values_are_not_unusual(self):
         from django.urls import reverse
         self.login()
-        self.assertNotContains(self.client.get(reverse('alarms:severitypolicy_list')), 'notice-warning')
-        self.assertNotContains(self.client.get(reverse('alarms:parameterdeadband_list')), 'notice-warning')
+        self.assertNotContains(self.client.get(reverse('alarms:severitypolicy_list')), 'severity-advice')
+        self.assertNotContains(self.client.get(reverse('alarms:parameterdeadband_list')), 'deadband-advice')
 
 
 class StructuralClearTests(CrossReviewCase):

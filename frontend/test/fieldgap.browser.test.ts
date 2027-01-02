@@ -68,26 +68,31 @@ test('a field that stands in a form or a notice itself keeps its distance from w
 });
 
 // A list of rows in a form (ds.css): its choices keep a width they can be read at (a rule of more weight had taken it: a
-// delivery's "Choose a feed" read "A feed"), and a row of many fields is a card, each field under its name, nothing past the edge.
+// delivery's "Choose a feed" read "A feed"), and a row of many fields is a group of its own (ui/RowGrid.tsx `labelled`), each field
+// under its name, nothing past the edge.
 test('the choices of a row are wide enough to read, and a row of ten fields stays inside the page', { skip: skipWithout(BROWSERS) }, async () => {
   const names = ['Product', 'Lot number', 'Expiry date', 'Location', 'Quantity', 'Counted in', 'Unit cost', 'Currency', 'Prescription number', 'Ordered for'];
-  const cell = (name: string, at: number, labelled: boolean): string => `<td${labelled ? ` data-label="${name}"` : ''}><div class="field">${at % 3 ? `<input type="text" aria-label="${name}">`
-    : `<select aria-label="${name}"><option>Choose a feed or a medicine</option></select>`}</div></td>`;
-  const list = (labelled: boolean): string => `<form class="record-form"><div class="ui-form-grid-rows"><div class="ui-table-wrap"><table class="ui-table grid-table"${labelled ? ' data-cards="always"' : ''}>
-<thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody><tr>${names.map((name, at) => cell(name, at, labelled)).join('')}</tr></tbody></table></div></div></form>`;
-  await each(() => `<div id="table">${list(false)}</div><div id="cards">${list(true)}</div>`, async (look, open) => {
+  const field = (name: string, at: number, labelled: boolean): string => `<div class="field">${labelled ? `<label for="f${at}">${name}</label>` : ''}${at % 3 ? `<input type="text" id="${labelled ? 'f' : 't'}${at}" aria-label="${name}">`
+    : `<select id="${labelled ? 'f' : 't'}${at}" aria-label="${name}"><option>Choose a feed or a medicine</option></select>`}</div>`;
+  const table = `<form class="record-form"><div class="ui-form-grid-rows"><div class="ui-table-wrap"><table class="ui-table grid-table">
+<thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody><tr>${names.map((name, at) => `<td>${field(name, at, false)}</td>`).join('')}</tr></tbody></table></div></div></form>`;
+  const cards = `<form class="record-form"><div class="ui-form-rows"><div class="ui-form-cards"><fieldset class="ui-form-card"><legend>1</legend><div class="ui-form-grid">${names.map((name, at) => field(name, at, true)).join('')}</div></fieldset></div></div></form>`;
+  await each(() => `<div id="table">${table}</div><div id="cards">${cards}</div>`, async (look, open) => {
     for (const width of [390, 1280, 1920]) {
       const page = await open(width);
       const seen = await page.evaluate(() => {
         const narrowest = (part: string): number => Math.min(...[...document.querySelectorAll(`${part} select`)].map((select) => select.getBoundingClientRect().width));
-        const wrap = document.querySelector('#cards .ui-table-wrap') as HTMLElement;
-        const first = document.querySelector('#cards td') as HTMLElement;
-        return { table: narrowest('#table'), cards: narrowest('#cards'), past: wrap.scrollWidth - wrap.clientWidth, name: getComputedStyle(first, '::before').content };
+        const group = document.querySelector('#cards .ui-form-card') as HTMLElement;
+        const edge = group.getBoundingClientRect().right;
+        const under = [...group.querySelectorAll('label')].every((label) => label.getBoundingClientRect().height > 0
+          && label.getBoundingClientRect().bottom <= (label.nextElementSibling as Element).getBoundingClientRect().top + 1);
+        return { table: narrowest('#table'), cards: narrowest('#cards'), under,
+          past: Math.max(...[...group.querySelectorAll('input, select')].map((box) => box.getBoundingClientRect().right - edge)) };
       });
       assert.ok(seen.table >= 136, `${look} at ${width} px: a choice of ${seen.table} px`);
       assert.ok(seen.cards >= 136, `${look} at ${width} px: a choice of ${seen.cards} px in a card`);
       assert.ok(seen.past <= 0, `${look} at ${width} px: ${seen.past} px past the edge`);
-      assert.match(seen.name, /Product/, `${look} at ${width} px: the field's name`);
+      assert.ok(seen.under, `${look} at ${width} px: each field under its name`);
       await page.close();
     }
   });

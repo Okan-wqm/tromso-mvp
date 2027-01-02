@@ -31,7 +31,7 @@
       </tbody>
     </table>
   </div>
-  {% else %}<div class="ui-empty"><p class="ui-empty-title">{% trans "Nothing to show." %}</p></div>{% endif %}
+  {% else %}{% include "ui/_empty.html" with title=_("Nothing to show.") only %}{% endif %}
 </section>
 {% if missing %}
 <section class="ui-plate" aria-labelledby="area-missing">

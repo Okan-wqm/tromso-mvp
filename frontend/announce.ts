@@ -1,4 +1,4 @@
-// What the monitoring wall says aloud (Operations › Monitoring): when a card's state gets worse after the page was
+// What the monitoring wall says aloud (Operations › Monitoring screen): when a card's state gets worse after the page was
 // drawn, a sentence in a live region outside the polled grid (#monitor-announce holds the sentences and the state
 // words, in the person's language; this code has none). A critical card goes to the assertive region, the others to the
 // polite one; a first load, a better state, a card that comes into view and a card that goes say nothing, except that a
@@ -13,7 +13,7 @@
 // again." when the cards come after it (review F3). The shell's first fill straight from loading says nothing: it is
 // the first load.
 //
-// The same voice serves a list that asks for itself again (crud/_followed.html: Alarms, Live values): what an answer
+// The same voice serves a list that asks for itself again (crud/_followed.html: Alarms, Live sensor values): what an answer
 // brought in with `data-say` (a new critical alarm, in the server's words) is said in the assertive region, and that the
 // list is not updated, or updated again; never a round that brought nothing of the kind.
 

@@ -121,6 +121,9 @@ class MedicineResource(Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'medicine': 'name', 'kind': 'kind', 'substance': 'active_substance', 'manufacturer': 'manufacturer__name',
+                  'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat
@@ -133,24 +136,27 @@ class MedicineResource(Resource):
                                      'the degree-days set in Platform settings (180 days and 500 degree-days unless '
                                      'changed) after its last day; then they are free. Add the withdrawal before then.')])
             several = len(medicine.withdrawals.all()) > 1
+            unsaid = any(not rule.row.basis for _who, rule in lines)
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
+                          alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0,
                           sub=[*(rule.row.note for _who, rule in lines),
                                *([_('Not said whether the product text or the vet gives it: open the medicine’s '
-                                    'Withdrawal and say so.')] if any(not rule.row.basis for _who, rule in lines)
+                                    'Withdrawal and say so.')] if unsaid
                                  else [])])
 
-        notices = [L.notice('withdrawal', 'info', _(
-            'The withdrawal is the product’s, as its SPC states it per species, in degree-days, days or both, with your own '
-            'safety margin on top; nothing is filled in for you. A treatment counts it from its last day, on the water '
-            'temperature of the fish’s units (Operations › Treatments). Fish of a species with no withdrawal recorded are '
-            'held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days and '
-            '500 degree-days unless changed) after the course’s last day; then they are free.'))]
         return {
             'columns': [L.column('medicine', _('Medicine')), L.column('kind', _('Kind')),
                         L.column('substance', _('Active substance')), L.column('strength', _('Strength')),
                         L.column('withdrawal', _('Withdrawal')), L.column('manufacturer', _('Manufacturer')),
                         L.column('status', _('Status'))],
-            'notices': notices,
+            'how': [
+                L.how(_('The product’s, as its SPC states it per species: in degree-days, days or both, with your own safety margin on top. '
+                        'Nothing is filled in for you.'), _('Withdrawal'), figures=False),
+                L.how(_('From its last day, on the water temperature of the fish’s units (Operations › Treatments).'),
+                      _('How a treatment counts it'), figures=False),
+                L.how(_('The fish are held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days '
+                        'and 500 degree-days unless changed) after the course’s last day. Then they are free.'),
+                      _('A species with no withdrawal recorded'), figures=False)],
             'rows': [L.row(medicine.pk, {
                 'medicine': L.title(view, context, medicine, medicine.name, sub=[' · '.join(
                     str(part) for part in (medicine.marketing_authorisation,

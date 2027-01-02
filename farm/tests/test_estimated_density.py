@@ -71,7 +71,7 @@ class EstimatedDensityTests(ProtocolTestCase):
             overview = self.client.get(reverse('production_home'), {'ui': look})
             self.assertEqual((overview.context['stock']['biomass']['count'], str(overview.context['stock']['biomass']['sub'])),
                              ('590 kg', said))
-            self.assertContains(overview, said)
+            self.assertContains(overview, said[1:])            # its tile says "estimated", what is behind it says how
         self.user.groups.add(role('Sites reader', 'view_site'))
         self.user = type(self.user).objects.get(pk=self.user.pk)      # its rights read again
         [row] = [row for row in company_overview(self.user)['sites']['rows'] if row['units_stocked']]

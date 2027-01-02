@@ -1,4 +1,4 @@
-"""Today & attendance, Team overview and Scheduling settings in the new look (hr.views.today behind ?ui=next): drawn by the server with the design system's classes,
+"""People today, Planned hours and Shift planning settings in the new look (hr.views.today behind ?ui=next): drawn by the server with the design system's classes,
 so the one poll draws its board again (hr.views.today_board answers in the look the page is in). Held to the classic page
 (core.pagesays) on the test world (core/test_world.py), its clock pinned, in three languages and under both mounts; the
 stacked bar's parts are the board's own tiles and add up to Planned today; no style attribute and no dialog link."""

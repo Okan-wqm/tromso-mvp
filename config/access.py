@@ -1,4 +1,4 @@
-from django.utils.translation import gettext_lazy as _, pgettext_lazy
+from django.utils.translation import gettext_lazy as _
 
 from core.access import Area
 
@@ -17,7 +17,7 @@ AREAS = [
     Area(_('Systems'), 'farm.System'),
     Area(_('Equipment'), 'farm.Equipment'),
     Area(_('Tanks, ponds & cages'), 'farm.Tank'),
-    # The named wall screens of Operations › Monitoring. Anyone who may read Monitoring may choose a board: a board is
+    # The named wall screens of Operations › Monitoring screen. Anyone who may read Monitoring may choose a board: a board is
     # configuration, so these rights are for making and changing them.
     Area(_('Monitoring boards'), 'monitoring.MonitorBoard'),
     # Where a sample is taken: the points of a unit, a loop or a piece of equipment (the samples are Water chemistry).
@@ -26,7 +26,7 @@ AREAS = [
     Area(_('Feeds'), 'farm.Feed'),
     Area(_('Water limits'), 'farm.WaterLimit'),
     # How long a water value counts as fresh, one seeded row per parameter: Read, Edit.
-    Area(_('Water freshness'), 'farm.WaterFreshness', actions=('view', 'change')),
+    Area(_('Water value age limits'), 'farm.WaterFreshness', actions=('view', 'change')),
     Area(_('Medicines'), 'farm.Medicine'),
     Area(_('Slaughter facilities'), 'farm.SlaughterFacility'),
     Area(_('Handling rules'), 'farm.HandlingRule'),
@@ -42,12 +42,12 @@ AREAS = [
     Area(_('Equipment types'), 'farm.EquipmentType', actions=('view',)),
     # What a monitoring card holds and which unit's card gets which. Reading Monitoring needs neither: a card never asks
     # for a template right.
-    Area(_('Card templates'), 'monitoring.CardTemplate'),
-    Area(_('Card template rules'), 'monitoring.CardTemplateAssignment'),
+    Area(_('Monitoring card templates'), 'monitoring.CardTemplate'),
+    Area(_('Monitoring card rules'), 'monitoring.CardTemplateAssignment'),
     # The two ends of a card's pH window, per water type: rows the platform makes, changed only.
-    Area(_('pH window scales'), 'monitoring.PhWindowScale', actions=('view', 'change')),
+    Area(_('Monitoring card pH scales'), 'monitoring.PhWindowScale', actions=('view', 'change')),
     Area(_('Suppliers'), 'farm.Supplier'),
-    Area(_('Library'), 'knowledge.Document'),
+    Area(_('Document library'), 'knowledge.Document'),
     # Edit also reviews an entry (marks it reviewed, or takes it back to draft).
     Area(_('Knowledge entries'), 'knowledge.KnowledgeEntry'),
     # The stock: Read is the Production units page and Monitoring, Create records an operation (a stocking, a mortality,
@@ -57,22 +57,22 @@ AREAS = [
     # Create records a feeding or a meal, Delete voids one. Records are never edited: a correction is a void and a
     # new entry.
     Area(_('Feeding records'), 'farm.FeedingRecord', actions=('view', 'add', 'delete')),
-    # The feeding tables and where they apply (Operations › Feeding › Protocols and Assignments).
+    # The feeding tables and where they apply (Setup › Feeding rules › Feeding protocols and Feeding protocol assignments).
     Area(_('Feeding protocols'), 'farm.FeedingProtocol'),
-    Area(_('Protocol assignments'), 'farm.ProtocolAssignment'),
-    # The water temperature over the fish's weight and where it applies (Operations › Feeding › Temperature profiles and
+    Area(_('Feeding protocol assignments'), 'farm.ProtocolAssignment'),
+    # The water temperature over the fish's weight and where it applies (Setup › Feeding rules › Water temperature profiles and
     # Profile assignments), read by the production plans.
-    Area(_('Temperature profiles'), 'farm.TemperatureProfile'),
-    Area(_('Profile assignments'), 'farm.TemperatureProfileAssignment'),
+    Area(_('Water temperature profiles'), 'farm.TemperatureProfile'),
+    Area(_('Temperature profile assignments'), 'farm.TemperatureProfileAssignment'),
     # Water samples: Read is the Water chemistry page (and a unit's water in the drawer), Create records a
     # sample or a round, Delete voids a sample. Samples are never edited: a correction is a void and a new entry.
     Area(_('Water chemistry'), 'farm.WaterMeasurement', actions=('view', 'add', 'delete')),
     # The store: Read is the Storage page, Create records a delivery, an issue, a write-off, a return, a transfer
     # or a count, Delete voids one. Operations are never edited: a correction is a void and a new entry.
     Area(_('Storage'), 'inventory.InventoryOperation', actions=('view', 'add', 'delete')),
-    # The harvests: Read is the Harvested page. A harvest is recorded and voided as a stock operation (Production
+    # The harvests: Read is the Harvests page. A harvest is recorded and voided as a stock operation (Production
     # units: Create and Delete), with where the fish went, so nothing else is offered here.
-    Area(pgettext_lazy('page', 'Harvested'), 'farm.HarvestRecord', actions=('view',)),
+    Area(_('Harvests'), 'farm.HarvestRecord', actions=('view',)),
     # The planned harvests and transports, and the target weight per batch: read, plan, change, delete.
     Area(_('Harvest plan'), 'farm.HandlingPlanItem'),
     Area(_('Production plans'), 'farm.ProductionPlan'),
@@ -117,13 +117,13 @@ AREAS = [
     Area(_('Employees'), 'hr.Employee', actions=('view', 'add', 'change', 'all_production', 'all')),
     Area(_('Departments'), 'hr.OfficeDepartment', note=NAMES_MANAGERS),
     # The shift patterns and the holidays the roster and the leave charge read, and the scheduling limits (one row: Edit
-    # only). The three have no menu line of their own but Scheduling settings: it leads to the other two.
+    # only). The three have no menu line of their own but Shift planning settings: it leads to the other two.
     Area(_('Shifts'), 'hr.Shift'),
     # The roster: Read is the Shift schedule (the viewer's team), Create plans a day, Edit changes a plan, Delete clears a
     # cell; the rules (rest, hours, leave) run on every save. Crew adds, under one's own week, the name and shift code and times
     # of the people in one's own production department that day: nothing else of theirs (hr.read.crew_week).
     Area(_('Shift schedule'), 'hr.ShiftAssignment', actions=('view', 'add', 'change', 'delete', 'crew')),
-    # Attendance: Read is Today & attendance (the team's board, and clocking oneself in and out) and the Attendance page, Create
+    # Attendance: Read is People today (the team's board, and clocking oneself in and out) and the Attendance page, Create
     # enters presence by hand (with a reason), Edit corrects a stretch (logged), Delete voids one. Names on site is for who
     # leads an evacuation and is not everybody's lead: the Production manager preset holds it (hr.roles).
     Area(_('Attendance'), 'hr.AttendanceRecord', actions=('view', 'add', 'change', 'delete', 'on_site'),
@@ -138,8 +138,8 @@ AREAS = [
     # Extra leave: days one person has on top of a type's yearly allowance; of use only with Employees: Everyone.
     Area(_('Extra leave'), 'hr.LeaveAllowance'),
     Area(_('Holidays'), 'hr.Holiday'),
-    Area(_('Scheduling settings'), 'hr.SchedulingSettings', actions=('view', 'change')),
-    # Whose ordinary week, longest day and averaging are not the company's standard (reached from Scheduling settings).
+    Area(_('Shift planning settings'), 'hr.SchedulingSettings', actions=('view', 'change')),
+    # Whose ordinary week, longest day and averaging are not the company's standard (reached from Shift planning settings).
     Area(_('Working time groups'), 'hr.WorkingTimeGroup'),
     # Experiments: Read the list and the read pages, Create makes an experiment (and copies one), Edit changes it, designs
     # and places it, starts it and releases or replaces a tank, Delete removes a draft. A started experiment is never
@@ -161,30 +161,30 @@ AREAS = [
     # Sensors: the configuration of where live values come from. Edit on Channels also saves a channel's calibrations.
     # Edit also acknowledges the messages lost while only the ingest held them (sensors.services.ack_kept_loss): the
     # heartbeat of the farm's server fails until a person has (REVIEW-followups-2 F2-1).
-    Area(_('Connections'), 'sensors.Connection'),
-    Area(_('Payload formats'), 'sensors.PayloadFormat'),
-    Area(_('Devices'), 'sensors.Device'),
-    Area(_('Channels'), 'sensors.Channel'),
+    Area(_('Sensor connections'), 'sensors.Connection'),
+    Area(_('Sensor message formats'), 'sensors.PayloadFormat'),
+    Area(_('Sensor devices'), 'sensors.Device'),
+    Area(_('Sensor channels'), 'sensors.Channel'),
     # Where a channel's values belong: Create is the Move dialog (also from a monitoring card), Edit changes only the end
     # and the note, Delete hides a wrong binding with its history.
-    Area(_('Channel bindings'), 'sensors.Binding'),
-    # Sensor readings: Read is the Charts and Live values pages and a place's charts in a monitoring window. Nobody writes
+    Area(_('Sensor bindings'), 'sensors.Binding'),
+    # Sensor readings: Read is the Sensor charts and Live sensor values pages and a place's charts in a monitoring window. Nobody writes
     # them but the ingest service.
     Area(_('Sensor readings'), 'sensors.Reading', actions=('view',)),
     # Dead letters: Read is their page, Edit marks one resolved (logged). The ingest writes them; nobody deletes one.
-    Area(_('Dead letters'), 'sensors.DeadLetter', actions=('view', 'change')),
+    Area(_('Sensor messages not stored'), 'sensors.DeadLetter', actions=('view', 'change')),
     # The sensors' alarm rules: read, create, edit, delete. The default "No fresh value" rule of each water quantity is
     # never deleted: Delete is what switches one off (with a reason, logged as critical; owner decision of 2026-11-20,
     # sensors/forms.py SWITCH_OFF), said under the area in the role matrix. Events: Read is their page. Acknowledging one
     # is the alarms' acknowledgement of its alarm, by the alarms' one rule (alarms.read.may_acknowledge, asked by
     # alarms.services: Alarms: Edit, or a person it was sent to), not a right of the events of its own (the data-layering
     # audit, L-5).
-    Area(_('Alarm rules'), 'sensors.AlarmRule',
+    Area(_('Sensor alarm rules'), 'sensors.AlarmRule',
          note=_('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, logged '
                 'as critical): a probe of that quantity that stops sending then raises no alarm of its own (for the '
                 'dissolved oxygen of a unit with fish, the alarm system’s critical alarm still says it, as it does when '
                 'only a warning or delayed rule covers the probe). A default rule is never deleted.')),
-    Area(_('Alarm events'), 'sensors.AlarmEvent', actions=('view',)),
+    Area(_('Sensor alarm events'), 'sensors.AlarmEvent', actions=('view',)),
     # The broker credentials, a right apart from the devices: Create and Edit show a secret once (made, or replaced).
     Area(_('Sensor credentials'), 'sensors.Credential'),
     # The alarms (Company › Alarms): Read is the page with every alarm's history, Edit acknowledges one (a person an alarm was

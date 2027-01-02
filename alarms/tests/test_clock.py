@@ -208,14 +208,12 @@ class AheadCeilingTests(ClockCase):
         return self.client.get(reverse('alarms:severitypolicy_list'))
 
     def test_the_rules_page_says_ahead_tops_out_at_the_warning_under_the_contract(self):
-        page = self.page()
-        self.assertContains(page, 'ahead tops out at the warning')
-        self.assertContains(page, '60 s')
+        self.assertContains(self.page(), 'never warned of beyond “more than 60 s ahead”; Critical is reached only by a clock behind')
 
     def test_it_says_nothing_when_the_contract_lets_the_critical_be_reached(self):
         from sensors.models import Contract
         Contract.objects.update(future_skew_s=600)
-        self.assertNotContains(self.page(), 'ahead tops out at the warning')
+        self.assertNotContains(self.page(), 'never warned of beyond')
 
     def test_the_help_says_it_too(self):
         from ..forms import SeverityPolicyForm
@@ -302,8 +300,9 @@ class TooOldMeasurementTests(ClockCase):
         with reads() as found:
             skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
         self.assertEqual((skew.received_at, skew.at_least), (self.now, True))
-        # a handful of index entries and rows (CI: 3), never the 5000: without the bound it is a scan of all of them
-        self.assertLessEqual(found.read('sensors_dead_letter'), 10, found.described('sensors_dead_letter', 10))
+        # a handful of index entries and rows (CI: 3; some tens where the letters of tests before this one, taken back, are not
+        # vacuumed yet), never the 5000: without the bound it is a scan of all of them
+        self.assertLessEqual(found.read('sensors_dead_letter'), 100, found.described('sensors_dead_letter', 100))
 
     def test_a_skew_measured_from_good_values_is_kept_beside_too_old_letters(self):
         """A right clock replaying a backlog older than the late limit: its good values measure it; the too-old letters

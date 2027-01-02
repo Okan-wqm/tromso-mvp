@@ -66,6 +66,9 @@ class MedicineForm(TabbedForm):
     """The medicine dialog. Its withdrawal is a list of rows of its own, per species, on the Withdrawal tab
     (MedicineWithdrawalFormSet, saved separately once the medicine exists)."""
 
+    rare = ('lice_report_code', 'manufacturer')
+    again = ()
+
     tabs = MEDICINE_FORM_TABS
 
     class Meta:
@@ -183,6 +186,8 @@ class HealthEventForm(TabbedForm):
     choosing the site renders the form again with them (refresh_on). Its date follows the farm's date rule
     when it is entered or changed."""
 
+    mine = 'site'
+
     tabs = HEALTH_EVENT_FORM_TABS
     fixed_after_creation = ('site',)
     refresh_on = ('site',)
@@ -297,6 +302,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
     """A treatment: the units (those with fish now or on a day that may still be dated, of one site), how and with what, its first and last day,
     the dose and the amount used, the prescription and the vet, where the medicine came from (with who supplied one
     brought for it), the health event it answers, notes."""
+
+    rare = ('vet', 'health_event', 'partial_reason', 'notes')
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     units = UnitsChoice(label=_('Units'), queryset=Tank.objects.none())
@@ -494,6 +501,8 @@ class LastDayForm(ServiceErrors, forms.Form):
 class LiceCountForm(ServiceErrors, BoundedModelForm):
     """A sea-lice count: the unit (with fish), the day, the fish examined and the lice of each stage found on
     them, in total; the averages per fish are worked out."""
+
+    rare = ('notes',)
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     unit = UnitChoice(label=_('Unit'), queryset=Tank.objects.none())

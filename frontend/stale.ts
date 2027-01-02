@@ -2,7 +2,8 @@
 //   - a polled part (poll.ts) that is not updated or may no longer be read: `data-poll-note` on the part, which
 //     static/css/components.css prints above it. A part that has words of its own (monitoring, the status strip) keeps them;
 //   - the person is signed out: said over the page, with the way back in;
-//   - the page was opened on another day: said over the page, with the way to load it again.
+//   - the page was opened on another day: said over the page, with the way to load it again;
+//   - a part that its script was to draw and did not (an island whose file did not come): said where it was to stand.
 
 const host = document.getElementById('page-old');
 const opened = new Date();
@@ -46,6 +47,12 @@ function overnight(): void {
   if (document.documentElement.dataset.wall !== undefined || document.querySelector('.monitor-grid[data-poll], .followed[data-poll]')) return;
   if (day(new Date()) !== day(opened)) show('day', `${day(opened)} ${clock(opened)}`);
 }
+// An island that is not drawn when every script of the page has run or failed to: its file did not come. Said at once, in the
+// words beside it (templates/ui/_lost.html), which the sheet shows by itself when no script runs at all.
+window.addEventListener('load', () => {
+  document.querySelectorAll<HTMLElement>('[data-island]:not([data-mounted])').forEach((root) => { root.dataset.failed = ''; });
+});
+
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') overnight(); });
 window.addEventListener('pageshow', overnight);
 window.setInterval(overnight, 60000);

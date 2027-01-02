@@ -13,6 +13,7 @@ LICE_RULE_TABS = [('rule', _('Rule'), ['kind', 'area', 'site', 'first_week', 'la
 
 
 class LiceRuleForm(TabbedForm):
+    rare = ('valid_from', 'valid_to', 'reference')
     tabs = LICE_RULE_TABS
 
     class Meta:

@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n stock feeding farm_words %}
-{% comment %} Operations › Feeding › Temperature profiles (farm.resources.temperature_profile): the water temperature over
+{% comment %} Setup › Feeding rules › Water temperature profiles (farm.resources.temperature_profile): the water temperature over
    the fish's weight, per species, with its points and its rule between two of them.{% endcomment %}
 {% block search_placeholder %}{% trans "Search by name, species or notes" %}{% endblock %}
 {% block filters %}{% farm_words as fw %}
@@ -19,7 +19,7 @@
   <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.a_profile_gives }}</p>{% endblock %}
+{% block notice %}{% farm_about "profiles" %}{% endblock %}
 {% block empty_text %}{% trans "The water temperature the fish are expected to be kept at as they grow, per species: read where no temperature is measured, for today’s ration, past days and the plans ahead." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="ui-table-wrap">

@@ -194,7 +194,7 @@ class LeavingTests(NoMidnightInside, TestCase):
                     self.assertIn('Tasks: 1 (XQZ weigh the trial tank)', text)                       # due today
                     sampled = sealing.day_on(self.sample.measured_at, zone_of(self.site)) == self.today
                     self.assertEqual('Water samples: 1' in text, sampled)                     # three hours ago
-                    self.assertNotIn('Feeding records', text)                                         # yesterday's stays sealed
+                    self.assertNotIn('Feeding records:', text)                                        # yesterday's stays sealed
                     self.assertNotIn('XQZ backwash the trial loop', text)               # the loop stays, with its other tank
 
     def test_the_loops_records_are_said_with_its_last_tank(self):

@@ -92,17 +92,19 @@ def rows_grid(rows, *, legend, add):
 
 
 def props(request, context, intro=(), *, submit=None, cancel_label=None, fieldsets=None, danger=False, grid=None,
-          leave_out=(), last=(), submit_disabled=False, after=()):
+          leave_out=(), last=(), submit_disabled=False, after=(), again=None):
     """The island's props of the dialog in `context` (its `form`, `heading` and `back_url`): posted to the page's own
     address, `submit` its button's word (the heading by default), `cancel_label` the way back's word (Cancel by default),
     `intro` its blocks before the fields, `after` its blocks after them (what the fields will do: Move device's landing);
-    the boxes a service asks for drawn last, once the classic dialog shows them."""
+    the boxes a service asks for drawn last, once the classic dialog shows them; `again` the save that goes on with the next
+    one (core.formprops.again)."""
     form = context['form']
     return dialog_props(request, form, action=request.get_full_path(), submit=submit or context['heading'],
                         cancel=context['back_url'], cancel_label=cancel_label, intro=intro, fieldsets=fieldsets,
                         leave_out=[*unshown_acks(form), *leave_out],
                         question=formpanels.question(getattr(form, 'withdrawal_change', None)), danger=danger, grid=grid,
-                        last=[*last, *getattr(form, 'ack_fields', ())], submit_disabled=submit_disabled, after=after)
+                        last=[*last, *getattr(form, 'ack_fields', ())], submit_disabled=submit_disabled, after=after,
+                        again=again)
 
 
 def voiding(partial, submit=_('Void')):

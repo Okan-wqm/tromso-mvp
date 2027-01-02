@@ -52,7 +52,7 @@ function serve(monitor: string, alarms: string): Promise<Server> {
   return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
 }
 
-/** {rung: count} the strip's words say ("2 units critical · 1 unit with a warning"). */
+/** {rung: count} the strip's words in full say (`data-said`, its title) ("2 units critical · 1 unit with a warning"). */
 function counted(text: string): Record<string, number> {
   const words: [string, RegExp][] = [['critical', /(\d+) units? critical/], ['warning', /(\d+) units? with a warning/],
     ['blind', /(\d+) units? with no recent data/], ['unjudged', /(\d+) units? with no limit/]];
@@ -78,7 +78,7 @@ test('the red strip leads to the page that lists what it counts', { skip: skipWi
       const tab = await open('strip-units');
       const item = tab.locator('a[data-strip="alarms"][data-status="critical"]');
       assert.ok(await item.isVisible(), 'the red strip is drawn');
-      const said = counted((await item.textContent()) ?? '');
+      const said = counted((await item.getAttribute('data-said')) ?? '');
       assert.ok((said.critical ?? 0) >= 1, 'the strip counts a critical unit');
       await Promise.all([tab.waitForURL(`${origin}${monitor}`), item.click()]);
       for (const [rung, count] of Object.entries(said)) {

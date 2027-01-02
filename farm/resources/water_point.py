@@ -2,7 +2,7 @@ import uuid
 
 from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from core import listprops as L
 from core.crud import Resource, filter_by
@@ -10,7 +10,7 @@ from core.crud import Resource, filter_by
 from .. import loops
 from ..forms.water_point import OWNER_TYPES, SamplingPointForm
 from ..models import Equipment, SamplingPoint, Site, System, Tank
-from ..models.water_point import EQUIPMENT, OWNER_FIELDS, SYSTEM, UNIT, PointKind
+from ..models.water_point import EQUIPMENT, OWNER_FIELDS, SYSTEM, UNIT, PointKind, owner_type_of
 from ..water import points
 from .withdrawal_input import WithdrawalInput
 
@@ -132,6 +132,8 @@ class SamplingPointResource(WithdrawalInput, Resource):
             L.choice('kind', _('Kind'), context['chosen_kind'], [('', _('All kinds')), *context['kinds']]),
         ]
 
+    list_sorts = {'kind': 'kind', 'flow': 'flow_m3_h', 'share': 'flow_share_pct', 'depth': 'depth_m'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat
@@ -153,28 +155,26 @@ class SamplingPointResource(WithdrawalInput, Resource):
                 done.append(L.link(f"{reverse('farm:water')}?{urlencode({'point': point.pk})}", _('History'), 'history'))
             return done + L.edit_delete(view, context, point, str(point))
 
-        notices = []
-        narrowed, narrowed_type = context['narrowed'], context['narrowed_type']
-        if narrowed is not None:
-            more = [(f"{context['create_url']}?{urlencode({narrowed_type: narrowed.pk})}", _('Add a point to it'))] \
-                if context.get('can_add') else []
-            notices.append(L.notice('narrowed', 'info', _('The points of %(owner)s.') % {'owner': narrowed.code},
-                                    link=(context['list_url'], _('Show all')), more=more))
-        for note in context['share_notes']:
-            said = {'owner': note.owner.code, 'total': floatformat(note.total, '-2')}
-            notices.append(L.notice(f'share-{note.owner.pk}', 'warning', (
-                _('The outlets of %(owner)s take %(total)s %% of its outflow: more than 100 %%. Correct the shares.')
-                if note.over else _('The outlets of %(owner)s take %(total)s %% of its outflow, not 100 %%.')) % said))
-        notices.append(L.notice('points', 'info', _(
-            'A sample says where it was taken: at one of these points. A unit’s water, as the rations, the withdrawal and '
-            'the Production units page read it, is its middle point. The flow and the share of the outflow are the design '
-            'or last-known figures a mass balance will start from; nothing here is measured.')))
+        tabs, narrowed = None, context['narrowed']
+        if narrowed is not None:                       # the points of one owner: the way back to all, and its own Add
+            tabs = L.tabs(_('Sampling points'), [(context['list_url'], _('All points'), None, False),
+                                                 (view.request.get_full_path(), narrowed.code, None, True)])
+            context['create_url'] += f"?{urlencode({context['narrowed_type']: narrowed.pk})}"
+        shares = [(_('%(owner)s: %(total)s %%') % {'owner': note.owner.code, 'total': floatformat(note.total, '-2')},
+                   f"{context['list_url']}?{urlencode({owner_type_of(note.owner): note.owner.pk})}") for note in context['share_notes']]
+        notices = [L.notice('shares', 'warning', ngettext(
+            '%(count)s place whose outlets do not add up to 100 %%', '%(count)s places whose outlets do not add up to 100 %%',
+            len(shares)) % {'count': len(shares)} + '.', items=shares)] if shares else []
         return {
             'columns': [L.column('owner', _('Owner')), L.column('point', _('Sampling point')), L.column('kind', _('Kind')),
                         L.column('flow', _('Flow (m³/h)'), numeric=True),
                         L.column('share', _('Share of the outflow (%)'), numeric=True),
                         L.column('depth', _('Depth (m)'), numeric=True), L.column('status', _('Status'))],
-            'notices': notices,
+            'tabs': tabs, 'notices': notices,
+            'how': [L.how(_('A sample says at which point it was taken. A unit’s water is that of its middle point: for the rations, the '
+                            'withdrawal and the page Production units.'), _('What a point is for'), figures=False),
+                    L.how(_('The design or last known figures, for a mass balance. Nothing of them is measured.'),
+                          _('Flow and share of the outflow'), figures=False)],
             'rows': [L.row(point.pk, {
                 'owner': owner(point),
                 'point': L.title(view, context, point, point.shown_name, sub=[point.description]),

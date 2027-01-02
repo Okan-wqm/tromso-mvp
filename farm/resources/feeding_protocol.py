@@ -1,4 +1,4 @@
-"""Operations › Feeding › Protocols and Assignments, two tabs of core.crud. A protocol's feeding table is a grid on
+"""Setup › Feeding rules › Feeding protocols and Feeding protocol assignments, two tabs of core.crud. A protocol's feeding table is a grid on
 its own inner tab, saved as a whole (ProtocolTableView, farm/feeding/protocols.py); Duplicate copies a protocol
 into a draft. The assignment tab is farm/resources/assignment_tab.py's, shared with the temperature profiles."""
 from django.contrib import messages
@@ -41,6 +41,7 @@ class FeedingProtocolResource(Resource):
     search_placeholder = gettext_lazy('Search by name, species or notes')
     empty_text = gettext_lazy('The feeding tables the farm feeds by: per weight band and water temperature, the feed and '
                               'the share of the body weight given a day.')
+    list_sorts = {'protocol': 'name', 'species': 'species__common_name', 'status': 'status'}
     list_rows = staticmethod(lists.protocols)
     list_filters = staticmethod(lists.protocol_filters)
 
@@ -265,7 +266,7 @@ class ProtocolTableView(ResourceView):
 
 # ---- assignments ----------------------------------------------------------------------------------------
 class ProtocolAssignmentResource(AssignmentTab, Resource):
-    """Operations › Feeding › Assignments: which protocol feeds which fish from which day (farm/resources/
+    """Setup › Feeding rules › Feeding protocol assignments: which protocol feeds which fish from which day (farm/resources/
     assignment_tab.py, shared with the temperature profiles' assignments)."""
 
     model = ProtocolAssignment
@@ -277,9 +278,10 @@ class ProtocolAssignmentResource(AssignmentTab, Resource):
     # the new look's list (farm/feeding/lists.py) in the classic list's words (farm/assignment_list.html)
     search_placeholder = gettext_lazy('Search by protocol, unit or batch')
     empty_text = gettext_lazy('Which feeding protocol feeds which fish, from which day.')
+    list_sorts = {'unit': 'unit__code', 'batch': 'batch__code', 'from': 'valid_from', 'until': 'valid_until'}
     list_rows = staticmethod(lists.assignments)
     list_filters = staticmethod(lists.assignment_filters)
-    kind_words = {'label': words.PROTOCOL, 'all': words.ALL_PROTOCOLS, 'how': words.A_PROTOCOL_IS_ASSIGNED_TO_UNITS_IT,
+    kind_words = {'label': words.PROTOCOL, 'all': words.ALL_PROTOCOLS, 'about': words.ASSIGNMENTS_ABOUT,
              'now': words.FEEDS_NOW, 'search': search_placeholder, 'empty': empty_text,
              'meanwhile': gettext_lazy('Another protocol was assigned to these fish meanwhile: look at the list and try '
                                        'again.')}

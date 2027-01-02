@@ -1,4 +1,4 @@
-"""The forms of Operations › Feeding › Temperature profiles and Profile assignments: a profile's general fields (a tab of
+"""The forms of Setup › Feeding rules › Water temperature profiles and Temperature profile assignments: a profile's general fields (a tab of
 core.crud), its points (a row list, core.crud.RowList) and the assignment dialogs (farm/forms/assignment.py, the
 protocols' own)."""
 from django import forms

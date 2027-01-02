@@ -93,6 +93,8 @@ class NewAssignmentBase(TabbedForm):
     which; the rows are written together, with one group (TargetedAssignment.group_id). A subclass sets Meta.model, its
     table's field first in Meta.fields, `tabs`, `select_label` and `units_help`."""
 
+    rare = ('valid_until', 'notes')
+
     select_label = ''
     units_help = ''
     units = UnitChoices(label=_('Units'), queryset=Tank.objects.none(), required=False,
@@ -173,6 +175,8 @@ class AssignmentBase(TabbedForm):
     then on only its last day and notes (the days it applied to keep their table), and its last day is yesterday at the
     earliest (ending it today still applies today). A subclass sets Meta.model, Meta.fields and `tabs`; the
     message for a last day too early is its model's KEPT."""
+
+    rare = ('valid_until', 'notes')
 
     fixed_after_creation = ('unit', 'batch')
 

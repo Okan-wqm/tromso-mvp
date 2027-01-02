@@ -483,7 +483,7 @@ class Line:
             days = (order_by - today).days
             return WARNING, ngettext('Order within %(days)d day.', 'Order within %(days)d days.', days) % {'days': days}
         if self.incomplete:
-            return WARNING, _('Incomplete: a batch here is not counted to its horizon.')
+            return WARNING, _('Incomplete: the feed of a batch here is not fully counted.')
         said = []
         if self.expired_kg:
             said.append(_('%(kilos)s expired') % {'kilos': quantity(self.expired_kg)})

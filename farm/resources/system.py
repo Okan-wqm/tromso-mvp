@@ -22,10 +22,8 @@ def _nested(system):
 
 
 # What the list says of the hatcheries, nurseries and "other" systems whose water flow is not stated (System.water_flow).
-FLOW_UNSTATED = _('State the water flow of these systems, recirculating or flow-through: it decides whether a salinity '
-                  'measured in the system counts for their units and whether salt added to one unit reaches the '
-                  'others. Until then salt counts as reaching every unit, and no salinity of the system counts for '
-                  'them.')
+FLOW_UNSTATED = _('It decides whether a salinity measured in the system counts for its units, and whether salt added to one unit reaches the '
+                  'others. Until it is stated, salt counts as reaching every unit and no salinity of the system counts.')
 
 # what the list says of a system without a max biomass: none of its fish are compared with anything (XCK-2)
 NO_LIMIT = _('No limit set')
@@ -122,10 +120,10 @@ class SystemResource(Resource):
             done = []
             if user.has_perm('farm.view_samplingpoint'):
                 done.append(L.link(f"{reverse('farm:samplingpoint_list')}?{urlencode({'system': system.pk})}",
-                                   _('Sampling points of %(name)s') % {'name': system.name}, 'droplet'))
+                                   _('Sampling points of %(name)s') % {'name': system.name}, 'droplet', word=_('Sampling points')))
             if user.has_perm('farm.view_watermeasurement'):
                 done.append(L.link(reverse('farm:system_water', args=[system.pk]),
-                                   _('Water of %(name)s') % {'name': system.name}, 'chart-line'))
+                                   _('Water of %(name)s') % {'name': system.name}, 'chart-line', word=_('Water')))
             return done + L.edit_delete(view, context, system, system.name)
 
         notices = []
@@ -136,8 +134,12 @@ class SystemResource(Resource):
                 '%(count)s systems are not in any production department.', count) % {'count': count},
                 link=(f"?{urlencode({'production_department': context['none_value']})}", _('Show them'))))
         if context['flow_unstated']:
-            notices.append(L.notice('water-flow', 'warning', FLOW_UNSTATED,
-                                    items=[system.name for system in context['flow_unstated']]))
+            unstated = context['flow_unstated']
+            notices.append(L.notice('water-flow', 'warning', ngettext(
+                'How the water flows is not stated for %(count)s system: recirculating or flow-through.',
+                'How the water flows is not stated for %(count)s systems: recirculating or flow-through.', len(unstated))
+                % {'count': len(unstated)}, detail=FLOW_UNSTATED,
+                items=[(system.name, view.url('edit', system.pk) if context.get('can_change') else None) for system in unstated]))
         return {
             'columns': [L.column('system', _('System')), L.column('type', _('Type')), L.column('status', _('Status')),
                         L.column('site', _('Site')), L.column('department', _('Production department')),

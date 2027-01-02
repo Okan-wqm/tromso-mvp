@@ -253,8 +253,8 @@ class PlatformSettingsForm(TabbedForm):
                                               'recorded above a ration read at it still counts as growth. 0 to 40 °C; '
                                               '10.0 until you set another.'),
             'ration_temperature_max_age_hours': _('How long a measured water temperature gives the ration. Past it, a '
-                                                  'temperature profile in force for the fish (Operations › Feeding › '
-                                                  'Temperature profiles) gives the ration instead, and the meal board '
+                                                  'temperature profile in force for the fish (Setup › Feeding rules › '
+                                                  'Water temperature profiles) gives the ration instead, and the meal board '
                                                   'says the measured one is too old; without a profile the measured one '
                                                   'stays, however old. 1 to 8760 hours; 48 until you set another.'),
             'sensor_day_hours': _('How many of a day’s hours must each hold a good reading of a temperature probe before '

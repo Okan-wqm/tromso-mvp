@@ -19,6 +19,7 @@ from django.utils import formats, timezone
 from core import audit, database, sealing
 from core.dates import day_name
 from core.dbgrid import Grid
+from core.island_props import props_of
 from core.models import KeptTable, RowVersion
 from core.testing import CLOCK, NoMidnightInside
 from farm import withdrawal_gate
@@ -208,6 +209,25 @@ class WithheldDayTests(StandingCase):
                     for said in words:
                         self.assertIn(said, text)
                     self.assertNotIn('not shown', self.read(name, *args, look=look, user=self.lead))
+
+    def test_a_list_sorted_by_a_day_does_not_place_the_row_whose_day_is_not_shown(self):
+        """Sorted by its first day, a row stood between two others that say theirs: its place told the day within a week."""
+        for ago in (16, 8):         # on either side of the hidden day (`began`, 12 days ago)
+            ProtocolAssignment.objects.create(protocol=self.protocol, unit=self.open_tank, batch=self.open_batch,
+                                              valid_from=self.day(-ago), valid_until=self.day(-ago))
+
+        def first_days(user, way):
+            self.client.force_login(user)
+            page = self.client.get(reverse('farm:protocolassignment_list'), {'ui': 'next', 'sort': f'{way}from'})
+            return [row['cells']['from']['text'] for row in props_of(world.page_text(page), 'list-page')['table']['rows']]
+        for way in ('', '-'):
+            with self.subTest(way=way):
+                told = first_days(self.researcher, way)
+                self.assertEqual(told.index('first day not shown'), len(told) - told.count('first day not shown'), told)
+                self.assertEqual(len(told), len(first_days(self.lead, way)))
+        seen = first_days(self.lead, '')
+        days = [seen.index(day_format(self.day(-ago))) for ago in (16, 12, 8)]
+        self.assertEqual(days, sorted(days), 'whom nothing is hidden from has it in its place')
 
     def test_the_fish_are_fed_by_it_and_the_list_does_not_place_it_by_its_day(self):
         self.assertNotIn(NO_PROTOCOL, self.read('meal_board'))

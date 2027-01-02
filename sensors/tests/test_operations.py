@@ -210,7 +210,8 @@ class DeadLetterTests(SensorsCase):
                 self.assertContains(page, whole[:4096].hex())
                 self.assertNotContains(page, whole[:4097].hex())
                 self.assertLess(len(page.content), 200_000)
-                self.assertContains(page, 'never one refused as too old')
+                self.assertContains(page, 'the whole message is kept for ever, on a row of its own' if next_ui else
+                                    'never one refused as too old')
                 self.assertContains(page, 'All but the ones refused as too old are deleted 90 days after they last came.')
         got = self.client.get(download)
         self.assertEqual(got.status_code, 200)
@@ -303,11 +304,11 @@ class OverviewTests(SensorsCase):
         return {str(tile['label']): tile for tile in page.context['state_tiles']}
 
     def test_an_ingest_without_a_heartbeat_is_said_to_be_down(self):
-        self.assertEqual(self.tiles()['Ingest']['text'], 'No heartbeat yet')
+        self.assertEqual(self.tiles()['Sensor service']['text'], 'Not heard yet')
         IngestStatus.objects.create(connection_id=self.connection.pk, heartbeat_at=timezone.now(), connected=True)
-        self.assertEqual(self.tiles()['Ingest']['text'], 'Alive')
+        self.assertEqual(self.tiles()['Sensor service']['text'], 'Alive')
         IngestStatus.objects.filter(pk=self.connection.pk).update(heartbeat_at=timezone.now() - timedelta(minutes=5))
-        self.assertEqual(self.tiles()['Ingest']['text'], 'Down')
+        self.assertEqual(self.tiles()['Sensor service']['text'], 'Down')
 
     def test_devices_online_channels_stale_and_dead_letters(self):
         now = timezone.now()
@@ -344,7 +345,7 @@ class IngestCounterTests(SensorsCase):
         IngestStatus.objects.create(connection_id=self.connection.pk, heartbeat_at=timezone.now(), connected=True,
                                     qos0_dropped=3, poison_total=2)
         tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
-        self.assertEqual(tiles['QoS 0 messages dropped on a full queue']['count'], 3)
+        self.assertEqual(tiles['Messages lost when too many came at once']['count'], 3)
         self.assertEqual(tiles['Messages the database refused']['count'], 2)
 
     def test_every_status_row_carries_the_one_ingest_wide_figure_read_once(self):
@@ -357,9 +358,9 @@ class IngestCounterTests(SensorsCase):
             IngestStatus.objects.create(connection_id=connection_id, heartbeat_at=timezone.now(), connected=True,
                                         qos0_dropped=3, poison_total=2, kept_lost=4)
         tiles = {str(tile['label']): tile for tile in self.client.get(reverse('sensors:home')).context['state_tiles']}
-        self.assertEqual((tiles['QoS 0 messages dropped on a full queue']['count'],
+        self.assertEqual((tiles['Messages lost when too many came at once']['count'],
                           tiles['Messages the database refused']['count'],
-                          tiles['Messages lost while only the ingest held them']['count']), (3, 2, 4))
+                          tiles['Messages lost before they were stored']['count']), (3, 2, 4))
 
 
     def test_the_writer_gets_zero_counters_by_default(self):
@@ -375,7 +376,7 @@ class KeptLossAckTests(SensorsCase):
     ack_kept_loss; the heartbeat fails, and the tile is critical, while the ingest's total is above the last
     acknowledged one. Never cleared by time or by a restart. Acknowledging needs Connections: Edit."""
 
-    LABEL = 'Messages lost while only the ingest held them'
+    LABEL = 'Messages lost before they were stored'
 
     def setUp(self):
         super().setUp()

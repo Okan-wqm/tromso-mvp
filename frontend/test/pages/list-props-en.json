@@ -2,6 +2,13 @@
  "team": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/team/new/",
+    "label": "Add employee"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search employees",
    "search": {
@@ -32,16 +39,17 @@
        "label": "Office departments",
        "options": [
         {
-         "value": "office:0d93f26d-669d-4ec8-9dc4-352249d621ca",
+         "value": "office:235e97f4-9379-4fc0-bd4e-b4a89a6c6445",
          "label": "Test Accounts (TAC)"
         },
         {
-         "value": "office:384b671b-d46b-4a3c-98a9-016724ca31c9",
+         "value": "office:29b4c029-3c2d-4b1c-8062-82b849ae85b7",
          "label": "Test Office (TOF)"
         }
        ]
       }
-     ]
+     ],
+     "often": true
     },
     {
      "kind": "select",
@@ -82,7 +90,8 @@
        "label": "Volunteer"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -107,50 +116,127 @@
        "label": "Left"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": "Filters",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Department: All departments · Employment type: All types · Status: Any status"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/team/new/",
-    "label": "Add employee"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "employee",
+      "label": "Employee ↑"
+     },
+     {
+      "value": "-employee",
+      "label": "Employee ↓"
+     },
+     {
+      "value": "type",
+      "label": "Type ↑"
+     },
+     {
+      "value": "-type",
+      "label": "Type ↓"
+     },
+     {
+      "value": "department",
+      "label": "Department ↑"
+     },
+     {
+      "value": "-department",
+      "label": "Department ↓"
+     },
+     {
+      "value": "title",
+      "label": "Title ↑"
+     },
+     {
+      "value": "-title",
+      "label": "Title ↓"
+     },
+     {
+      "value": "joined",
+      "label": "Joined ↑"
+     },
+     {
+      "value": "-joined",
+      "label": "Joined ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "2 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Team list",
+   "label": "Office people",
    "columns": [
     {
      "key": "employee",
      "label": "Employee",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=employee",
+      "direction": null
+     }
     },
     {
      "key": "type",
      "label": "Type",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=type",
+      "direction": null
+     }
     },
     {
      "key": "department",
      "label": "Department",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=department",
+      "direction": null
+     }
     },
     {
      "key": "title",
      "label": "Title",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=title",
+      "direction": null
+     }
     },
     {
      "key": "joined",
      "label": "Joined",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=joined",
+      "direction": null
+     }
     },
     {
      "key": "status",
@@ -160,13 +246,13 @@
    ],
    "rows": [
     {
-     "key": "e00b85ed-67b9-4a27-bfb6-4fff6453e3ad",
+     "key": "783c14b6-9493-49fb-9352-ea5763d085c1",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Former",
-       "href": "/hr/team/e00b85ed-67b9-4a27-bfb6-4fff6453e3ad/",
+       "href": "/hr/team/783c14b6-9493-49fb-9352-ea5763d085c1/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -224,28 +310,34 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/e00b85ed-67b9-4a27-bfb6-4fff6453e3ad/view/",
+       "href": "/hr/team/783c14b6-9493-49fb-9352-ea5763d085c1/view/",
        "label": "Show Test Former",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/hr/team/e00b85ed-67b9-4a27-bfb6-4fff6453e3ad/",
+       "href": "/hr/team/783c14b6-9493-49fb-9352-ea5763d085c1/",
        "label": "Edit Test Former",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "title",
+      "status"
      ]
     },
     {
-     "key": "82f8c4fc-4788-474b-9a70-b1fe433f5a87",
+     "key": "2d784615-2c3e-49a2-b852-76452d2b652e",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/team/82f8c4fc-4788-474b-9a70-b1fe433f5a87/",
+       "href": "/hr/team/2d784615-2c3e-49a2-b852-76452d2b652e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -300,22 +392,29 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/team/82f8c4fc-4788-474b-9a70-b1fe433f5a87/view/",
+       "href": "/hr/team/2d784615-2c3e-49a2-b852-76452d2b652e/view/",
        "label": "Show Test Person",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/hr/team/82f8c4fc-4788-474b-9a70-b1fe433f5a87/",
+       "href": "/hr/team/2d784615-2c3e-49a2-b852-76452d2b652e/",
        "label": "Edit Test Person",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -332,6 +431,13 @@
  "team-production": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/production/team/people/new/",
+    "label": "Add employee"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search employees",
    "search": {
@@ -358,20 +464,21 @@
        "label": "Production departments",
        "options": [
         {
-         "value": "production:5d6b379b-b936-423c-811e-e97c43500b96",
+         "value": "production:e5ca3fc9-1c5c-40c9-ad00-324806ce4c22",
          "label": "Test Cages (TCG)"
         },
         {
-         "value": "production:f1e2314b-414a-4298-8df6-0ed4273786f8",
+         "value": "production:fb555430-9712-4750-81d8-f300755b9e5a",
          "label": "Test Hall A (THA)"
         },
         {
-         "value": "production:2f12f3dc-fcb5-4d6d-a4c6-cf29d50746ec",
+         "value": "production:e5e6a31b-fd5c-4fbe-8f7d-a2e19c4f0e0c",
          "label": "Test Trial Hall (TTH)"
         }
        ]
       }
-     ]
+     ],
+     "often": true
     },
     {
      "kind": "select",
@@ -412,7 +519,8 @@
        "label": "Volunteer"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "select",
@@ -437,50 +545,127 @@
        "label": "Left"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": false
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": "Filters",
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Department: All departments · Employment type: All types · Status: Any status"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/production/team/people/new/",
-    "label": "Add employee"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "employee",
+      "label": "Employee ↑"
+     },
+     {
+      "value": "-employee",
+      "label": "Employee ↓"
+     },
+     {
+      "value": "type",
+      "label": "Type ↑"
+     },
+     {
+      "value": "-type",
+      "label": "Type ↓"
+     },
+     {
+      "value": "department",
+      "label": "Department ↑"
+     },
+     {
+      "value": "-department",
+      "label": "Department ↓"
+     },
+     {
+      "value": "title",
+      "label": "Title ↑"
+     },
+     {
+      "value": "-title",
+      "label": "Title ↓"
+     },
+     {
+      "value": "joined",
+      "label": "Joined ↑"
+     },
+     {
+      "value": "-joined",
+      "label": "Joined ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "8 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Team list",
+   "label": "Production people",
    "columns": [
     {
      "key": "employee",
      "label": "Employee",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=employee",
+      "direction": null
+     }
     },
     {
      "key": "type",
      "label": "Type",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=type",
+      "direction": null
+     }
     },
     {
      "key": "department",
      "label": "Department",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=department",
+      "direction": null
+     }
     },
     {
      "key": "title",
      "label": "Title",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=title",
+      "direction": null
+     }
     },
     {
      "key": "joined",
      "label": "Joined",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=joined",
+      "direction": null
+     }
     },
     {
      "key": "status",
@@ -490,13 +675,13 @@
    ],
    "rows": [
     {
-     "key": "b1420e27-ab9f-441d-868a-83a1a3bce849",
+     "key": "9f1443d5-f407-4e2c-af1d-d0d2af0e865d",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Absent",
-       "href": "/production/team/people/b1420e27-ab9f-441d-868a-83a1a3bce849/",
+       "href": "/production/team/people/9f1443d5-f407-4e2c-af1d-d0d2af0e865d/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -551,28 +736,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/b1420e27-ab9f-441d-868a-83a1a3bce849/view/",
+       "href": "/production/team/people/9f1443d5-f407-4e2c-af1d-d0d2af0e865d/view/",
        "label": "Show Test Absent",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/b1420e27-ab9f-441d-868a-83a1a3bce849/",
+       "href": "/production/team/people/9f1443d5-f407-4e2c-af1d-d0d2af0e865d/",
        "label": "Edit Test Absent",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "258b1512-2fd2-48ad-902a-b043f3d35b2e",
+     "key": "21b3b7c6-e9f1-43cb-bdf5-733c42a36a91",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Away",
-       "href": "/production/team/people/258b1512-2fd2-48ad-902a-b043f3d35b2e/",
+       "href": "/production/team/people/21b3b7c6-e9f1-43cb-bdf5-733c42a36a91/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -627,28 +817,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/258b1512-2fd2-48ad-902a-b043f3d35b2e/view/",
+       "href": "/production/team/people/21b3b7c6-e9f1-43cb-bdf5-733c42a36a91/view/",
        "label": "Show Test Away",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/258b1512-2fd2-48ad-902a-b043f3d35b2e/",
+       "href": "/production/team/people/21b3b7c6-e9f1-43cb-bdf5-733c42a36a91/",
        "label": "Edit Test Away",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "fe6210f8-0901-4004-9bb7-dde49b364cdd",
+     "key": "eca0e7b8-adc5-4257-a1f5-48609c271667",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Done",
-       "href": "/production/team/people/fe6210f8-0901-4004-9bb7-dde49b364cdd/",
+       "href": "/production/team/people/eca0e7b8-adc5-4257-a1f5-48609c271667/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -703,28 +898,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/fe6210f8-0901-4004-9bb7-dde49b364cdd/view/",
+       "href": "/production/team/people/eca0e7b8-adc5-4257-a1f5-48609c271667/view/",
        "label": "Show Test Done",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/fe6210f8-0901-4004-9bb7-dde49b364cdd/",
+       "href": "/production/team/people/eca0e7b8-adc5-4257-a1f5-48609c271667/",
        "label": "Edit Test Done",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "d4747c1a-329e-433e-a75a-cff9205e6907",
+     "key": "658662f4-6320-4991-9366-0a5f2760e02d",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Late",
-       "href": "/production/team/people/d4747c1a-329e-433e-a75a-cff9205e6907/",
+       "href": "/production/team/people/658662f4-6320-4991-9366-0a5f2760e02d/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -779,28 +979,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/d4747c1a-329e-433e-a75a-cff9205e6907/view/",
+       "href": "/production/team/people/658662f4-6320-4991-9366-0a5f2760e02d/view/",
        "label": "Show Test Late",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/d4747c1a-329e-433e-a75a-cff9205e6907/",
+       "href": "/production/team/people/658662f4-6320-4991-9366-0a5f2760e02d/",
        "label": "Edit Test Late",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "8a5cc5cb-e1ac-48fe-a411-fb315c746964",
+     "key": "7ad6559d-bf7a-4de0-b16b-46ab8e445a6b",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Present",
-       "href": "/production/team/people/8a5cc5cb-e1ac-48fe-a411-fb315c746964/",
+       "href": "/production/team/people/7ad6559d-bf7a-4de0-b16b-46ab8e445a6b/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -855,28 +1060,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/8a5cc5cb-e1ac-48fe-a411-fb315c746964/view/",
+       "href": "/production/team/people/7ad6559d-bf7a-4de0-b16b-46ab8e445a6b/view/",
        "label": "Show Test Present",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/8a5cc5cb-e1ac-48fe-a411-fb315c746964/",
+       "href": "/production/team/people/7ad6559d-bf7a-4de0-b16b-46ab8e445a6b/",
        "label": "Edit Test Present",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "b6180710-216e-4882-98e9-23f2146066a3",
+     "key": "8088e717-bd86-4424-b08d-4c96d083944a",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Second",
-       "href": "/production/team/people/b6180710-216e-4882-98e9-23f2146066a3/",
+       "href": "/production/team/people/8088e717-bd86-4424-b08d-4c96d083944a/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -931,28 +1141,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/b6180710-216e-4882-98e9-23f2146066a3/view/",
+       "href": "/production/team/people/8088e717-bd86-4424-b08d-4c96d083944a/view/",
        "label": "Show Test Second",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/b6180710-216e-4882-98e9-23f2146066a3/",
+       "href": "/production/team/people/8088e717-bd86-4424-b08d-4c96d083944a/",
        "label": "Edit Test Second",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "b0404e26-3c18-45b3-96b7-c4106dc2ae97",
+     "key": "71403dde-e640-474d-a224-aa377887d854",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Upcoming",
-       "href": "/production/team/people/b0404e26-3c18-45b3-96b7-c4106dc2ae97/",
+       "href": "/production/team/people/71403dde-e640-474d-a224-aa377887d854/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1007,28 +1222,33 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/b0404e26-3c18-45b3-96b7-c4106dc2ae97/view/",
+       "href": "/production/team/people/71403dde-e640-474d-a224-aa377887d854/view/",
        "label": "Show Test Upcoming",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/b0404e26-3c18-45b3-96b7-c4106dc2ae97/",
+       "href": "/production/team/people/71403dde-e640-474d-a224-aa377887d854/",
        "label": "Edit Test Upcoming",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     },
     {
-     "key": "cac13bc1-8e12-4937-85e7-f8611a4ca27a",
+     "key": "d8b6c49c-7110-4079-9e73-59a9c2777a0f",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Waiting",
-       "href": "/production/team/people/cac13bc1-8e12-4937-85e7-f8611a4ca27a/",
+       "href": "/production/team/people/d8b6c49c-7110-4079-9e73-59a9c2777a0f/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1083,22 +1303,29 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/production/team/people/cac13bc1-8e12-4937-85e7-f8611a4ca27a/view/",
+       "href": "/production/team/people/d8b6c49c-7110-4079-9e73-59a9c2777a0f/view/",
        "label": "Show Test Waiting",
        "icon": "search",
-       "danger": false
+       "danger": false,
+       "word": "Show"
       },
       {
        "kind": "link",
-       "href": "/production/team/people/cac13bc1-8e12-4937-85e7-f8611a4ca27a/",
+       "href": "/production/team/people/d8b6c49c-7110-4079-9e73-59a9c2777a0f/",
        "label": "Edit Test Waiting",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       }
+     ],
+     "later": [
+      "status"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -1115,6 +1342,13 @@
  "departments": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/departments/new/",
+    "label": "Add office department"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search office departments",
    "search": {
@@ -1144,40 +1378,101 @@
        "label": "Inactive"
       }
      ],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filters",
-    "open": false,
-    "said": "",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "Status: Any status"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/departments/new/",
-    "label": "Add office department"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "department",
+      "label": "Department ↑"
+     },
+     {
+      "value": "-department",
+      "label": "Department ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     },
+     {
+      "value": "site",
+      "label": "Site ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Site ↓"
+     },
+     {
+      "value": "people",
+      "label": "People ↑"
+     },
+     {
+      "value": "-people",
+      "label": "People ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "2 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Departments",
+   "label": "Office departments",
    "columns": [
     {
      "key": "department",
      "label": "Department",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=department",
+      "direction": null
+     }
     },
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "site",
      "label": "Site",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=site",
+      "direction": null
+     }
     },
     {
      "key": "manager",
@@ -1187,18 +1482,22 @@
     {
      "key": "people",
      "label": "People",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=people",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "384b671b-d46b-4a3c-98a9-016724ca31c9",
+     "key": "29b4c029-3c2d-4b1c-8062-82b849ae85b7",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Office",
-       "href": "/hr/departments/384b671b-d46b-4a3c-98a9-016724ca31c9/",
+       "href": "/hr/departments/29b4c029-3c2d-4b1c-8062-82b849ae85b7/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1245,28 +1544,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/384b671b-d46b-4a3c-98a9-016724ca31c9/",
+       "href": "/hr/departments/29b4c029-3c2d-4b1c-8062-82b849ae85b7/",
        "label": "Edit Test Office",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/departments/384b671b-d46b-4a3c-98a9-016724ca31c9/delete/",
+       "href": "/hr/departments/29b4c029-3c2d-4b1c-8062-82b849ae85b7/delete/",
        "label": "Delete Test Office",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "0d93f26d-669d-4ec8-9dc4-352249d621ca",
+     "key": "235e97f4-9379-4fc0-bd4e-b4a89a6c6445",
      "status": null,
      "voided": false,
      "cells": {
       "department": {
        "text": "Test Accounts",
-       "href": "/hr/departments/0d93f26d-669d-4ec8-9dc4-352249d621ca/",
+       "href": "/hr/departments/235e97f4-9379-4fc0-bd4e-b4a89a6c6445/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1319,22 +1621,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/departments/0d93f26d-669d-4ec8-9dc4-352249d621ca/",
+       "href": "/hr/departments/235e97f4-9379-4fc0-bd4e-b4a89a6c6445/",
        "label": "Edit Test Accounts",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/departments/0d93f26d-669d-4ec8-9dc4-352249d621ca/delete/",
+       "href": "/hr/departments/235e97f4-9379-4fc0-bd4e-b4a89a6c6445/delete/",
        "label": "Delete Test Accounts",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -1351,6 +1658,13 @@
  "attendance": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/time/attendance/new/",
+    "label": "Add attendance record"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search attendance records",
    "search": {
@@ -1368,7 +1682,8 @@
      "value": "09.11.2026",
      "placeholder": "26.10.2026",
      "options": [],
-     "groups": []
+     "groups": [],
+     "often": true
     },
     {
      "kind": "day",
@@ -1377,56 +1692,130 @@
      "value": "23.11.2026",
      "placeholder": "26.10.2026",
      "options": [],
-     "groups": []
+     "groups": [],
+     "often": true
     }
    ],
    "fold": {
     "label": "Filters (2)",
-    "open": false,
-    "said": "From: 09.11.2026 · To: 23.11.2026",
+    "rest": null,
+    "chips": [
+     {
+      "label": "From: 09.11.2026",
+      "href": null
+     },
+     {
+      "label": "To: 23.11.2026",
+      "href": null
+     }
+    ],
+    "clear": null,
+    "takeOff": "Take off",
     "covered": "From: 09.11.2026 · To: 23.11.2026"
    },
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/time/attendance/new/",
-    "label": "Add attendance record"
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "employee",
+      "label": "Employee ↑"
+     },
+     {
+      "value": "-employee",
+      "label": "Employee ↓"
+     },
+     {
+      "value": "in",
+      "label": "Clock in ↑"
+     },
+     {
+      "value": "-in",
+      "label": "Clock in ↓"
+     },
+     {
+      "value": "out",
+      "label": "Clock out ↑"
+     },
+     {
+      "value": "-out",
+      "label": "Clock out ↓"
+     },
+     {
+      "value": "how",
+      "label": "How ↑"
+     },
+     {
+      "value": "-how",
+      "label": "How ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "1 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Attendance",
+   "label": "Office attendance records",
    "columns": [
     {
      "key": "employee",
      "label": "Employee",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=employee",
+      "direction": null
+     }
     },
     {
      "key": "in",
      "label": "Clock in",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=in",
+      "direction": null
+     }
     },
     {
      "key": "out",
      "label": "Clock out",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=out",
+      "direction": null
+     }
     },
     {
      "key": "how",
      "label": "How",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=how",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "6840696a-f0c6-4a7c-9e5c-73754391ea0f",
+     "key": "275e09dc-f0fb-41aa-a957-c9c6c2e5a5ba",
      "status": "warning",
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/time/attendance/6840696a-f0c6-4a7c-9e5c-73754391ea0f/",
+       "href": "/hr/time/attendance/275e09dc-f0fb-41aa-a957-c9c6c2e5a5ba/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1465,22 +1854,25 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/time/attendance/6840696a-f0c6-4a7c-9e5c-73754391ea0f/",
+       "href": "/hr/time/attendance/275e09dc-f0fb-41aa-a957-c9c6c2e5a5ba/",
        "label": "Correct",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/hr/time/attendance/6840696a-f0c6-4a7c-9e5c-73754391ea0f/delete/",
+       "href": "/hr/time/attendance/275e09dc-f0fb-41aa-a957-c9c6c2e5a5ba/delete/",
        "label": "Void",
        "icon": "trash",
        "danger": true
       }
-     ]
+     ],
+     "later": []
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -1525,6 +1917,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/hr/leave/new/",
+    "label": "Add leave request"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search leave requests",
    "search": {
@@ -1535,22 +1934,71 @@
    },
    "keep": [],
    "filters": [],
-   "fold": null,
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/leave/new/",
-    "label": "Add leave request"
+   "fold": {
+    "label": "Sort by",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
+    "covered": ""
+   },
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "employee",
+      "label": "Employee ↑"
+     },
+     {
+      "value": "-employee",
+      "label": "Employee ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "Showing 0 of 1 (1 filtered away)",
+    "left": true
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Leave requests",
+   "label": "Office leave requests",
    "columns": [
     {
      "key": "employee",
      "label": "Employee",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=employee",
+      "direction": null
+     }
     },
     {
      "key": "type",
@@ -1560,7 +2008,11 @@
     {
      "key": "days",
      "label": "Days",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=days",
+      "direction": null
+     }
     },
     {
      "key": "charged",
@@ -1570,7 +2022,11 @@
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     },
     {
      "key": "decided",
@@ -1579,7 +2035,9 @@
     }
    ],
    "rows": [],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -1624,6 +2082,13 @@
     }
    ]
   },
+  "head": {
+   "main": {
+    "href": "/hr/leave/new/",
+    "label": "Add leave request"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search leave requests",
    "search": {
@@ -1639,22 +2104,71 @@
     }
    ],
    "filters": [],
-   "fold": null,
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/leave/new/",
-    "label": "Add leave request"
+   "fold": {
+    "label": "Sort by",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
+    "covered": ""
+   },
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "employee",
+      "label": "Employee ↑"
+     },
+     {
+      "value": "-employee",
+      "label": "Employee ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "1 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
-   "label": "Leave requests",
+   "label": "Office leave requests",
    "columns": [
     {
      "key": "employee",
      "label": "Employee",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?tab=all&sort=employee",
+      "direction": null
+     }
     },
     {
      "key": "type",
@@ -1664,7 +2178,11 @@
     {
      "key": "days",
      "label": "Days",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?tab=all&sort=days",
+      "direction": null
+     }
     },
     {
      "key": "charged",
@@ -1674,7 +2192,11 @@
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?tab=all&sort=status",
+      "direction": null
+     }
     },
     {
      "key": "decided",
@@ -1684,13 +2206,13 @@
    ],
    "rows": [
     {
-     "key": "a0feb4f6-b627-47ef-9482-14cb60549a54",
+     "key": "110b7a70-318e-4c73-904b-763c5c946281",
      "status": null,
      "voided": false,
      "cells": {
       "employee": {
        "text": "Test Person",
-       "href": "/hr/leave/a0feb4f6-b627-47ef-9482-14cb60549a54/view/",
+       "href": "/hr/leave/110b7a70-318e-4c73-904b-763c5c946281/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1743,15 +2265,20 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/leave/a0feb4f6-b627-47ef-9482-14cb60549a54/cancel/",
+       "href": "/hr/leave/110b7a70-318e-4c73-904b-763c5c946281/cancel/",
        "label": "Cancel the request",
        "icon": "calendar-off",
        "danger": true
       }
+     ],
+     "later": [
+      "decided"
      ]
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -1768,6 +2295,13 @@
  "shifts": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/settings/shifts/new/",
+    "label": "Add shift"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search shifts",
    "search": {
@@ -1778,32 +2312,97 @@
    },
    "keep": [],
    "filters": [],
-   "fold": null,
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/settings/shifts/new/",
-    "label": "Add shift"
+   "fold": {
+    "label": "Sort by",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
+    "covered": ""
+   },
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "shift",
+      "label": "Shift ↑"
+     },
+     {
+      "value": "-shift",
+      "label": "Shift ↓"
+     },
+     {
+      "value": "hours",
+      "label": "Hours ↑"
+     },
+     {
+      "value": "-hours",
+      "label": "Hours ↓"
+     },
+     {
+      "value": "break",
+      "label": "Break (minutes) ↑"
+     },
+     {
+      "value": "-break",
+      "label": "Break (minutes) ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "7 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
    "label": "Shifts",
    "columns": [
     {
      "key": "shift",
      "label": "Shift",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=shift",
+      "direction": null
+     }
     },
     {
      "key": "hours",
      "label": "Hours",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=hours",
+      "direction": null
+     }
     },
     {
      "key": "break",
      "label": "Break (minutes)",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=break",
+      "direction": null
+     }
     },
     {
      "key": "grace",
@@ -1813,18 +2412,22 @@
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "e7a0f0d5-f0e1-4e1c-bac2-09039c21733c",
+     "key": "737999fb-bf55-4298-8f1a-802f69987990",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test early shift",
-       "href": "/hr/settings/shifts/e7a0f0d5-f0e1-4e1c-bac2-09039c21733c/",
+       "href": "/hr/settings/shifts/737999fb-bf55-4298-8f1a-802f69987990/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1874,28 +2477,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/e7a0f0d5-f0e1-4e1c-bac2-09039c21733c/",
+       "href": "/hr/settings/shifts/737999fb-bf55-4298-8f1a-802f69987990/",
        "label": "Edit Test early shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/e7a0f0d5-f0e1-4e1c-bac2-09039c21733c/delete/",
+       "href": "/hr/settings/shifts/737999fb-bf55-4298-8f1a-802f69987990/delete/",
        "label": "Delete Test early shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "187532d8-e70d-409b-bb86-ffc0fa52f57b",
+     "key": "c62e015a-9924-4f12-9c46-a31325586e68",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test day shift",
-       "href": "/hr/settings/shifts/187532d8-e70d-409b-bb86-ffc0fa52f57b/",
+       "href": "/hr/settings/shifts/c62e015a-9924-4f12-9c46-a31325586e68/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -1945,28 +2551,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/187532d8-e70d-409b-bb86-ffc0fa52f57b/",
+       "href": "/hr/settings/shifts/c62e015a-9924-4f12-9c46-a31325586e68/",
        "label": "Edit Test day shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/187532d8-e70d-409b-bb86-ffc0fa52f57b/delete/",
+       "href": "/hr/settings/shifts/c62e015a-9924-4f12-9c46-a31325586e68/delete/",
        "label": "Delete Test day shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "b75162bf-5225-4f81-a93a-85206ec2c009",
+     "key": "889ab4d6-ddc3-4877-b336-82f383ebdaf2",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test morning shift",
-       "href": "/hr/settings/shifts/b75162bf-5225-4f81-a93a-85206ec2c009/",
+       "href": "/hr/settings/shifts/889ab4d6-ddc3-4877-b336-82f383ebdaf2/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2016,28 +2625,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/b75162bf-5225-4f81-a93a-85206ec2c009/",
+       "href": "/hr/settings/shifts/889ab4d6-ddc3-4877-b336-82f383ebdaf2/",
        "label": "Edit Test morning shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/b75162bf-5225-4f81-a93a-85206ec2c009/delete/",
+       "href": "/hr/settings/shifts/889ab4d6-ddc3-4877-b336-82f383ebdaf2/delete/",
        "label": "Delete Test morning shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "c2fffbd3-c18d-437b-aa91-5e21608d485e",
+     "key": "f10f53fb-bf34-47c6-ae8a-6e80432ffc2b",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test midday shift",
-       "href": "/hr/settings/shifts/c2fffbd3-c18d-437b-aa91-5e21608d485e/",
+       "href": "/hr/settings/shifts/f10f53fb-bf34-47c6-ae8a-6e80432ffc2b/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2087,28 +2699,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c2fffbd3-c18d-437b-aa91-5e21608d485e/",
+       "href": "/hr/settings/shifts/f10f53fb-bf34-47c6-ae8a-6e80432ffc2b/",
        "label": "Edit Test midday shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/c2fffbd3-c18d-437b-aa91-5e21608d485e/delete/",
+       "href": "/hr/settings/shifts/f10f53fb-bf34-47c6-ae8a-6e80432ffc2b/delete/",
        "label": "Delete Test midday shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "50cebfe4-87c7-4224-8cfa-f051c4e07561",
+     "key": "a57393f6-7340-43c7-8b75-7bed936e0ba9",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test later shift",
-       "href": "/hr/settings/shifts/50cebfe4-87c7-4224-8cfa-f051c4e07561/",
+       "href": "/hr/settings/shifts/a57393f6-7340-43c7-8b75-7bed936e0ba9/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2158,28 +2773,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/50cebfe4-87c7-4224-8cfa-f051c4e07561/",
+       "href": "/hr/settings/shifts/a57393f6-7340-43c7-8b75-7bed936e0ba9/",
        "label": "Edit Test later shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/50cebfe4-87c7-4224-8cfa-f051c4e07561/delete/",
+       "href": "/hr/settings/shifts/a57393f6-7340-43c7-8b75-7bed936e0ba9/delete/",
        "label": "Delete Test later shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "a29285dd-5f1f-4c77-8b50-54c17cee8986",
+     "key": "a6af05e2-30fc-47d1-bf52-8714f950f2a9",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test evening shift",
-       "href": "/hr/settings/shifts/a29285dd-5f1f-4c77-8b50-54c17cee8986/",
+       "href": "/hr/settings/shifts/a6af05e2-30fc-47d1-bf52-8714f950f2a9/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2229,28 +2847,31 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a29285dd-5f1f-4c77-8b50-54c17cee8986/",
+       "href": "/hr/settings/shifts/a6af05e2-30fc-47d1-bf52-8714f950f2a9/",
        "label": "Edit Test evening shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/a29285dd-5f1f-4c77-8b50-54c17cee8986/delete/",
+       "href": "/hr/settings/shifts/a6af05e2-30fc-47d1-bf52-8714f950f2a9/delete/",
        "label": "Delete Test evening shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     },
     {
-     "key": "f1990080-f8d9-49b8-9388-60023f1bde97",
+     "key": "16f942f3-9f72-4be4-85b9-3eb6579a2c57",
      "status": null,
      "voided": false,
      "cells": {
       "shift": {
        "text": "Test night shift",
-       "href": "/hr/settings/shifts/f1990080-f8d9-49b8-9388-60023f1bde97/",
+       "href": "/hr/settings/shifts/16f942f3-9f72-4be4-85b9-3eb6579a2c57/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -2302,22 +2923,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/f1990080-f8d9-49b8-9388-60023f1bde97/",
+       "href": "/hr/settings/shifts/16f942f3-9f72-4be4-85b9-3eb6579a2c57/",
        "label": "Edit Test night shift",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/shifts/f1990080-f8d9-49b8-9388-60023f1bde97/delete/",
+       "href": "/hr/settings/shifts/16f942f3-9f72-4be4-85b9-3eb6579a2c57/delete/",
        "label": "Delete Test night shift",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -2334,6 +2960,13 @@
  "holidays": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/settings/holidays/new/",
+    "label": "Add holiday"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search holidays",
    "search": {
@@ -2344,22 +2977,63 @@
    },
    "keep": [],
    "filters": [],
-   "fold": null,
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/settings/holidays/new/",
-    "label": "Add holiday"
+   "fold": {
+    "label": "Sort by",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
+    "covered": ""
+   },
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "day",
+      "label": "Day ↑"
+     },
+     {
+      "value": "-day",
+      "label": "Day ↓"
+     },
+     {
+      "value": "site",
+      "label": "Site ↑"
+     },
+     {
+      "value": "-site",
+      "label": "Site ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "1 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
    "label": "Holidays",
    "columns": [
     {
      "key": "day",
      "label": "Day",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=day",
+      "direction": null
+     }
     },
     {
      "key": "holiday",
@@ -2369,12 +3043,16 @@
     {
      "key": "site",
      "label": "Site",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=site",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "c092135d-8a04-4c4c-8e40-47a034a552a3",
+     "key": "a989062d-e496-46ae-abe2-60e50eda39a6",
      "status": null,
      "voided": false,
      "cells": {
@@ -2390,7 +3068,7 @@
       },
       "holiday": {
        "text": "Test holiday",
-       "href": "/hr/settings/holidays/c092135d-8a04-4c4c-8e40-47a034a552a3/",
+       "href": "/hr/settings/holidays/a989062d-e496-46ae-abe2-60e50eda39a6/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2408,22 +3086,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/c092135d-8a04-4c4c-8e40-47a034a552a3/",
+       "href": "/hr/settings/holidays/a989062d-e496-46ae-abe2-60e50eda39a6/",
        "label": "Edit Test holiday",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/holidays/c092135d-8a04-4c4c-8e40-47a034a552a3/delete/",
+       "href": "/hr/settings/holidays/a989062d-e496-46ae-abe2-60e50eda39a6/delete/",
        "label": "Delete Test holiday",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {
@@ -2440,6 +3123,13 @@
  "leave-types": {
   "csrfToken": "test-token",
   "tabs": null,
+  "head": {
+   "main": {
+    "href": "/hr/settings/leave-types/new/",
+    "label": "Add leave type"
+   },
+   "others": []
+  },
   "toolbar": {
    "label": "Search leave types",
    "search": {
@@ -2450,27 +3140,80 @@
    },
    "keep": [],
    "filters": [],
-   "fold": null,
-   "submit": "Filter",
-   "add": {
-    "href": "/hr/settings/leave-types/new/",
-    "label": "Add leave type"
+   "fold": {
+    "label": "Sort by",
+    "rest": null,
+    "chips": [],
+    "clear": null,
+    "takeOff": "Take off",
+    "covered": ""
+   },
+   "sort": {
+    "name": "sort",
+    "label": "Sort by",
+    "value": "",
+    "options": [
+     {
+      "value": "",
+      "label": "The usual order"
+     },
+     {
+      "value": "type",
+      "label": "Leave type ↑"
+     },
+     {
+      "value": "-type",
+      "label": "Leave type ↓"
+     },
+     {
+      "value": "days",
+      "label": "Days a year ↑"
+     },
+     {
+      "value": "-days",
+      "label": "Days a year ↓"
+     },
+     {
+      "value": "status",
+      "label": "Status ↑"
+     },
+     {
+      "value": "-status",
+      "label": "Status ↓"
+     }
+    ]
+   },
+   "submit": "Apply",
+   "count": {
+    "text": "1 in all",
+    "left": false
    }
   },
   "notices": [],
+  "noticesMore": null,
   "lines": [],
+  "foot": [],
+  "how": null,
   "table": {
    "label": "Leave types",
    "columns": [
     {
      "key": "type",
      "label": "Leave type",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=type",
+      "direction": null
+     }
     },
     {
      "key": "days",
      "label": "Days a year",
-     "numeric": true
+     "numeric": true,
+     "sort": {
+      "href": "?sort=days",
+      "direction": null
+     }
     },
     {
      "key": "approval",
@@ -2480,18 +3223,22 @@
     {
      "key": "status",
      "label": "Status",
-     "numeric": false
+     "numeric": false,
+     "sort": {
+      "href": "?sort=status",
+      "direction": null
+     }
     }
    ],
    "rows": [
     {
-     "key": "5cd57dcd-7206-45fd-be63-4dfa70477027",
+     "key": "37cbb86a-ad1c-4dac-8b7d-eb195de9ad89",
      "status": null,
      "voided": false,
      "cells": {
       "type": {
        "text": "Test annual leave",
-       "href": "/hr/settings/leave-types/5cd57dcd-7206-45fd-be63-4dfa70477027/",
+       "href": "/hr/settings/leave-types/37cbb86a-ad1c-4dac-8b7d-eb195de9ad89/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2530,22 +3277,27 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/5cd57dcd-7206-45fd-be63-4dfa70477027/",
+       "href": "/hr/settings/leave-types/37cbb86a-ad1c-4dac-8b7d-eb195de9ad89/",
        "label": "Edit Test annual leave",
        "icon": "pencil",
-       "danger": false
+       "danger": false,
+       "word": "Edit"
       },
       {
        "kind": "link",
-       "href": "/hr/settings/leave-types/5cd57dcd-7206-45fd-be63-4dfa70477027/delete/",
+       "href": "/hr/settings/leave-types/37cbb86a-ad1c-4dac-8b7d-eb195de9ad89/delete/",
        "label": "Delete Test annual leave",
        "icon": "trash",
-       "danger": true
+       "danger": true,
+       "word": "Delete"
       }
-     ]
+     ],
+     "later": []
     }
    ],
-   "actionsLabel": "Actions"
+   "actionsLabel": "Actions",
+   "moreLabel": "More",
+   "openLabel": "Details"
   },
   "timeline": null,
   "empty": {

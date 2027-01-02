@@ -3,15 +3,15 @@
 // attention (each row its status chip, what and where, its water values with their status and origin and age, and the
 // way to the page that deals with it), the farm's structure, the reports due and the production team today. The server
 // reads and words every figure from the classic page's own context (config/production_props.py); this component only
-// draws them with the design system. The head (its status chips, Record water sample) is the server's.
+// draws them with the design system. The head (Record water sample) is the server's.
 import {
-  Chip, type ChipKind, EmptyState, LinkButton, List, ListItem, Notice, Plate, Plates, StackedBar, type StackedBarProps,
+  Chip, type ChipKind, EmptyState, How, type HowProps, LinkButton, List, ListItem, Notice, Plate, Plates, StackedBar, type StackedBarProps,
   Tile, Tiles,
 } from '../ui/index.js';
 
 interface Link { href: string; label: string }
 interface TileData {
-  key: string; label: string; figure: string; href?: string | null; sub?: string | null; source?: string | null;
+  key: string; label: string; figure: string; href?: string | null; sub?: string | null;
   status?: 'critical' | 'warning' | null; statusLabel?: string | null;
 }
 interface Value { label: string; figure: string; kind: ChipKind; sub: string[] }
@@ -22,7 +22,7 @@ interface Row {
 
 export interface ProductionProps {
   empty: { title: string; text: string } | null;
-  today: { title: string; meta: string; tiles: TileData[] } | null;
+  today: { title: string; meta: string; tiles: TileData[]; how?: HowProps | null } | null;
   attention: { title: string; failed: string | null; rows: Row[]; more: Link | null;
     nothing: { chip: string; text: string } | null } | null;
   farm: { title: string; source: string; tiles: TileData[]; groups: { title: string; tiles: TileData[] }[] } | null;
@@ -34,7 +34,7 @@ export interface ProductionProps {
 function TileOf({ tile }: { tile: TileData }) {
   return (
     <Tile label={tile.label} figure={tile.figure} {...(tile.sub ? { sub: tile.sub } : {})}
-      {...(tile.source ? { source: tile.source } : {})} {...(tile.href ? { href: tile.href } : {})}
+      {...(tile.href ? { href: tile.href } : {})}
       {...(tile.status ? { status: tile.status } : {})} {...(tile.statusLabel ? { statusLabel: tile.statusLabel } : {})} />
   );
 }
@@ -62,6 +62,7 @@ export function Production({ empty, today, attention, farm, reports, team }: Pro
       {today ? (
         <Plate title={today.title} meta={today.meta} span={12}>
           <Tiles label={today.title}>{today.tiles.map((tile) => <TileOf key={tile.key} tile={tile} />)}</Tiles>
+          <How how={today.how} />
         </Plate>
       ) : null}
 

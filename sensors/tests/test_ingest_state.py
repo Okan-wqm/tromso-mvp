@@ -88,7 +88,7 @@ class PagesTests(IngestCase):
         self.beat()
         self.assertEqual(self.tile(), ('Alive', None))
         self.beat(connected=False)
-        self.assertEqual(self.tile(), ('Not connected to the broker', 'critical'))
+        self.assertEqual(self.tile(), ('Not connected to the message server', 'critical'))
         self.beat(seconds=300, connected=False)
         self.assertEqual(self.tile(), ('Down', 'critical'))
 
@@ -104,14 +104,14 @@ class PagesTests(IngestCase):
 
         def when(moment):
             return moment.astimezone(company_zone()).strftime('%d.%m.%Y %H:%M')
-        beat = f'Last heartbeat {when(self.now - timedelta(seconds=3))} · version 0.7.1'
+        beat = f'Last heard {when(self.now - timedelta(seconds=3))} · version 0.7.1'
         self.assertEqual(self.states(), {
-            'Hall broker': ['Active', 'Connected', beat, 'Messages waiting in the ingest: 12'],
-            'Cut': ['Active', 'Not connected to the broker', f'Last message stored {when(stored)}', beat,
-                    'Messages waiting in the ingest: 12'],
-            'Cut, nothing stored': ['Active', 'Not connected to the broker', 'No message stored yet', beat,
-                                    'Messages waiting in the ingest: 1'],
+            'Hall broker': ['Active', 'Connected', beat, 'Messages waiting in the sensor service: 12'],
+            'Cut': ['Active', 'Not connected to the message server', f'Last message stored {when(stored)}', beat,
+                    'Messages waiting in the sensor service: 12'],
+            'Cut, nothing stored': ['Active', 'Not connected to the message server', 'No message stored yet', beat,
+                                    'Messages waiting in the sensor service: 1'],
             # nothing of an old heartbeat's queue: it says nothing of now
-            'Silent': ['Active', 'No heartbeat', f'Last heartbeat {when(self.now - timedelta(hours=1))} · version 0.7.1'],
-            'Never': ['Active', 'No heartbeat yet'],
+            'Silent': ['Active', 'Not heard from', f'Last heard {when(self.now - timedelta(hours=1))} · version 0.7.1'],
+            'Never': ['Active', 'Not heard yet'],
             'Off': ['Inactive']})

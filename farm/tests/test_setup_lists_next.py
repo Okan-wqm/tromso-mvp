@@ -11,6 +11,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import QuerySet
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import gettext
 
 from core.island_props import keep, props_of
 from core.pagesays import unsaid
@@ -66,14 +68,16 @@ class SetupListsNextTests(FrozenClock, TestCase):
         new = self.client.get(reverse(route), {**query, 'ui': 'next'}).content.decode()
         return old, new
 
-    def held(self, name, route, query, language):
+    def held(self, name, route, query, language, ignore=()):
         old, new = self.pages(route, query, language)
         props = props_of(new, 'list-page')
         self.assertNotIn('class="data-table"', new)
         # Sites' cards: the classic card repeats its facts' labels (Type, Location, …) on every card, as layout; the new
         # cards draw them from the columns' labels, each said once at least (`once`)
         once = {column['label'] for column in props['table']['columns']} if props.get('cards') else ()
-        self.assertEqual(unsaid(old, props, new_html=new, once=once), [])
+        with translation.override(language):        # a unit whose water volume is not known has no line for it
+            nothing = {gettext('Water volume (m³)') + ': –'} if name == 'setup-tanks' else set()
+        self.assertEqual(unsaid(old, props, new_html=new, once=once, ignore={*ignore, *nothing}), [])
         main = new[new.index('<main'):new.index('</main>')]
         self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'nothing opens the classic dialog')
         return props
@@ -88,21 +92,22 @@ class SetupListsNextTests(FrozenClock, TestCase):
                         keep(f'{name}-{language}', {'island': 'list-page', 'props': props})
 
     def test_one_owners_points_and_a_search_with_no_match(self):
-        """Sampling points of one unit (the links of Tanks and Equipment): its points, "Show all" and "Add a point to it";
+        """Sampling points of one unit (the links of Tanks and Equipment): its points, the tab back to all of them and an Add that is its own;
         a search that matches nothing says so with the way back, on a list of every kind."""
         from farm.models import Tank
         tank = Tank.objects.get(code='TT-01')
         for language in ('en', 'nb', 'tr'):
             with self.subTest(language=language):
-                props = self.held('setup-sampling', 'farm:samplingpoint_list', {'unit': str(tank.pk)}, language)
-                [narrowed] = [each for each in props['notices'] if each['key'] == 'narrowed']
-                self.assertEqual(narrowed['link']['href'], reverse('farm:samplingpoint_list'))
-                self.assertEqual(narrowed['more'], [{'href': f"{reverse('farm:samplingpoint_create')}?unit={tank.pk}",
-                                                     'label': narrowed['more'][0]['label']}])
+                # its Add is the unit's own, so the one for a point of any unit is not on the page
+                props = self.held('setup-sampling', 'farm:samplingpoint_list', {'unit': str(tank.pk)}, language,
+                                  ignore=(reverse('farm:samplingpoint_create'),))
+                back, here = props['tabs']['tabs']
+                self.assertEqual((back['href'], here['label']), (reverse('farm:samplingpoint_list'), 'TT-01'))
+                self.assertEqual(props['head']['main']['href'], f"{reverse('farm:samplingpoint_create')}?unit={tank.pk}")
                 self.assertEqual({row['cells']['owner']['text'] for row in props['table']['rows']}, {'TT-01'})
                 # the unit is kept by the toolbar's form: a filter or a search stays on its points
                 self.assertIn({'name': 'unit', 'value': str(tank.pk)}, props['toolbar']['keep'])
-        # Water freshness and pH window scales have no search fields: a search keeps every row (their classic pages' too)
+        # Water value age limits and Monitoring card pH scales have no search fields: a search keeps every row (their classic pages' too)
         for name, route in ((name, route) for name, route in PAGES.items() if name not in ('setup-freshness', 'setup-phscales')):
             with self.subTest(page=name, search='none'):
                 props = self.held(name, route, {'q': 'zz-no-such-record'}, 'en')
@@ -169,6 +174,6 @@ class SetupListsNextTests(FrozenClock, TestCase):
         unlinked = [each for each in equipment['notices'] if each['key'] == 'unlinked']
         if unlinked:
             self.assertEqual(unlinked[0]['tone'], 'warning')
-            self.assertEqual(unlinked[0]['link']['href'], '?system=none')
+            self.assertEqual(unlinked[0]['links'][0]['href'], '?system=none')
             self.assertTrue(any(row['cells']['systems'].get('chip') == {'kind': 'warning', 'text': 'No system'}
                                 for row in equipment['table']['rows']))

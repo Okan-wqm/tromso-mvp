@@ -7,10 +7,13 @@ from ..forms.mortality_limit import MortalityLimitForm
 from ..models import MortalityLimit
 from ..templatetags.stock import fish, share
 
-INTRO = _('From which share of the fish in a unit their deaths are raised, and from which they are critical, by their average '
-          'weight. Judged from the stock records as they stand: a death entered late, corrected or voided changes it. Shown on '
-          'the overviews, on Production units and in the unit’s panel, raised as an alarm, and asked about when a count takes a '
-          'unit to critical.')
+ABOUT = (
+    (_('What is set'), _('From which share of the fish in a unit their deaths are raised, and from which they are critical, by their average '
+                         'weight.')),
+    (_('What is judged'), _('The stock records as they stand: a death entered late, corrected or voided changes it.')),
+    (_('Where it is said'), _('On the overviews, on Production units and in the unit’s panel, and as an alarm. A count that takes a unit to '
+                              'critical is asked about.')),
+)
 
 
 class MortalityLimitResource(Resource):
@@ -28,7 +31,7 @@ class MortalityLimitResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {'intro': INTRO}
+        return objects, {'about': ABOUT}
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -37,7 +40,7 @@ class MortalityLimitResource(Resource):
                         L.column('day', _('On a day: raised, critical'), numeric=True),
                         L.column('week', _('In 7 days: raised, critical'), numeric=True),
                         L.column('least', _('From (dead fish)'), numeric=True), L.column('source', _('Source'))],
-            'notices': [L.notice('intro', 'info', INTRO)],
+            'how': L.hows(ABOUT, figures=False),
             'rows': [L.row(limit.pk, {
                 'fish': L.title(view, context, limit, limit.get_target_display()),
                 'from': L.cell(limit.from_said),

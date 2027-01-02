@@ -130,7 +130,7 @@ class OverviewTests(ToldCase):
         self.assertEqual((tile['label'], tile['figure'], tile['status']), ('Notify Mattilsynet', '1', 'critical'))
         self.assertIn('critical', {sign.status for sign in health_signs(self.vet)})
         for look in ('classic', 'next'):
-            self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), 'listed disease to notify Mattilsynet of')
+            self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), 'Infectious salmon anaemia (ISA)')
         self.client.post(self.url, self.data())
         for person in (self.vet, self.keeper):
             self.assertEqual(attention.to_notify(person), [])

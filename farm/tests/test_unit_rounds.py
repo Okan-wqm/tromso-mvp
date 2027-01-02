@@ -226,7 +226,7 @@ class MissingTests(LookedCase):
         self.client.force_login(self.admin)
         for look in ('classic', 'next'):
             with self.subTest(look=look):
-                self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), '2 units with no round today')
+                self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), 'looked for dead fish today in T-01, T-02')
                 self.assertContains(self.client.get(self.url(ui=look)), 'No round is recorded today in T-01, T-02')
         looked.record_none_dead(self.user, [self.t1, self.t2], self.today)
         self.assertEqual((attention.rounds(self.admin), stock_signs(self.admin)), ([], []))

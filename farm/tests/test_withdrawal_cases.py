@@ -221,7 +221,7 @@ class PagesTests(CaseTestCase):
         self.assertIsNotNone(self.row(harvest, inside='1'))
         self.assertIsNone(self.row(other, inside='1'))
         text = b''.join(self.client.get(reverse('farm:stock_records'), {'format': 'csv'}).streaming_content).decode('utf-8-sig')
-        rows = {row['operation_id']: row for row in csv.DictReader(io.StringIO(text), delimiter=text.partition('\n')[0].count(';') and ';' or ',')}
+        rows = {row['record']: row for row in csv.DictReader(io.StringIO(text))}
         self.assertIn(OPEN, rows[str(harvest.pk)]['inside_a_withdrawal'])
         self.assertEqual(rows[str(other.pk)]['inside_a_withdrawal'], '')
 

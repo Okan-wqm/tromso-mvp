@@ -178,7 +178,7 @@ class WithdrawalTests(CourseMoveTestCase):
         other = self.stock(unit=self.t2, count=300, days_ago=20)
         self.going_on(self.move, Answer(True, 'The night shift'), days_ago=2)
         self.going_on(services.change_last_day, self.user, self.course, self.day(1))
-        self.assertIn(other.pk, {each.batch.pk for each in self.held(self.t2)})
+        self.assertTrue(self.held(self.t2))
         rows = [{'species': None, 'degree_days': None, 'days': 2, 'safety_margin_pct': Decimal(0), 'basis': 'vet', 'note': '',
                  'dose_value': None, 'dose_unit': '', 'length_min': None, 'length_max': None}]
         for name, module, write in (

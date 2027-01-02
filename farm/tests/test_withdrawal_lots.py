@@ -586,7 +586,10 @@ class BudgetTests(LotsTestCase):
 # And since 28.12.2026 the spans are read for the fish asked (farm.stock.read.Spans), a few small reads a level, where one read
 # summed every line there ever was: four more for a unit's line, and none of them grows with the years.
 # What blocks a deletion is asked of the fish on the farm now since 1.1.2027 (withdrawal.held_reached): one reader, 17 for 31.
-RECORDED = {'of_units': 16, 'in_force_of': 17, 'of_treatments': 23, 'blockers': 17, 'snapshot': 26,
+# And three more since 2.1.2027: where a course went on after a move (farm.health.courses), once for all of them, and the platform's
+# least degree-days and factor of a withdrawal, read for the vet's word and the product's text; a page reads that row once however
+# many ask (core.platform.current). A list of courses and a guard's snapshot read the moves twice, as they read the courses.
+RECORDED = {'of_units': 19, 'in_force_of': 20, 'of_treatments': 27, 'blockers': 20, 'snapshot': 30,
             'harvests_inside': 1}
 # The same with every unit's sampling points (measured 2026-11-27, review N-14): the units' own-water points, the
 # closings of the clocks and the closed probe days, three more each, whatever the number of units.

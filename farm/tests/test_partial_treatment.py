@@ -68,7 +68,8 @@ class PartialTests(HealthTestCase):
         said = brought()
         return services.handling([self.t2], self.day(3), 'bath', bath, 'sea_lice', said['medicine_source'],
                                  said['outside_supplier'], last_day=self.day(3), amount=said['amount_value'],
-                                 prescribed_by=said['prescribed_by'], prescription_ref=said['prescription_ref']).fingerprint
+                                 prescribed_by=said['prescribed_by'], prescription_ref=said['prescription_ref'],
+                                 prescribed_degree_days=said['withdrawal_degree_days']).fingerprint
 
     def test_the_reason_is_stored_logged_and_shown_with_the_treatment_in_both_looks(self):
         for unit in (self.t1, self.t2):

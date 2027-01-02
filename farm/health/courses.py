@@ -23,8 +23,9 @@ from core import audit, sealing
 from farm.models import Treatment, TreatmentMove
 from farm.models.stock import MovementKind, OperationKind
 from farm.stock import read as stock_read
-from farm.stock.dates import day_of, earliest_today, shown_date
+from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
+DAY = timedelta(days=1)
 MOVES = (OperationKind.TRANSFER, OperationKind.GRADING)
 GOES_ON, ENDS = 'goes_on', 'ends'
 PLACES = ('units', 'moves__operation', 'moves__unit')          # what `places` reads, for a prefetch
@@ -53,9 +54,13 @@ def _to_come(treatment, day):
     return day < treatment.start_date
 
 
-def planned(treatment):
-    """Whether a live course is still to begin: its first day is after today on the clock of its units' site."""
-    return not treatment.is_deleted and treatment.start_date > earliest_today(treatment.units.all())
+def planned(treatment, units=None):
+    """Whether a live course is still to begin: its first day is after today on the clock of its units' site (`units`, by id: the units
+    read with their sites, by who has them)."""
+    if treatment.is_deleted or treatment.start_date <= local_today() - 2 * DAY:       # begun on every clock there is: no site is read
+        return False
+    given = treatment.units.all()
+    return treatment.start_date > earliest_today(given if units is None else [units.get(unit.pk, unit) for unit in given])
 
 
 def given_in(unit_ids):

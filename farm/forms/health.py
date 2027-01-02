@@ -456,7 +456,8 @@ class PaperworkForm(Acknowledged, ServiceErrors, forms.Form):
                 continue
             if name in PRESCRIPTION_FIELDS and not (treatment.medicine and treatment.medicine.prescription_only):
                 continue
-            if getattr(treatment, name) not in (None, ''):
+            # the withdrawal on the prescription is said by either of its two: then the other is not missing
+            if any(getattr(treatment, each) not in (None, '') for each in (PRESCRIBED_WITHDRAWAL if name in PRESCRIBED_WITHDRAWAL else (name,))):
                 continue
             typed = ({'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
                      if name in ('amount_value', 'withdrawal_degree_days') else {})

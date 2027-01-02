@@ -366,7 +366,8 @@ class TreatmentTests(LiceTestCase):
         record = {**brought(), 'amount_value': None, 'amount_unit': ''}
         checked = health.handling([self.m1, self.m2], day(10, 26), 'bath', other, 'sea_lice', record['medicine_source'],
                                   record['outside_supplier'], last_day=day(10, 26),
-                                  prescribed_by=record['prescribed_by'], prescription_ref=record['prescription_ref'])
+                                  prescribed_by=record['prescribed_by'], prescription_ref=record['prescription_ref'],
+                                  prescribed_degree_days=record['withdrawal_degree_days'])
         self.treat([self.m1, self.m2], day(10, 26), day(10, 26), **record, handling_ack=checked.fingerprint)
         self.assertEqual(self.result().problems, [
             'Other has no substance in the lice report (Reference data › Medicines): the treatment of 26.10.2026 '

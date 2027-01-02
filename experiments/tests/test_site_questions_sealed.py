@@ -51,7 +51,7 @@ class SiteQuestionsTests(TestCase):
             found = services.handling([self.open_tank], self.today, medicine.administration, medicine, 'sea_lice',
                                       said['medicine_source'], said['outside_supplier'], last_day=self.today,
                                       amount=said['amount_value'], prescribed_by=said['prescribed_by'],
-                                      prescription_ref=said['prescription_ref'])
+                                      prescription_ref=said['prescription_ref'], prescribed_degree_days=said['withdrawal_degree_days'])
             return [warning.message() for warning in found.reported], found.fingerprint
 
     def treated(self, unit, medicine, first, last, reason='sea_lice'):
@@ -88,7 +88,7 @@ class SiteQuestionsTests(TestCase):
             found = services.handling([self.open_tank], self.today - timedelta(days=1), 'bath', self.medicine, 'sea_lice',
                                       said['medicine_source'], said['outside_supplier'], last_day=self.today - timedelta(days=1),
                                       amount=said['amount_value'], prescribed_by=said['prescribed_by'],
-                                      prescription_ref=said['prescription_ref'])
+                                      prescription_ref=said['prescription_ref'], prescribed_degree_days=said['withdrawal_degree_days'])
             self.assertEqual([warning.message() for warning in found.reported], [])
 
     def test_another_course_in_the_trial_is_said_without_its_day_and_its_medicine(self):

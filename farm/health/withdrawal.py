@@ -1294,7 +1294,7 @@ def of_treatments(treatments):
     units = Tank.all_objects.select_related('production_department__site').in_bulk()
     today_of = {pk: local_today(unit) for pk, unit in units.items()}
     readers = {today: Reader(batch_ids, today, spans, only=treatments) for today in sorted(set(today_of.values()))}
-    planned = {treatment.pk for treatment in treatments if courses.planned(treatment)}
+    planned = {treatment.pk for treatment in treatments if courses.planned(treatment, units)}
     for day in sorted({treatment.start_date for treatment in treatments if treatment.pk in planned}):
         begins = [treatment for treatment in treatments if treatment.pk in planned and treatment.start_date == day]
         reader = Reader(batch_ids, day, spans, only=begins)

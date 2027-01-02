@@ -87,17 +87,18 @@ def _start(text):
 
 
 def cell(text=None, *, href=None, strong=False, sub=(), keep=None, chip=None, chips=(), gauge=None, details=None, pips=None,
-         figure=False, more=None, alert=None):
+         figure=False, more=None, alert=None, cut=True):
     """One cell, read in one glance: its text (a link to `href`) or its `chip`, and one line under it of the items of `sub` (empty
     ones left out): as many as the line holds, or the first `keep` of them. The items after those go to the row's own fold-out
     ("Details"), each cell's under its column's name, and so does `more` (`details` below: how a water value was worked out).
-    A text that is prose (PROSE) is cut, and the whole of it is the first thing the fold-out says (`whole`).
+    A text that is prose (PROSE) is cut, and the whole of it is the first thing the fold-out says (`whole`); one that must be read at
+    once (an alarm, a warning somebody went past) never is (`cut=False`).
     What a person must not miss is never an item of `sub` that may be folded: it is the `chip`, one of `chips`, or the
     `alert`, a line of its own in its kind's tone. A `gauge` (below) is the line under the text; `details` is drawn in place of the
     text, closed; `pips` (below) before it; `figure`: the text is the row's figure, drawn large (the meal board's next meal)."""
     said = {'text': None if text is None else str(text), 'href': href or None, 'strong': bool(strong),
             'chip': chip, 'chips': list(chips), 'sub': [str(item) for item in sub if item not in (None, '')]}
-    if said['text'] is not None and len(said['text']) > PROSE:
+    if cut and said['text'] is not None and len(said['text']) > PROSE:
         said['text'], said['whole'] = _start(said['text']), said['text']
     stands = _kept(said['sub']) if keep is None else keep
     if gauge is not None and keep is None:

@@ -37,6 +37,9 @@ class CellTests(SimpleTestCase):
         self.assertEqual(cell['whole'], text)
         self.assertLess(len(cell['text']), len(text) / 2)
         self.assertTrue(text.startswith(cell['text'].rstrip('…')))
+        for kept in (L.cell(text, cut=False), L.cell(alert=L.chip('hold', text)), L.cell(chip=L.chip('critical', text))):     # what must be read at once
+            self.assertNotIn('whole', kept)
+            self.assertIn(text, [kept['text'], *((kept.get(part) or {}).get('text') for part in ('alert', 'chip'))])
 
     def table(self, cells, columns=None, **said):
         columns = columns or [L.column(key, key.title()) for key in cells]

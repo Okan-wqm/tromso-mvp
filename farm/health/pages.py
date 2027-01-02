@@ -115,7 +115,7 @@ def _batches(parts, floors=()):
         else:
             free.append(line)
     first, *others = [*held, *free]
-    return L.cell(first, sub=[*others, *why, *floors], keep=max(len(held) - 1, 0), chips=chips)
+    return L.cell(first, sub=[*others, *why, *floors], keep=max(len(held) - 1, 0), chips=chips, cut=False)       # its end is its last word
 
 
 def _by(treatment, past=()):

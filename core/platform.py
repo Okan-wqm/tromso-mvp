@@ -7,7 +7,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target, its warning days,
   its order margin and the days an order is to cover (inventory/feed_plan.py);
-- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py);
+- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py), and
+  `ration_ack_factor()`: above how many times the day's ration, of fish with a feeding table;
   `weigh_days()`: when an estimated weight is old enough to say "weigh soon" and "weigh now" (farm/feeding/read.py);
 - `capacity_high_percent()`: above which share of its capacity a unit is nearly full (farm/stock/read.py);
 - `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
@@ -234,6 +235,11 @@ def feed_plan_rules():
 def feeding_ack_percent():
     """Above which share (%) of the fish's biomass, estimated at the start of the day, the day's feed is asked again."""
     return current().feeding_ack_percent
+
+
+def ration_ack_factor():
+    """Above how many times the ration its feeding table gives the fish a day's feed is asked again."""
+    return current().ration_ack_factor
 
 
 def capacity_high_percent():

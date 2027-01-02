@@ -182,7 +182,7 @@ PLATFORM_TABS = [
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days', 'feed_plan_cover_days']),
     ('units', _('Production units'), ['capacity_high_percent']),
-    ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
+    ('feeding', _('Feeding'), ['feeding_ack_percent', 'ration_ack_factor', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
     ('tasks', _('Tasks'), ['task_ahead_days']),
@@ -342,6 +342,10 @@ class PlatformSettingsForm(TabbedForm):
                                      'biomass, estimated at the start of that day, the person recording it has to tick that '
                                      'the amount is right. It catches a kilo typed for a gram; a hatchery that feeds its fry '
                                      'more sets it higher. 1 to 100; 10 until you set another.'),
+            'ration_ack_factor': _('The same is asked when it comes to more than this many times the ration the feeding table gives '
+                                   'the fish that day. Large fish eat under 1 % of their weight a day, so the share above lets '
+                                   'twelve days’ feed through at once. Fish without a feeding table, or on a day it gives no '
+                                   'ration, are asked about by the share above alone. 1.1 to 20; 2 until you set another.'),
             'capacity_high_percent': _('The bar of a unit’s capacity on the monitoring cards has a tick here and turns amber '
                                        'above it: how full the unit is, of the greatest biomass its max density and water '
                                        'volume give. It is said before the unit is over its capacity, which is always above '

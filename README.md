@@ -2513,6 +2513,11 @@ the server's reason on its field:
   fast growers read above 10 % and the box was ticked by habit) in a day (the day's feedings of the target in
   the unit, this one included: two feedings of 6 % are 12 %, audit F-081), the person is asked to confirm,
   and the confirmation is stored on the record (a kilo typed for a gram is caught; fry may be fed more);
+- and above the owner's multiple of the day's ration (twice, `ration_ack_factor`) where the feeding table gives every batch of the target
+  one: 10 % of the weight is twelve to twenty days' feed of large fish, so a 5.9 typed 59 passed. The ration is the whole day's of the
+  fish fed, at the weight and the temperature the meal board reads (`read.day_rations`), said with its temperature; the same box goes on.
+  Without a ration that day (no table, a temperature outside it, a fast), or where the person may not read the table (a confidential
+  trial's), the share of the weight is asked alone;
 - a form sent twice records once; the unit is locked as a stock operation locks it, so a feeding and a
   harvest of one unit take turns.
 
@@ -8461,7 +8466,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1), and how many days from the day it
   arrives an order is to cover (1 to 365, 30: an order a month, well inside the 90 days above, past which no amount can be said).
   `core.platform.feed_plan_rules()` is their one reader.
-- **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), and the days since the last measured
+- **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), the multiple of the day's ration it is asked
+  again above (1.1 to 20, 2: `ration_ack_factor()`; fish with a feeding table), and the days since the last measured
   weight after which the meal board and the cards say "Weigh soon" (1 to 364, 14) and "Weigh now" (up to 365, 28; always after
   "soon", a database check). `core.platform.feeding_ack_percent()` and `weigh_days()` are their one reader.
 - **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a

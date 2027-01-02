@@ -894,18 +894,48 @@ def _threshold(book, found):
             total += share.capped_start_kg
             outside = max(outside, share.outside_days)
             feedings |= share.counted_feedings
-    return Threshold(total, outside, tuple(shares[batch_id] for batch_id in book.weights if batch_id in shares), frozenset(feedings))
+    return Threshold(total, outside, tuple(shares[batch_id] for batch_id in book.weights if batch_id in shares), frozenset(feedings),
+                     frozenset(book.weights))
+
+
+def day_rations(thresholds, day):
+    """{key: DayRation or None} of `thresholds` ({(unit id, target): Threshold} of `day`): the day's whole ration of those very
+    fish at the weight the threshold is read at, by the table and the temperature the meal board reads. None where the table of
+    one of the batches gives none that day (no table, a temperature outside it, a fast), so that no part is taken for the whole;
+    and where the person looking may not read the table (`project`): a question must not tell them of a trial's."""
+    def ration(shares, batches):
+        found = [share for share in shares if share.batch_id in batches]
+        if not batches or {share.batch_id for share in found} != batches or any(share.start.sfr is None for share in found):
+            return None
+        return DayRation(sum((share.capped_start_kg * share.start.sfr.value / HUNDRED for share in found), ZERO),
+                         '; '.join(dict.fromkeys(str(share.start.temperature_said) for share in found)))
+    if not _something_hidden():
+        return {key: ration(each.shares, each.batches) for key, each in thresholds.items()}
+    units = sorted({unit_id for unit_id, _target in thresholds}, key=str)
+    days = project(units, [(unit_id, day) for unit_id in units]).days
+    return {key: ration(days[(key[0], day)].shares if (key[0], day) in days else (), each.batches)
+            for key, each in thresholds.items()}
+
+
+@dataclass(frozen=True)
+class DayRation:
+    """What the feeding table gives the fish fed on a day (`day_rations`): the kilos, and the temperature it is read at, in
+    words."""
+    kg: Decimal
+    at: str
 
 
 @dataclass(frozen=True)
 class Threshold:
     """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), the most feeding days a batch of it was
     fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3), the
-    fish it is of (`shares`: projection.ShareDay), and the ids of the feedings on the days it counts."""
+    fish it is of (`shares`: projection.ShareDay), the ids of the feedings on the days it counts, and the batches fed (`batches`:
+    one that left the unit that day has no share)."""
     biomass_kg: Decimal
     outside_days: int = 0
     shares: tuple = ()
     feedings: frozenset = frozenset()
+    batches: frozenset = frozenset()
 
     @property
     def anchor(self):

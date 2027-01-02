@@ -130,7 +130,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
             # Q-F5 reads the estimate of the day: only once the guard of the record just written has passed (REVIEW-2
             # H1: a feeding dated inside a confidential cell the person may not read, in a unit open today, is refused
             # there, never asked first with the cell's biomass of that day); a round has asked it of its units and day before all else
-            if _high_rate(user, unit, day, target, book, ack, None if held is None else held.biomass_kg[unit.pk, target]):
+            if _high_rate(user, unit, day, target, book, ack, None if held is None else held.limits[unit.pk, target]):
                 saved.high_rate_ack = True
                 saved.save(update_fields=['high_rate_ack'])
             if token is not None:
@@ -183,25 +183,37 @@ def _answered(asked, ack):
         raise refusal
 
 
-def _high_rate(user, unit, day, target, book, ack, biomass_kg=None):
+def _high_rate(user, unit, day, target, book, ack, limits=None):
     """Q-F5: whether the day's feedings of the target in the unit, the one just saved included (the unit is locked, so
     two feedings of one day take turns; audit F-081), are above the platform owner's limit (%) of the biomass estimated at the start
     of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the ration
     (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day); asked when they are and
     the person has not ticked it (`ack`). `book`: the target's fish of the day (fold.Day). The question's count of
-    feeding days fed outside the table is the person's (REVIEW-2 M1 and M2: read.counts_shown). `biomass_kg`: that estimate
-    when the caller read it (a round, for all its rows at once); the question's words are then read only for a day above it."""
+    feeding days fed outside the table is the person's (REVIEW-2 M1 and M2: read.counts_shown).
+
+    Fish whose feeding table gives them a ration that day are asked about at the farm's multiple of it too (core.platform.
+    ration_ack_factor): 10 % of a large fish's weight is twelve to twenty of its days' feed, and a 5.9 typed 59 passed under it.
+    Without a ration the share of the biomass is all there is to go by. `limits`: (the Threshold, the DayRation) when the caller
+    read them (a round, for all its rows at once)."""
     day_kg = FeedingRecord.objects.filter(unit=unit, date=day, target=target).aggregate(total=read.given())['total']
-    limit = platform.feeding_ack_percent()
-    if biomass_kg is not None and 100 * (day_kg or 0) / biomass_kg <= limit:
-        return False
-    threshold = read.threshold_of(unit, day, book)
+    limit, factor = platform.feeding_ack_percent(), platform.ration_ack_factor()
+    threshold, ration = limits if limits is not None else _limits({(unit.pk, target): book}, day)[unit.pk, target]
     biomass_kg = threshold.biomass_kg
     rate = 100 * (day_kg or 0) / biomass_kg
-    if rate <= limit:
+    above = ration is not None and (day_kg or 0) > ration.kg * factor
+    if rate <= limit and not above:
         return False
     if ack:
         return True
+    if above:
+        above = _('%(kilos)s kg fed on %(date)s, this feeding included, is more than %(factor)s times the %(ration)s kg a day the '
+                  'feeding table gives the fish in %(unit)s (%(temperature)s). Check the amount, its decimal point and the unit. If so '
+                  'much was given, stop feeding, take up what is left and measure the oxygen and the ammonia. Tick the box below to '
+                  'record it anyway.') % {
+            'kilos': amount(day_kg), 'date': shown_date(day), 'factor': number(factor, 1), 'ration': amount(ration.kg),
+            'unit': unit.code, 'temperature': ration.at}
+        if rate <= limit:
+            raise ValidationError({'high_rate_ack': above})
     # the estimate's own measured point, never "the last weighing" of fish never weighed (read.anchor_of)
     asked = (_(
         '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg estimated in '
@@ -213,7 +225,19 @@ def _high_rate(user, unit, day, target, book, ack, biomass_kg=None):
         'unit': unit.code, 'date': shown_date(day), 'limit': limit}
     # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of core-fixes-4, L3)
     outside = threshold.outside_said_to(user)
-    raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})
+    asked = f'{asked} {outside}.' if outside else asked
+    raise ValidationError({'high_rate_ack': [above, asked] if above else asked})
+
+
+def _limits(fish, day):
+    """{(unit id, target): (Threshold, DayRation or None)} of `fish` ({(unit id, target): fold.Day of those fish}) on a day: what the
+    question of a high rate is asked against. A walk for each target, whatever the units."""
+    found = {}
+    for target in {target for _unit_id, target in fish}:
+        books = {unit_id: book for (unit_id, of), book in fish.items() if of == target}
+        found.update({(unit_id, target): each for unit_id, each in read.thresholds_of(books, day).items()})
+    rations = read.day_rations(found, day)
+    return {key: (each, rations[key]) for key, each in found.items()}
 
 
 @dataclass(frozen=True)
@@ -233,11 +257,11 @@ class FedRow:
 class Held:
     """What a round does once for all its rows, so that `record_feeding` does it again for none of them: its units and its day,
     and then the rows written, asked of the guard of confidential work (`refuse_withheld`), their fish locked, in the one order,
-    those fish on the day (`books`: fold.Day) and the biomass the question of a high rate is asked of ({(unit id, target): kg}).
+    those fish on the day (`books`: fold.Day) and what the question of a high rate is asked against (`limits`: `_limits`).
     A row written with it stands inside the round's own medicine-withdrawal guard."""
     units: dict
     books: dict
-    biomass_kg: dict
+    limits: dict
 
 
 def feeding_key(token, unit, target):
@@ -295,13 +319,11 @@ def record_feeding_round(user, *, day, rows, time=None, meals=None, token=None, 
             return written
 
         if not any(row.withdrawal_ack or row.feed.feed_type == Feed.Type.MEDICATED for row in rows):
-            books, biomass_kg = read.books_on(ids, day), {}
-            for target in {row.target for row in rows}:
-                fed_to = {row.unit.pk: fish for row in rows if row.target == target
-                          and (fish := books[row.unit.pk].of(target)).has_fish}
-                biomass_kg.update({(unit_id, target): each.biomass_kg for unit_id, each in read.thresholds_of(fed_to, day).items()})
+            books = read.books_on(ids, day)
+            limits = _limits({(row.unit.pk, row.target): fish for row in rows
+                              if (fish := books[row.unit.pk].of(row.target)).has_fish}, day)
             try:
-                return withdrawal.guarded(user, batch_ids, today, lambda: write(Held(units, books, biomass_kg)))
+                return withdrawal.guarded(user, batch_ids, today, lambda: write(Held(units, books, limits)))
             except withdrawal.WithdrawalChanged:            # the feed was made medicated since the page was drawn
                 pass
         return write()

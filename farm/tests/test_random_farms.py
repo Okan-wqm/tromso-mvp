@@ -650,7 +650,8 @@ class RandomFarms:
         found.same(f'whether it asks about the room ({over})', 'over_capacity_ack' in step.asked, bool(over))
 
     def asked_of_the_feed(self, farm, record, asked, found):
-        """Whether the day's feed is asked about: above the limit of the fish's estimate at the start of the day."""
+        """Whether the day's feed is asked about: above the limit of the fish's estimate at the start of the day, or above the
+        farm's multiple of its whole ration where the table gives every batch of them one."""
         books = farm.books([record.date])
         cleaner, target = books.rows.cleaner, record.target
         kilos = sum((meal.kg for meal in books.rows.meals if (meal.unit, meal.day, meal.target) == (record.unit_id, record.date, target)), ZERO)
@@ -659,8 +660,14 @@ class RandomFarms:
         start = {batch: grams for (unit, batch), (_fish, grams, _stay) in books.at_end(record.date - DAY).items()
                  if unit == record.unit_id and (batch in cleaner) == (target == CLEANER)}
         there += sum((grams for batch, grams in start.items() if (record.unit_id, record.date, batch) not in books.figures), ZERO) / 1000
-        found.same(f'whether the feed is asked about ({kilos} kg for {there} kg)', asked,
-                   100 * kilos / there > books.rows.settings.feeding_ack_percent)
+        ate = [figures for (unit, day, batch), figures in books.figures.items()
+               if (unit, day) == (record.unit_id, record.date) and (batch in cleaner) == (target == CLEANER) and figures.given_to]
+        rations = [figures.begun.pct for figures in ate]
+        ration = sum((figures.start[1] * figures.given_to * figures.begun.pct / 100000 for figures in ate), ZERO) if (
+            ate and None not in rations and all((record.unit_id, record.date, batch) in books.figures for batch in start)) else None
+        settings = books.rows.settings
+        found.same(f'whether the feed is asked about ({kilos} kg for {there} kg, a ration of {ration})', asked,
+                   100 * kilos / there > settings.feeding_ack_percent or ration is not None and kilos > ration * settings.ration_ack_factor)
 
 
 class FarmsOne(RandomFarms, TestCase):

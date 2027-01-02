@@ -12,6 +12,8 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
+from core.models import PlatformSettings
+
 from ..feeding import read as feeding_read
 from ..stock import services as stock_services
 from .test_protocols import ProtocolTestCase
@@ -22,6 +24,7 @@ class EstimatedBiomassTests(ProtocolTestCase):
         super().setUp()
         self.assign(self.make_protocol(), unit=self.t1, days_ago=20)
         self.water('13', hours=24 * 21)
+        PlatformSettings.objects.update(ration_ack_factor=20)       # the ration's own question: test_feed_against_ration.py
         for days_ago in range(19, 1, -1):
             self.record(kilos='5', days_ago=days_ago)
 
@@ -83,6 +86,7 @@ class StandInWeekTests(ProtocolTestCase):
         super().setUp()
         self.assign(self.make_protocol(columns=('8', '14'), sfr=(('1.00', '1.00'), ('1.00', '1.00'))), unit=self.t1,
                     days_ago=20)
+        PlatformSettings.objects.update(ration_ack_factor=20)       # the ration's own question: test_feed_against_ration.py
 
     def test_a_week_fed_just_under_the_limit_does_not_raise_the_limit_with_it(self):
         for days_ago in range(7, 0, -1):

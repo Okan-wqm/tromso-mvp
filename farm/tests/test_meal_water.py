@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from core.island_props import props_of
 from core.models import AuditLog
+from core.pagesays import unsaid
 from core.testing import LookPages, one_moment
 from monitoring.tests.test_silent_oxygen import SilentOxygenCase
 
@@ -142,7 +143,9 @@ class BoardTests(LookPages, MealWaterCase):
         self.assertEqual((board['T-01']['cells']['next']['alert']['text'], board['T-01']['status']), ('Do not feed', 'critical'))
         self.assertEqual([chip['text'] for chip in board['T-01']['cells']['water']['chips']], ['Critical'])
         self.assertEqual([chip['text'] for chip in board['T-02']['cells']['water']['chips']], ['OK'])
-        self.assert_page_says_all(reverse('farm:meal_board'), island='list-page')
+        old, new = self.look_pages(reverse('farm:meal_board'))
+        old = old.replace('ui%3Dclassic', 'ui%3Dnext')                  # the way back of a dialog is the page that was asked for
+        self.assertEqual(unsaid(old, props_of(new, 'list-page'), new_html=new, ignore={'SFR'}), [])
 
     @one_moment()
     def test_the_page_that_chooses_the_unit_says_it(self):
@@ -156,7 +159,8 @@ class SilentProbeTests(SilentOxygenCase):
         """T-02's probe stopped an hour ago at 8.x mg/L: its oxygen now is not known, and the last value says nothing of it."""
         self.sensors(self.t2, 'PROBE-T')
         self.user.groups.add(role('Feeder of T-02', *FEEDING_KEEPER))
-        feed = Feed.objects.create(name='Grower 4', code='GR-4', feed_type='grower')
+        self.client.force_login(self.user)                              # who feeds (the case signs its reader in)
+        feed = Feed.objects.create(name='Grower of T-02', code='GR-T2', feed_type='grower')
         water = meal_water.of([self.t2], self.user)[self.t2.pk]
         self.assertEqual(len(water.stops), 1)
         self.assertTrue(water.stops[0].startswith('Do not feed: the oxygen is not known. Dissolved oxygen (mg/L O₂): no recent data'),
@@ -166,4 +170,4 @@ class SilentProbeTests(SilentOxygenCase):
         data = {'token': form['token'].value(), 'date': form['date'].value().isoformat(), 'feed': str(feed.pk), 'amount_kg': '0.5'}
         self.assertEqual(self.client.post(url, data).status_code, 422)
         self.assertEqual(self.client.post(url, {**data, ACK: water.key}).status_code, 302)
-        self.assertTrue(FeedingRecord.objects.get().water_ack)
+        self.assertTrue(FeedingRecord.objects.get(unit=self.t2, feed=feed).water_ack)

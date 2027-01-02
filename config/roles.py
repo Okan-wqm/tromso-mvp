@@ -50,14 +50,15 @@ READY_ROLES = (
         cannot=_('Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or the feeding '
                  'tables. It opens nothing of the people’s shifts and leave, and no regulatory report.')),
     Preset(gettext_noop('Fish keeper'), (
-        *rights('view', 'farm.site farm.tank farm.feed farm.species farm.feedingprotocol alarms.alarm'),
-        *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount'),
+        *rights('view', 'farm.site farm.tank farm.feed farm.species farm.feedingprotocol farm.treatment alarms.alarm'),
+        *rights('view add', 'farm.stockoperation farm.feedingrecord farm.watermeasurement farm.licecount farm.healthevent'),
         *TOGETHER, *OVERSEE),
         can=_('Does the daily round: records deaths, weighings, moves and harvests, feedings, water samples and sea-lice '
-              'counts, does their own tasks, and reads the alarms. Sees the fish in the tanks of confidential experiments, '
-              'never the experiment.'),
-        cannot=_('Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot record a health '
-                 'event or a treatment, plan, or open the store, the setup’s limits, the reports or the people’s shifts and '
+              'counts, and reports what is seen on the fish (gasping, wounds, not feeding). Reads the health events with what '
+              'the vet recommends, the treatments and the alarms, and does their own tasks. Sees the fish in the tanks of '
+              'confidential experiments, never the experiment.'),
+        cannot=_('Cannot take a wrong record back: the site manager does (Void, with the reason). Cannot change a health event '
+                 'or record a treatment, plan, or open the store, the setup’s limits, the reports or the people’s shifts and '
                  'leave.')),
     Preset(gettext_noop('Fish health'), (
         *rights('view', PLACES), *rights('view', LIMITS), *rights('view', FEEDING_TABLES),

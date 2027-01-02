@@ -5392,6 +5392,13 @@ read it is told that a listed disease is suspected or confirmed there, not which
 their own (Regulation (EU) 2016/429), which are not worked out here: Mattilsynet says what applies. `farm/tests/test_listed_disease.py`,
 `experiments/tests/test_listed_disease_sealed.py`.
 
+**What a keeper sees on the fish** (gasping, wounds, not feeding): "Report what you see" in the unit's drawer opens the health event's
+form with the unit, the day, Observation and their own name filled in, for who may record a health event and neither change nor void
+one (the ready role Fish keeper). Until somebody else has written on it, or it has a diagnosis, an assessment or a recommendation, or
+is closed, it is a row of Needs attention ("1 observation to look into") and a sign on the Control centre for whoever may change health
+events (`config/attention.py` `observations`, `farm.health.read.unanswered`). What the vet recommends comes back the same way: in the
+unit's drawer, and as a task (Tasks). Held: `farm/tests/test_vets_word.py`.
+
 **An infectious disease in a unit, and its fish** (`farm/health/followed.py`): every diagnosis of the catalogue but sea lice is an
 infection (`diseases.ASKED_AT_MOVES`), and Mattilsynet writes that fish which are moved shall be clinically healthy, which fish of
 an outbreak of IPN or yersiniosis are not ("Helsebesøk ved mistanke om sykdom", 24.05.2023). While a health event with such a
@@ -5592,6 +5599,13 @@ optionally a due time, and:
   harvest or a delivery (`farm.recording.KINDS`, the same list the unit's own drawer offers its forms from). It is chosen, since
   the category cannot say it (cleaning a probe is Water quality and ends in no sample), and needs a unit under Location (a
   database check). A recurring task gives it to each of its tasks.
+- **what fish health recommends** is a task by itself (`tasks/advice.py`, registered with `farm/health/advice.py`): a health event saved
+  with a recommendation makes one, "Fish health recommends: T-01", with the vet's words, due that day, priority high, for everyone
+  who records on the fish (Create on the stock) and can read Tasks; whoever does it, it is done for all. It is at the event's unit, or at
+  its site when it names several units or none. It follows the event (`Task.health_event`, tasks 0007): other words or other units
+  change the open task; the recommendation taken away, the event closed or voided, cancel it with that reason; done, cancelled or
+  deleted by a person it stays so until something else is recommended. The vet needs no right on the tasks for it. Its drawer links
+  the event for who may read it. Recommendations written before 02.01.2027 get a task when they are next changed.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
 - **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
@@ -8593,14 +8607,17 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   a proposal to choose from and change. The page says in plain words what each is for and what it leaves out, with its
   rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
   admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
-  name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
+  name (in any of the three languages, whatever its letters) is named there and left as it is. When the ready role has rights that
+  role has not (a ready role grows with the program: Fish keeper got the health events and the treatments on 02.01.2027), the page
+  says which, and "Open it with these ticked" opens the role's own form with them ticked (`?with=`): nothing changes until the
+  platform admin saves it. `manage.py ready_roles`
   lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged, and leaves
   the ones there are, in whatever language they are named.
 
   | Ready role | Is for | Leaves out |
   |---|---|---|
   | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
-  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
+  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice, and what is seen on the fish (an observation); reads the health events with what the vet recommends and the treatments; their own tasks | Voiding (the site manager does), changing a health event, recording a treatment, plans, the store, people, reports |
   | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit), and that Mattilsynet was told of an event (Notify); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
   | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
   | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason, and every name on People on site | Deleting, planning shifts, attendance, the fish, accounts and roles |

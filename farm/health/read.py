@@ -270,6 +270,15 @@ def open_events(units):
     return found
 
 
+def unanswered(user):
+    """[HealthEvent] the observations somebody else than `user` reported and nobody has looked into: open, without a diagnosis, an
+    assessment or a recommendation, and last written by whoever reported them; the oldest first."""
+    return list(HealthEvent.objects.filter(
+        Q(updated_by__isnull=True) | Q(updated_by=F('created_by')), kind=HealthEvent.Kind.OBSERVATION, closed_on__isnull=True,
+        diagnosis='', recommendations='', assessed_on__isnull=True).exclude(created_by=user)
+        .select_related('site').prefetch_related('units').order_by('date', 'created_at'))
+
+
 def stopping_movements(site_ids, day):
     """[HealthEvent] of the sites whose fish stay where they are on `day` (LAW-3; dyrehelseforskriften § 9 and § 12): the
     live events of a disease that stops movements (diseases.STOPS_MOVEMENTS), suspected or confirmed on that day or

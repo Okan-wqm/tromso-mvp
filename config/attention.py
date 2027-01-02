@@ -1,6 +1,6 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the health events Mattilsynet has
-not been told of, the units whose deaths are raised, the sites whose daily round is not recorded, the plans whose day passed, the
-courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of today, the
+not been told of, the units whose deaths are raised, the sites whose daily round is not recorded, what was seen on the fish
+and nobody looked into, the plans whose day passed, the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of today, the
 probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms count on. Each is
 read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is none.
 Its words are finished here once, and both looks draw them (templates/_production_overview.html, config/production_props.py): the
@@ -135,6 +135,28 @@ def rounds(user):
     return rows
 
 
+def observations(user):
+    """The sites where somebody reported something seen on the fish and nobody has looked into it: an open observation without a
+    diagnosis, an assessment or a recommendation, last written by whoever reported it (farm.health.read.unanswered). For a person who
+    may write on it, and did not report it."""
+    if not user.has_perm('farm.change_healthevent'):
+        return []
+    rows, sites = [], {}
+    for event in health_read.unanswered(user):
+        sites.setdefault(event.site, []).append(event)
+    count = sum(map(len, sites.values()))
+    head = ngettext('%(count)s observation to look into', '%(count)s observations to look into', count) % {'count': count}
+    for site, events in sites.items():
+        named = [' '.join(filter(None, (', '.join(unit.code for unit in event.units.all()) or str(words.WHOLE_SITE), shown_date(event.date),
+                                        f"({', '.join(map(str, event.sign_labels()))})" if event.signs else ''))) for event in events]
+        rows.append(Ask('observation', f'observation-{site.pk}', 'stethoscope', _('Observation'), site.name, _(
+            '%(events)s. Look into it: write what it is or what to do, or close it.') % {'events': _named(named[:LISTED], len(named))},
+            reverse('farm:healthevent_edit', args=[events[0].pk]) if len(events) == 1 else
+            f"{reverse('farm:healthevent_list')}?{urlencode({'site': site.pk, 'kind': 'observation', 'state': 'open'})}",
+            _('Health event') if len(events) == 1 else _('Health events'), head, page=reverse('farm:healthevent_list')))
+    return rows
+
+
 def plans(user):
     """The harvests and transports planned for a day that has passed (farm.harvest.read.overdue_plans)."""
     if not ui.may_open(user, 'farm:handlingplanitem_list'):
@@ -230,7 +252,8 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*to_notify(user), *deaths(user), *rounds(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*to_notify(user), *deaths(user), *rounds(user), *observations(user), *shifts(user), *_temperatures(user, holds, here),
+            *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

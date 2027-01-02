@@ -122,17 +122,19 @@ def health(user):
 def _health_events(user):
     if not user.has_perm('farm.view_healthevent'):
         return None
+    from config import attention
     from farm.health import controls, notices
     url, waiting = reverse('farm:healthevent_list'), notices.waiting()
     listed = sum(event.notifiable for event in waiting)
-    return _counted([
+    return _joined(_counted([
         (CRITICAL, listed, lambda n: ngettext(
             '%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of', n), url),
         (CRITICAL, len(waiting) - listed, lambda n: ngettext(
             '%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
             '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', n), url),
         (WARNING, len(controls.behind()), lambda n: ngettext(
-            '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)])
+            '%(count)s site behind on its health controls', '%(count)s sites behind on their health controls', n), url)]),
+        _asked(attention.observations(user)))
 
 
 def _courses(user):

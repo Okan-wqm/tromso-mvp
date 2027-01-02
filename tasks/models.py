@@ -377,6 +377,9 @@ class Task(AtPlace, AuditedModel):
                                        verbose_name=_('Assignees'))
     series = models.ForeignKey(TaskSeries, null=True, blank=True, on_delete=models.DO_NOTHING, related_name='tasks',
                                verbose_name=_('Recurring task'))
+    # The health event whose recommendation this task is (tasks/advice.py, which writes it alone).
+    health_event = models.ForeignKey('farm.HealthEvent', null=True, blank=True, on_delete=models.DO_NOTHING, related_name='tasks',
+                                     editable=False, verbose_name=_('Health event'))
     # The day of the recurring task's rule this task is (it may be moved to another due date since).
     occurrence_date = models.DateField(_('Planned for'), null=True, blank=True, editable=False)
     # When a person first edited it, saved its checklist or worked on it; None: only its recurring task's plan (`planned`).

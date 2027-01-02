@@ -20,7 +20,8 @@ from .models import AccountMail, AuditLog, PlatformSettings
 
 class ReadyRolesView(ResourceView):
     """The ready roles (core.roles) in words, each a way into the new-role form filled in with it: nothing is made here. One
-    whose name a role has already is not offered again; that role is named."""
+    whose name a role has already is not offered again; that role is named, with the rights the ready role has and it has not (the
+    program gives a ready role more as it grows, and never writes over a farm's own), and a way into its form with them ticked."""
     action = 'add'
 
     def get(self, request):
@@ -28,7 +29,10 @@ class ReadyRolesView(ResourceView):
         return render_page(request, 'core/role_ready.html', self.context(
             heading=gettext('Ready roles'), left_out=[str(area.label) for area in roles.left_out()],
             ready=[{'preset': preset, 'name': preset.name_in(get_language()), 'taken': taken.get(preset.key),
-                    'start_url': f'{self.url("create")}?{urlencode({RoleResource.READY: preset.key})}'}
+                    'start_url': f'{self.url("create")}?{urlencode({RoleResource.READY: preset.key})}',
+                    'more': roles.more(preset, taken.get(preset.key)),
+                    'more_url': f'{self.url("edit", taken[preset.key].pk)}?{urlencode({RoleResource.ADDED: preset.key})}'
+                    if preset.key in taken else ''}
                    for preset in roles.ready()]))
 
 
@@ -44,6 +48,7 @@ class RoleOpensView(ResourceView):
 
 class RoleResource(Resource):
     READY = 'ready'          # ?ready=fish-health on the new-role form: filled in with that ready role
+    ADDED = 'with'           # ?with=fish-health on a role's own form: what that ready role has more is ticked too
     model = Group
     form_class = RoleForm
     name, plural = _('role'), _('roles')
@@ -66,7 +71,15 @@ class RoleResource(Resource):
     @classmethod
     def form(cls, request, *args, **kwargs):
         """The new-role page opened from a ready role is filled in with its name and rights: a form like any other from there,
-        changed and saved, or left, by the platform admin."""
+        changed and saved, or left, by the platform admin; so is a role's own form opened with what its ready role has more."""
+        role = kwargs.get('instance')
+        added = roles.ready_role(request.GET.get(cls.ADDED)) if request.method == 'GET' and role is not None else None
+        if added is not None:
+            form = super().form(request, *args, **kwargs)
+            form.initial['permissions'] = [*role.permissions.all(), *map(roles.permission, roles.missing(added, role))]
+            form.fields['permissions'].help_text = _('The rights of the ready role %(name)s that this role does not have are ticked '
+                                                     'too: nothing is changed until you save.') % {'name': added.name_in(get_language())}
+            return form
         preset = roles.ready_role(request.GET.get(cls.READY)) if request.method == 'GET' and not args and not kwargs else None
         if preset is None:
             return super().form(request, *args, **kwargs)

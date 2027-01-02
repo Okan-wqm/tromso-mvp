@@ -43,7 +43,7 @@ from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
+from farm.health import advice, arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
@@ -734,6 +734,7 @@ def void_event(user, event, reason):
                 '%(count)d records name this event (mortality, cull or treatment): void them first.',
                 seen) % {'count': seen}})
         voided(user, event, reason, [event.site], event_label(event))
+        advice.given(user, event)
         return event
 
 

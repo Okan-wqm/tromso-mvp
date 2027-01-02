@@ -60,6 +60,17 @@ def taken(presets=None):
     return {key: there[name] for key, names in named.items() for name in names if name in there}
 
 
+def missing(preset, role):
+    """The rights of a ready role that `role` does not have, in the ready role's order."""
+    held = {access.perm_name(permission) for permission in role.permissions.select_related('content_type')}
+    return [right for right in preset.permissions if right not in held]
+
+
+def more(preset, role):
+    """`missing` in words, as the list of roles says a role's rights ('' without a role, or when it has them all)."""
+    return access.summary_of(missing(preset, role)) if role is not None else ''
+
+
 def left_out():
     """The areas no ready role opens (config.roles.LEFT_OUT), by the names the matrix gives them: said where the ready roles
     are chosen, so nobody takes a missing right for a granted one."""

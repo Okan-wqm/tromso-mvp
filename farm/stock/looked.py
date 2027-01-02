@@ -19,6 +19,7 @@ from core.templatetags.dates import site_clock
 
 from ..models import StockMovement, Tank, UnitRound
 from ..models.site import zone_of
+from ..templatetags.stock import fish
 from . import read, unusual
 from .dates import check_date, earliest_today, local_today, shown_date, sites_of
 
@@ -105,11 +106,13 @@ def rounds(units, first, last):
         unit__in=[unit.pk for unit in units], date__gte=first, date__lte=last).select_related('created_by', 'unit__production_department__site')}
 
 
-def said(row):
-    """"looked, none dead · ola 07:40", with the date when it was entered on another day."""
+def said(row, dead=0):
+    """"looked, none dead · ola 07:40", with the date when it was entered on another day; `dead`: the fish recorded dead there the
+    same day, at another look."""
     at = site_clock(row.created_at, row.unit.production_department.site)
-    return _('looked, none dead · %(name)s %(moment)s') % {
+    none = _('looked, none dead · %(name)s %(moment)s') % {
         'name': recorder(row.created_by), 'moment': formats.date_format(at, 'TIME_FORMAT' if at.date() == row.date else 'DATETIME_FORMAT')}
+    return none if not dead else _('%(round)s; at another look the same day: %(fish)s dead') % {'round': none, 'fish': fish(dead)}
 
 
 def _fish(unit_ids, day):

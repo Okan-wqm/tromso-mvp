@@ -320,7 +320,8 @@ def _looked_today(unit):
     whether nobody is known to have looked, and whether the hour for it has passed."""
     today = services.local_today(unit)
     row = looked.rounds([unit], today, today).get((unit.pk, today))
-    return {'drawer_round': row, 'drawer_round_said': looked.said(row) if row is not None else '',
+    dead = -sum(line.count_delta for lines in read.deaths_on([unit.pk], today).values() for line in lines) if row is not None else 0
+    return {'drawer_round': row, 'drawer_round_said': looked.said(row, dead) if row is not None else '',
             'drawer_unseen': bool(looked.missing([unit], early=True)), 'drawer_unseen_late': bool(looked.missing([unit]))}
 
 

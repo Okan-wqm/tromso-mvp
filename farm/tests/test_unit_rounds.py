@@ -243,6 +243,9 @@ class MissingTests(LookedCase):
         self.assertContains(drawer(), 'Nobody is recorded as having looked for dead fish in this unit today')
         looked.record_none_dead(self.user, [self.t1], self.today)
         self.assertContains(drawer(), 'looked, none dead · ali')
+        [share] = read.stock_of([self.t1])[self.t1.pk].shares
+        services.record_mortality(self.user, unit=self.t1, batch=share.batch, day=self.today, count=2, cause='unknown')
+        self.assertContains(drawer(), '; at another look the same day: 2 dead')
 
     def test_the_hour_is_on_the_platforms_settings(self):
         self.client.force_login(self.admin)

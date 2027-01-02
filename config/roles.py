@@ -41,12 +41,13 @@ READY_ROLES = (
                                    'farm.healthevent inventory.inventoryoperation'),
         *rights('view add change', 'farm.handlingplanitem farm.productionplan'),
         *rights('change', 'alarms.alarm'), *rights('add change', 'tasks.task'),
+        'reports.notify_report',
         *TOGETHER, *OVERSEE),
         can=_('Runs the farm from day to day: records what happens to the fish, feedings, water samples, sea-lice counts, '
               'health events and the store’s movements, and takes a wrong one back, whoever typed it (Void, with the '
-              'reason; it is logged). Plans harvests and production, gives out tasks and acknowledges alarms. Reads the '
-              'setup, the limits, the treatments and the library. Sees the fish in the tanks of confidential experiments, '
-              'never the experiment.'),
+              'reason; it is logged). Records that Mattilsynet was told of a health event. Plans harvests and production, '
+              'gives out tasks and acknowledges alarms. Reads the setup, the limits, the treatments and the library. Sees the fish in '
+              'the tanks of confidential experiments, never the experiment.'),
         cannot=_('Cannot record or void a treatment, delete a plan or a task, or change the setup, the limits or the feeding '
                  'tables. It opens nothing of the people’s shifts and leave, and no regulatory report.')),
     Preset(gettext_noop('Fish keeper'), (
@@ -113,7 +114,7 @@ READY_ROLES = (
 # neither here nor in a ready role fails core.tests_ready_roles: whoever adds an area decides.
 LEFT_OUT = (
     # What the authority is told: Read alone shows figures of every tank, confidential ones too (Area.note). Of the reports
-    # themselves Fish health has Notify alone, which opens none of them (reports/notice.py).
+    # themselves Fish health and Site manager have Notify alone, which opens none of them (reports/notice.py).
     'reports.OpenQuestion', 'reports.LossCategory', 'reports.LossPlacement',
     # Where live values come from, and how a card is drawn: set up once, by who knows the plant.
     'sensors.Connection', 'sensors.PayloadFormat', 'sensors.Device', 'sensors.Channel', 'sensors.Binding',

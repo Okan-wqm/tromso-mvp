@@ -111,6 +111,15 @@ class VetTests(ToldCase):
         self.assertEqual(self.client.post(self.url, self.data()).status_code, 302)
         self.assertEqual((Report.objects.get().kind, notices.waiting()), ('welfare', []))
 
+    def test_the_site_manager_files_it_too(self):
+        """Where the vet is not at the site, who suspects it there can be its manager."""
+        roles.create([roles.ready_role('site-manager')])
+        manager = self.person('manager', group=Group.objects.get(name='Site manager'))
+        self.assertEqual(attention.to_notify(manager)[0].url, self.url)
+        self.client.force_login(manager)
+        self.assertEqual(self.client.post(self.url, self.data()).status_code, 302)
+        self.assertEqual((Report.objects.get().submitted_by, notices.waiting()), (manager, []))
+
     def test_who_has_not_the_right_gets_no_page(self):
         for person in (self.keeper, self.person('reader', 'view_healthevent')):
             self.client.force_login(person)

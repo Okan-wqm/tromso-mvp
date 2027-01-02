@@ -48,12 +48,12 @@ class StockDialogTests(EmptiedUnitTestCase):
         line = StockMovement.objects.get(kind='harvest')
         self.assertEqual(abs(stock_read.moved_grams({self.batch.pk})[line.id]), Decimal(250000))   # 2,000 at 125 g
         url = reverse('farm:stock_weighing', args=[self.t1.pk])
-        response = self.client.post(url, self.data(sample_count='', sample_weight_kg='', avg_weight_g='150'))
+        response = self.client.post(url, self.data(sample_count='', sample_weight_kg='', avg_weight_g='135'))
         self.assertEqual(response.status_code, 302)
         weighed = StockMovement.objects.get(kind='weighing')
         self.assertEqual((weighed.operation.date, weighed.avg_weight_g, weighed.unit, weighed.batch),
-                         (self.day(5), Decimal('150'), self.t1, self.batch))
-        self.assertEqual(abs(stock_read.moved_grams({self.batch.pk})[line.id]), Decimal(300000))   # 2,000 at 150 g
+                         (self.day(5), Decimal('135'), self.t1, self.batch))
+        self.assertEqual(abs(stock_read.moved_grams({self.batch.pk})[line.id]), Decimal(270000))   # 2,000 at 135 g
         self.assertStockAddsUp()
 
     def test_a_mortality_the_harvest_would_be_short_of_is_refused_naming_the_harvest(self):

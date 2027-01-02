@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from core.models import AuditLog
+from farm import withdrawal_gate
 
 from ..models import Medicine, StockOperation
 from ..stock import said, services
@@ -47,7 +48,7 @@ class CullMethodTests(StockTestCase):
         self.assertEqual(self.facts(cull), [f'Overdose of an anaesthetic · {self.drug} · killed by The boat crew'])
         entry = AuditLog.objects.get(entity_type='stock operation', entity_id=str(cull.pk))
         self.assertEqual((entry.changes['How they were killed'][1], entry.changes['Killed by'][1], entry.severity),
-                         ('Overdose of an anaesthetic', 'The boat crew', AuditLog.Severity.NORMAL))
+                         ({'msgid': 'Overdose of an anaesthetic'}, 'The boat crew', AuditLog.Severity.NORMAL))
         for look in ('classic', 'next'):
             page = self.client.get(reverse('farm:stock_records'), {'ui': look})
             self.assertContains(page, 'Overdose of an anaesthetic')
@@ -92,5 +93,6 @@ class CullMethodTests(StockTestCase):
         cull = services.record_cull(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=5, reason='sick', method='blow')
         for operation, fields in ((dead, {'cull_method': 'blow'}), (dead, {'culled_by': 'x'}), (cull, {'cull_method': 'magic'}),
                                   (cull, {'cull_medicine': self.drug})):
-            with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
+            with (self.subTest(fields=fields), withdrawal_gate.opened('test: the constraints alone'), self.assertRaises(IntegrityError),
+                  transaction.atomic()):
                 StockOperation.objects.filter(pk=operation.pk).update(**fields)

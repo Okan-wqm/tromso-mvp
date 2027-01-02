@@ -16,7 +16,7 @@ from farm import withdrawal_gate
 
 from ..models import StockOperation
 from ..stock import read, services, unusual
-from .helpers import make_facility, role
+from .helpers import make_facility, no_rise_judged, role
 from .test_stock import StockTestCase, make_unit
 
 D = Decimal
@@ -39,6 +39,7 @@ def shape(operation):
 class EnteredAgainCase(StockTestCase):
     def setUp(self):
         super().setUp()
+        no_rise_judged()
         self.batch = self.stock(count=1000, weight='100', days_ago=10)
 
     def average(self, unit):
@@ -196,14 +197,14 @@ class EnterAgainPageTests(EnteredAgainCase):
         records = {
             'mortality': lambda: services.record_mortality(self.user, **on, count=7, cause='handling',
                                                            measured_weight_kg=D('0.6'), notes='By the inlet'),
-            'cull': lambda: services.record_cull(self.user, **on, count=8, reason='injured', notes='Fin rot'),
-            'weighing': lambda: services.record_weighing(self.user, **on, sample_count=30, sample_weight_kg=D('3.3')),
-            'weighing by average': lambda: services.record_weighing(self.user, **on, avg_weight_g=D('110.5')),
+            'cull': lambda: services.record_cull(self.user, **on, count=8, reason='injured', notes='Fin rot', method='blow'),
+            'weighing': lambda: services.record_weighing(self.user, **on, sample_count=30, sample_weight_kg=D('3.2')),
+            'weighing by average': lambda: services.record_weighing(self.user, **on, avg_weight_g=D('105.5')),
             'transfer': lambda: services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(2),
                                                          legs=[(t3, 100), (t4, 200)], reason='density', notes='Split'),
             'grading': lambda: services.record_grading(
                 self.user, source=self.t1, batch=self.batch, day=self.day(2),
-                outputs=[(t3, 300, D('130.25'), 'Large'), (t4, 100, D(90), 'Small')], remainder_avg_weight_g=D(105)),
+                outputs=[(t3, 300, D('130.25'), 'Large'), (t4, 100, D(90), 'Small')], remainder_avg_weight_g=D(98)),
             'harvest': lambda: services.record_harvest(
                 self.user, **on, count=990, measured_weight_kg=D('98.5'), facility=make_facility(), transport=self.supplier,
                 vessel='MS Test', everything=True, purpose='food'),

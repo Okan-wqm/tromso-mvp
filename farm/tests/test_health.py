@@ -40,8 +40,8 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
-    role, rows_data,
+    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal,
+    no_rise_judged, point_of, role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
@@ -1414,6 +1414,7 @@ class HealthEventPageTests(HealthTestCase):
         self.assertEqual(list(response.context['form'].fields['units'].queryset), [self.p1])
 
     def test_deaths_recorded_under_an_event_are_counted_and_hold_its_void(self):
+        no_rise_judged()
         event = HealthEvent.objects.create(site=self.bergen, date=self.day(3), kind='mortality')
         response = self.client.post(reverse('farm:stock_mortality', args=[self.t1.pk]), {
             'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.day(1).isoformat(), 'count': '40',

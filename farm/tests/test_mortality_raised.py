@@ -183,10 +183,13 @@ class SaidTests(RaisedCase):
                 self.assertContains(page, '630 of the 50,000 fish dead on')
                 body = page.content.decode()
                 self.assertLess(body.index('630 of the 50,000 fish dead on'), body.index('TM-') if 'TM-' in body else len(body))
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('home'), {'ui': look}), 'Critical mortality')      # the company's page opens with it
         found = company_overview(self.admin)
         tile = overview_props(self.admin, found=found)['today']['tiles'][0]
         self.assertEqual((tile['label'], tile['figure'], tile['status'], tile['sub2']), ('Critical mortality', '2', 'critical', 'T-02'))
         self.assertIn('T-01: 30 of the 1,000 fish dead on', tile['sub'])
+        self.assertRegex(str(overview_props(self.admin, found=found)['today']['how']), r'Critical mortality: Production units · \d\d:\d\d')
 
     def test_a_warning_is_a_sign_of_its_own_colour(self):
         self.die(30)

@@ -6546,7 +6546,10 @@ is asked at every filing, with the answer beside it, until the report is changed
 the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
 owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report
 warns when the site held more than its permits allow (LAW-8: the month's end, the highest day from January 2027 on;
-`farm/stock/permitted.py`) or when that figure is not entered on the site, and files nothing of it; its harvest weights are the round kilos weighed at
+`farm/stock/permitted.py`; at the estimate, as density and the site's own card read it, also where the weighing is what is filed) or when
+that figure is not entered on the site, and files nothing of it; where fish weighed within the month's last 30 days (D-7) have been fed since,
+it says the kilos filed and what they weigh at the estimate, and that the regulation leaves open which is to be filed (§ 4 no. 8: "den til
+enhver tid stående mengde av levende fisk"; question T6, which the filing then asks about); its harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per

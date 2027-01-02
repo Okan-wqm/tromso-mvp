@@ -110,7 +110,7 @@ class SaysTests(FrozenClock, SimpleTestCase):
             names = [gettext(each) for each in ANEW['The withdrawal is the product’s, as its SPC']]
         self.assertFalse(said.startswith('The withdrawal'), 'the catalogue has it in Turkish')
         self.assertEqual(unsaid(f'<main><p>{said}</p></main>', names), [])
-        self.assertEqual(len(unsaid(f'<main><p>{said}</p></main>', names[1:])), 1)
+        self.assertEqual(len(unsaid(f'<main><p>{said}</p></main>', names[:-1])), 1)          # (the first name stands in the last, in Turkish)
 
     def test_a_figures_unit_said_beside_its_box_is_carried_by_the_label_that_ends_with_it_and_by_no_other(self):
         page = '<main><label>pH <span>(m)</span></label><input name="box"></main>'

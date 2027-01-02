@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %} A page's actions in its head, right of the title and on a phone on the row under it, on every page the same (rule R2).
+   `head` (any view's context; app_base.html draws it by itself): `main`, the page's one main action {href, label, icon ("plus"
+   without one), modal}, and `others`, the actions beside it, as ui/_menu.html takes them ({href or post, label, icon, danger,
+   fields}): up to two as plain buttons, more behind one button "More" with their words. Nothing of it is printed. {% endcomment %}
+{% if head.main or head.others %}<div class="ui-head-actions ui-screen-only">
+  {% if head.others|length > 2 %}{% trans "More" as more %}{% include "ui/_menu.html" with id="head-more" label=more items=head.others %}{% else %}{% for item in head.others %}{% include "ui/_head_action.html" %}{% endfor %}{% endif %}
+  {% with item=head.main %}{% if item %}<a class="ui-btn" data-variant="primary" href="{{ item.href }}"{% if item.modal %} data-modal{% endif %}>{% include "icons/_icon.html" with name=item.icon|default:"plus" %}{{ item.label }}</a>{% endif %}{% endwith %}
+</div>{% endif %}

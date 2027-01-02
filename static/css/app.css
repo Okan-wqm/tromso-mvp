@@ -107,7 +107,8 @@
 }
 .rail-link[aria-current="page"] .icon { opacity: 1; }
 
-.rail-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* a long name takes a second line, never cut: two names may begin with the same words */
+.rail-label { min-width: 0; padding: 4px 0; line-height: 1.2; overflow-wrap: anywhere; }
 
 /* A number beside a menu entry (core.navigation.Badge: the unread messages, the pending leave); nothing when it is 0.
    In the collapsed rail it sits on the icon's corner. The panel switcher shows a panel's total. */
@@ -295,6 +296,8 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-hair);
 }
+.menu-language-here { display: none; }
+@media (max-width: 1023px) { [data-ui="next"] .menu-language-here { display: flex; } }
 .menu-language > span { color: var(--text-2); font-size: var(--fs-small); font-weight: 600; }
 /* The user menu's theme segment wraps within the menu: its six themes in one row were wider than the menu (300 px at
    most), so the row ran past the window's edge and the page scrolled sideways whenever the menu was open, at any width
@@ -374,6 +377,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 
 /* Messages after a save or a delete */
 .flash-list { display: grid; gap: var(--space-2); max-width: 52rem; margin-bottom: var(--space-4); }
+.flash-list[hidden] { display: none; }
 .flash {
   margin: 0;
   padding: var(--space-3) var(--space-4);
@@ -523,15 +527,57 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-nav="collapsed"] .workspace-single { display: none; }
 @media (max-width: 1023px) { [data-nav="collapsed"] .workspace-single { display: flex; } }
 
-/* Setup, folded last (core.navigation.Section collapsed; frontend/collapse.ts keeps it as the person left it) */
+/* The menu's parts fold and stay as the person left them (core/navigation.py rail, frontend/collapse.ts). Folded, a part shows
+   what its lines count together. */
 .rail-collapse > summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; list-style: none; border-radius: var(--radius-control); }
 .rail-collapse > summary::-webkit-details-marker { display: none; }
-.rail-collapse > summary::after { content: ""; width: 8px; height: 8px; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.rail-collapse > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .7; transform: rotate(45deg) translateY(-2px); }
 .rail-collapse[open] > summary::after { transform: rotate(225deg) translateY(-2px); }
 .rail-collapse > summary:hover { color: var(--on-rail-strong); }
-[data-nav="collapsed"] .rail-collapse > summary { display: block; cursor: pointer; }
-[data-nav="collapsed"] .rail-collapse > summary::after { display: none; }
-@media (prefers-reduced-motion: reduce) { .rail-collapse > summary::after { transition: none; } }
+.rail-collapse > summary:hover::after { opacity: 1; }
+.rail-collapse > summary:has(.rail-badge)::after { margin-left: 0; }
+.rail-collapse[open] > summary > .rail-badge { display: none; }
+.rail-collapse[open] > summary::after { margin-left: auto; }
+/* a line of its own after a part (Messages after Harvest) is not one of that part's lines */
+.rail-nav > .rail-collapse + .rail-link { margin-top: 17px; }
+.rail-nav > .rail-collapse + .rail-link::after { content: ""; position: absolute; inset: -9px 0 auto; border-top: 1px solid var(--rail-line); }
+/* in the narrow menu a part's heading is its arrow alone, its name in the title */
+[data-nav="collapsed"] .rail-collapse > summary { justify-content: center; height: 24px; margin: var(--space-1) var(--space-2); background: none; border-top: 1px solid var(--rail-line); color: var(--text-on-rail); }
+[data-nav="collapsed"] .rail-collapse > summary > .rail-section-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[data-nav="collapsed"] .rail-collapse > summary::after { margin: 0; }
+
+/* The menu's search (frontend/menufind.ts): a box over the lines; what is found stands in their place, each with where it is. */
+.rail-find { position: relative; flex: none; display: block; padding: 0 var(--space-3) var(--space-2); }
+.rail-find[hidden], .rail-found[hidden], .rail-nav[hidden] { display: none; }
+.rail-find-open { display: none; }
+.rail-find-box { display: flex; align-items: center; gap: var(--space-2); min-height: 38px; padding: 0 var(--space-3); border: 1px solid var(--rail-line); background: var(--rail-hover); color: var(--text-on-rail); }
+.rail-find-box:focus-within { border-color: var(--on-rail-strong); color: var(--on-rail-strong); box-shadow: var(--ring-focus-rail); }
+.rail-find-box > .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); }
+.rail-find-box > input { flex: 1; width: 100%; min-width: 0; height: 36px; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-small); box-shadow: none; outline: 0; }
+.rail-find-box > input::placeholder { color: inherit; opacity: .8; }
+.rail-find-box > input::-webkit-search-cancel-button { filter: invert(1); }
+.rail-find-box > kbd { flex: none; color: inherit; font: inherit; font-size: var(--fs-caption); opacity: .7; white-space: nowrap; }
+.rail .rail-find-box > input:focus-visible { box-shadow: none; }             /* the box round it has the ring */
+.rail-find-box:focus-within > kbd { display: none; }
+.rail-found { flex: 1; overflow-y: auto; padding: 0 var(--space-3) var(--space-5); }
+.rail-found-line { display: block; min-height: 44px; margin-top: 2px; padding: 6px var(--space-3); color: var(--on-rail-strong); font-size: var(--fs-body); line-height: 1.25; text-decoration: none; }
+.rail-found-line > small { display: block; margin-top: 2px; color: var(--text-on-rail); font-size: var(--fs-caption); }
+.rail-found-line:is(:hover, :focus-visible), .rail-found-line:first-child { background: var(--rail-hover); }
+.rail-found-note { margin: var(--space-2) 0 0; padding: 0 var(--space-3); color: var(--text-on-rail); font-size: var(--fs-small); }
+@media (min-width: 1024px) {
+  [data-nav="collapsed"] .rail-find-box { display: none; }
+  [data-nav="collapsed"] .rail-find-open { display: flex; align-items: center; justify-content: center; width: 48px; height: 40px; margin: 0 auto; border: 1px solid var(--rail-line); background: none; color: var(--text-on-rail); cursor: pointer; }
+  [data-nav="collapsed"] .rail-find-open:hover { background: var(--rail-hover); color: var(--on-rail-strong); }
+  /* the narrow menu opened while somebody searches lies over the page, which does not move */
+  [data-nav-finding] .rail { z-index: var(--z-menu); margin-right: calc(var(--rail-w-compact) - var(--rail-w)); box-shadow: var(--shadow-overlay); }
+}
+@media (max-width: 1023px) {
+  .rail-find-box { min-height: 48px; }
+  .rail-find-box > input { height: 46px; font-size: var(--fs-body-coarse); }          /* 16 px: a phone does not zoom into the box */
+  .rail-find-box > kbd { display: none; }
+  .rail-found-line { min-height: 48px; }
+  .rail-collapse > summary { min-height: 48px; }
+}
 
 /* The collapsed rail says a link's name beside it on hover and on focus (README: icons, label on focus). Fixed, so the
    rail's scrolling list does not cut it; with no top of its own it stays level with its link. */
@@ -578,7 +624,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .rail-toggle { width: 36px; height: 36px; border-color: transparent; color: var(--text-on-rail); }
 [data-ui="next"] .ui-panel-switch { min-height: var(--control-h); margin: var(--space-2) var(--space-3); font-family: var(--font-display); font-size: var(--fs-tab); letter-spacing: .02em; }
 [data-ui="next"] .rail-nav { padding: var(--space-1) var(--space-3) var(--space-5); }
-[data-ui="next"] .rail-section { margin: 20px 0 var(--space-1); padding: var(--space-3) var(--space-3) 0; font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; letter-spacing: .04em; }
+[data-ui="next"] .rail-section { min-height: 36px; margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3); font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; letter-spacing: .04em; }
 [data-ui="next"] .rail-group { font-size: var(--fs-head); letter-spacing: .04em; }
 [data-ui="next"] .rail-link { min-height: calc(var(--h) - 2px); margin-top: 1px; font-size: var(--fs-body); font-weight: 400; }
 [data-ui="next"] .rail-link + .rail-link { margin-top: 1px; }
@@ -590,68 +636,108 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .menu-head { font-size: var(--fs-head); letter-spacing: .04em; }
 [data-ui="next"] .workspace-menu .menu-item { font-family: var(--font-display); font-size: var(--fs-body); font-weight: 600; }
 
-[data-ui="next"] .ui-topbar { min-height: var(--topbar-h); height: auto; padding: 0 var(--edge); }
+[data-ui="next"] .ui-topbar { min-height: var(--topbar-h); height: auto; padding: 0 var(--edge); gap: var(--space-3); }
+[data-ui="next"] .ui-crumbs { flex: 1 1 0; min-width: 2.5em; }
 [data-ui="next"] .ui-crumbs .eyebrow { color: var(--text-3); font-size: var(--fs-small); }
-[data-ui="next"] .ui-crumb-here { color: var(--text-2); }
-/* the status strip: the open alarms (filled critical when one is critical), the people on site, the company's clock */
-.ui-strip { display: none; }
-/* (it gives way before the language and the person: the alarms item wraps onto a second line rather than push them
-   past the window, and no word of it is cut) */
-[data-ui="next"] .ui-strip { display: flex; flex: 0 1 auto; min-width: 0; align-items: stretch; min-height: 36px; border: 1px solid var(--line-hair); }
-[data-ui="next"] .ui-strip-item[data-strip="alarms"] { min-width: 10em; white-space: normal; line-height: 1.15; }
-[data-ui="next"] .ui-strip-item {
-  display: flex; align-items: center; gap: 6px; padding: 0 var(--space-3);
-  color: var(--text-2); font-size: var(--fs-small); white-space: nowrap; text-decoration: none;
+/* the way to the page on one line (templates/core/_way.html). Without room for all of it the menu line takes a line of its own, and
+   only the last line is seen: the panel and the group are whole or not there, never a letter each */
+.ui-way { display: flex; flex-wrap: wrap; align-content: flex-end; gap: 0 .35em; min-width: 0; height: 48px; line-height: 48px; }
+.ui-crumbs > .ui-way { flex: 1; }
+.ui-way-to { display: flex; flex: none; gap: .35em; white-space: nowrap; }
+.ui-way-here { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+a.ui-way-here { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
+/* The line of state (core/ui.py strip): whether the alarms are checked and sent, what needs a look, who is on site, the clock. One
+   line on every width, never two: the trail beside it gives way first, then the clock and the people, then the words of what is
+   not critical. One thing is filled red, the worst, which stands first; a second critical one beside it is red on its tint.
+   On a phone it is a line of its own under the bar, and the part of the bar that stays when the page is scrolled. */
+.ui-strip { display: flex; flex: 0 1 auto; align-items: stretch; min-width: 0; min-height: 36px; margin-left: auto; border: 1px solid var(--line-hair); }
+.ui-strip + * { margin-left: 0; }
+.ui-strip > * + * { border-left: 1px solid var(--line-hair); }
+.ui-strip-item {
+  display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; padding: 0 10px;
+  color: var(--text-2); font-size: var(--fs-small); line-height: 1.15; white-space: nowrap; text-decoration: none;
 }
-[data-ui="next"] .ui-strip > * + * { border-left: 1px solid var(--line-hair); }
-/* the polled strip (frontend/poll.ts sets data-poll-state, stale after one failed answer): never read (unread), no recent
-   answer (stale) or no longer allowed (gone) is said in words first, never left as "Reading the alarms…" or as an old
-   count without a word; an alarms item never read is not shown */
-[data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"])::before {
-  content: attr(data-unread-text); display: flex; flex: 0 1 auto; align-items: center; min-width: 11em; padding: 0 var(--space-3);
-  background: var(--warn-tint); color: var(--warn-text); font-size: var(--fs-small); font-weight: 600; line-height: 1.15;
+.ui-strip-item:is([data-strip="watch"], [data-strip="alarms"]) { color: var(--text-1); font-family: var(--font-display); font-size: var(--fs-cell); font-weight: 600; letter-spacing: .01em; }
+.ui-strip-item > .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); stroke-width: 1.75; }
+.ui-strip-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the open alarms and the critical units are never cut: only what comes after them ("9 more units…") may be */
+.ui-strip-split { min-width: 0; }
+.ui-strip-split > * { flex: none; }
+[data-strip-part] { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: pre; }
+[data-strip-part] > *, .ui-strip-words:has(> .ui-strip-long) { flex: none; }
+.ui-strip-split > [data-strip-part="units"], [data-strip-part] > .ui-strip-words:not(:has(> .ui-strip-long)) { flex: 0 1 auto; }
+.ui-strip-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+a.ui-strip-item:hover { background: var(--surface-sunken); }
+.ui-strip-link:hover { text-decoration-thickness: 2px; }
+:is(a.ui-strip-item, .ui-strip-link):focus-visible { outline: 3px solid var(--focus-outer); outline-offset: -3px; }
+.ui-strip-item[data-status="warning"] { background: var(--warn-tint); color: var(--warn-text); }
+.ui-strip-item[data-status="warning"] .icon { color: var(--warn); }
+.ui-strip-item[data-status="critical"] { background: var(--crit); color: var(--on-crit); }
+a.ui-strip-item[data-status="critical"]:hover { background: var(--crit-text); }
+.ui-strip-item[data-status="critical"] ~ .ui-strip-item[data-status="critical"] { background: var(--crit-tint); color: var(--crit-text); }
+.ui-strip-short, .ui-strip-whole { display: none; }
+/* the clock says its zone where it is not the reader's own (frontend/strip.ts), and the day too where there is room */
+.ui-strip[data-elsewhere] .ui-strip-zone { display: inline; }
+/* never read (unread), no recent answer (stale) or no longer allowed (gone) is said in words first, never left as "Reading the
+   alarms…" or as an old count without a word; an alarms item never read is not shown */
+.ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"])::before {
+  content: attr(data-unread-text); display: flex; flex: none; align-items: center; padding: 0 10px;
+  background: var(--warn-tint); color: var(--warn-text); font-family: var(--font-display); font-size: var(--fs-cell); font-weight: 600; line-height: 1.15; white-space: nowrap;
 }
-/* the notice takes a second line and, on a narrow window, the clock's place, before a count is cut (UI-13) */
-[data-ui="next"] .ui-strip-item:not([data-strip="alarms"]) { flex: none; }
-@media (max-width: 1599px) {
-  [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > [data-strip="clock"] { display: none; }
+.ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > :is([data-strip="clock"], [data-strip="on_site"]) { display: none; }
+.ui-strip:is([data-poll-state="unread"], [data-poll-state="gone"]) > [data-strip="alarms"] { display: none; }
+@media (min-width: 1600px) { .ui-strip-whole { display: inline; } }
+@media (max-width: 1599px) { .ui-strip:has(> [data-strip="watch"]) > [data-strip="on_site"] { display: none; } }
+@media (max-width: 1439px) {
+  .user-trigger > .user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (max-width: 1199px) { [data-ui="next"] .ui-strip-item[data-strip="clock"] { display: none; } }
-@media (max-width: 1359px) {
-  [data-ui="next"] .ui-strip-item { padding: 0 var(--space-2); }
-  [data-ui="next"] .ui-strip-item:not([data-strip="alarms"]) { width: min-content; min-width: 4.5em; white-space: normal; line-height: 1.15; }
-  [data-ui="next"] .ui-strip-item[data-strip="clock"] { min-width: 8.5em; }
-  [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > [data-strip="on_site"] { display: none; }
+@media (max-width: 1279px) {
+  .ui-strip-long { display: none; }
+  .ui-strip-short { display: inline; }
+  .ui-strip-item:is([data-strip="clock"], [data-strip="on_site"]) { display: none; }
+  .ui-strip > :last-child:is([data-strip="clock"]) { border: 0; }
 }
-[data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="gone"]) > [data-strip="alarms"] { display: none; }
-[data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > :first-child { border-left: 1px solid var(--line-hair); }
-[data-ui="next"] a.ui-strip-item { color: var(--text-1); font-family: var(--font-display); font-size: var(--fs-cell); font-weight: 600; letter-spacing: .02em; }
-[data-ui="next"] a.ui-strip-item:hover { background: var(--surface-sunken); }
-/* an alarms item whose counts are listed on two pages (open alarms, units: core/ui.py alarms_item) is one item with a link
-   per part, underlined so each reads as its own link; or plain words for a person who may not open Monitoring */
-[data-ui="next"] span.ui-strip-item[data-strip="alarms"] { font-family: var(--font-display); font-size: var(--fs-cell); font-weight: 600; letter-spacing: .02em; }
-[data-ui="next"] .ui-strip-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-[data-ui="next"] .ui-strip-link:hover { text-decoration-thickness: 2px; }
-[data-ui="next"] .ui-strip-item .icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 1.75; }
-[data-ui="next"] .ui-strip-item[data-status="critical"] { background: var(--crit); color: var(--on-crit); }
-[data-ui="next"] .ui-strip-item[data-status="critical"]:hover { background: var(--crit-text); }
-[data-ui="next"] .ui-strip-item[data-status="warning"] { background: var(--warn-tint); color: var(--warn-text); }
-[data-ui="next"] .ui-strip-item[data-status="warning"] .icon { color: var(--warn); }
-@media (max-width: 1099px) { [data-ui="next"] .ui-strip { display: none; } }
+@media (max-width: 1023px) {
+  .topbar-language { display: none; }          /* it stands in the person's menu (app_base.html) */
+}
+@media (max-width: 767px) {
+  [data-ui="next"] { --topbar-h: 48px; }
+  [data-ui="next"] .ui-topbar { top: calc(-1 * var(--topbar-h)); flex-wrap: wrap; gap: 0 var(--space-2); }
+  [data-ui="next"] .ui-topbar > :is(.ui-crumbs, .user-menu) { min-height: var(--topbar-h); display: flex; align-items: center; }
+  .ui-strip { flex: 1 0 100%; flex-wrap: wrap; order: 1; min-width: 0; min-height: 44px; margin: 0 calc(-1 * var(--edge)); border-width: 1px 0; }
+  .ui-strip-item { padding: 0 var(--space-2); }
+  .ui-strip-item:is([data-strip="watch"], [data-strip="alarms"]) { font-size: var(--fs-small); }
+  .ui-strip-item:is([data-strip="watch"], [data-strip="alarms"]) { flex: 1 0 auto; max-width: 100%; min-height: 44px; }
+  /* the page's width is the line's: a part of two is pressed as high as the line */
+  .ui-strip-link { display: flex; align-items: center; align-self: stretch; }
+}
 [data-ui="next"] .user-trigger { min-height: var(--control-h); font-size: var(--fs-body); }
 
 [data-ui="next"] .content {
   display: flex; flex-direction: column; flex: 1; gap: var(--gap);
-  padding: var(--space-5) var(--edge) var(--space-7);
+  padding: var(--space-4) var(--edge) var(--space-7);
   background-image: linear-gradient(var(--grid-paper) 1px, transparent 1px), linear-gradient(90deg, var(--grid-paper) 1px, transparent 1px);
   background-size: 24px 24px; background-position: -1px -1px;
 }
 [data-ui="next"] :is(.content, .followed, .followed-part) > * { margin-top: 0; margin-bottom: 0; }
-[data-ui="next"] .ui-head { margin-bottom: 0; }
-[data-ui="next"] .ui-head .page-title { gap: var(--space-1) var(--space-3); }
-[data-ui="next"] .ui-head h1 { font-size: var(--fs-h1); line-height: 1.1; }
-/* Over the area's mark and the name, and no part of their widths: a group's name longer than the mark pushed the name away from it. */
-.ui-head-group { contain: inline-size; color: var(--text-3); font-size: var(--fs-head); font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
+/* The page's head on one line: the mark, the name, its state chips, and the page's actions right of them (ui/_head_actions.html).
+   The trail in the top bar says where the page sits. On a phone the actions stand on the row under the name, always. */
+[data-ui="next"] .ui-head { align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: 0; }
+[data-ui="next"] .ui-head .page-title { display: flex; flex: 1 1 20rem; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+[data-ui="next"] .ui-head h1 { max-width: calc(100% - var(--control-h) - var(--space-3)); font-size: var(--fs-h1); line-height: 1.1; }
+[data-ui="next"] .ui-head-status { margin-top: 0; }
+/* the page's own count beside its name is words in the tone: what is filled red stands once, in the line of state above */
+[data-ui="next"] .ui-head-status .ui-chip[data-status="critical"] { padding: 0; background: none; color: var(--crit-text); }
+[data-ui="next"] .ui-head-status .ui-chip[data-status="critical"] .icon { color: var(--crit); }
+[data-ui="next"] .ui-head-actions { flex: none; flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 639px) {
+  [data-ui="next"] .content { padding-top: var(--space-3); }
+  [data-ui="next"] .ui-head .page-title { flex-basis: 100%; gap: var(--space-1) var(--space-2); }
+  [data-ui="next"] .ui-head h1 { max-width: calc(100% - var(--chip-h) - var(--space-2)); }
+  [data-ui="next"] .ui-head .ui-area { width: var(--chip-h); height: var(--chip-h); }
+  [data-ui="next"] .ui-head-actions { flex: 1 0 100%; }
+  [data-ui="next"] .ui-head-actions > .ui-btn[data-variant="primary"] { flex: 1 1 auto; max-width: 24rem; }
+}
 [data-ui="next"] .ui-area { width: var(--control-h); height: var(--control-h); border: 1px solid var(--line-hair); background: none; color: var(--text-2); }
 [data-ui="next"] .ui-area .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 [data-ui="next"] .flash-list { max-width: none; margin: 0; }

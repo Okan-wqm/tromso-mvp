@@ -1,6 +1,6 @@
 {% extends base_template %}
 {% load i18n crud assets hr %}
-{% comment %} Today & attendance (hr.views.today): the board of the viewer's people, drawn by the server (hr.read.board) and drawn
+{% comment %} People today (hr.views.today): the board of the viewer's people, drawn by the server (hr.read.board) and drawn
    again by it while the page is in view (frontend/poll.ts); the person's own clock in and out. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}">{% endblock %}

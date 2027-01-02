@@ -288,7 +288,7 @@ def _today_context(request):
 
 # The board's tiles as the parts of the people planned today (each such person in exactly one: read.TILES), in the new
 # look's stacked bar: their words (the tiles' msgids) and tones.
-# The design's (Company Panel v2, Today & attendance): here now in ink, not in yet as a dashed outline, absent in the warning
+# The design's (Company Panel v2, People today): here now in ink, not in yet as a dashed outline, absent in the warning
 # colour, on leave on the sunken ground; the four always in the legend, the others when someone is in them.
 PLANNED_PARTS = (('here', 'ink'), ('not_in', 'hold'), ('absent', 'warning'), ('on_leave', 'light'),
                  ('upcoming', 'neutral'), ('done', 'note'), ('forgotten', 'critical'))
@@ -316,7 +316,7 @@ def _today_next(request, context):
 
 
 def today(request):
-    """Today & attendance: who is where now, worked out on each site's clock, with the person's own clock in and out. The
+    """People today: who is where now, worked out on each site's clock, with the person's own clock in and out. The
     new look (core.ui.is_next) is drawn by the server too (hr/today_next.html), so the one poll draws its board again."""
     if not request.user.has_perm('hr.view_attendancerecord'):
         raise PermissionDenied
@@ -437,7 +437,7 @@ def confirm_clock_out(request, pk):
 
 # ---- the team overview and the organisation chart ---------------------------------------------------------------
 def team_overview(request):
-    """Team overview: the viewer's people and their week in numbers (`?week=`, `?department=`, `?q=`, `?page=`)."""
+    """Planned hours: the viewer's people and their week in numbers (`?week=`, `?department=`, `?q=`, `?page=`)."""
     if not request.user.has_perm('hr.view_shiftassignment'):
         raise PermissionDenied
     start = read_day(request.GET.get('week'), request) or site_today(None)
@@ -496,7 +496,7 @@ def _hours_rows(found):
 
 
 def _meter(row, standard):
-    """A row's planned hours as the design's small bar (Team overview): the planned minutes on a scale a quarter longer
+    """A row's planned hours as the design's small bar (Planned hours): the planned minutes on a scale a quarter longer
     than the larger of them and the standard week, with a tick at the standard week; numbers only (an SVG's viewBox and
     attributes, no style)."""
     scale = max(row.planned_minutes, standard, 1) * 5 // 4

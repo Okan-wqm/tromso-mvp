@@ -1,4 +1,4 @@
-"""The forms of Operations › Feeding › Protocols and Assignments: a protocol's general fields (a tab of core.crud), its
+"""The forms of Setup › Feeding rules › Feeding protocols and Feeding protocol assignments: a protocol's general fields (a tab of core.crud), its
 feeding table (a grid of bands by temperature columns, saved whole by farm/feeding/protocols.py) and the assignment
 dialogs (several units at once on create, one row on edit)."""
 from decimal import Decimal, InvalidOperation

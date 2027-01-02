@@ -1,6 +1,6 @@
 """The pH window's scale is the farm's reference data, per water type (owner decision 15, 2026-11-16): one row for
 each of the product's water types (farm.models.tank.WaterType: the class a unit's water already has), seeded with the
-6.4 to 8.6 the code held; changed on Setup › Reference data › pH window scales, never added or deleted. The window, its
+6.4 to 8.6 the code held; changed on Setup › Reference data › Monitoring card pH scales, never added or deleted. The window, its
 name in words and the off-scale rule read the row of the unit's water, once for a wall (no query per card); a water
 whose row is gone says so and draws nothing rather than fall back on a number of the code."""
 from decimal import Decimal
@@ -161,6 +161,6 @@ class PagesTests(SmallCase):
     def test_the_menu_and_the_role_matrix_know_the_tab(self):
         place = navigation.page('monitoring:phwindowscale_list')
         self.assertEqual((str(place.entry.label), place.entry.perm),
-                         ('pH window scales', 'monitoring.view_phwindowscale'))
+                         ('Monitoring card pH scales', 'monitoring.view_phwindowscale'))
         (area,) = [each for each in access.areas() if each.model == 'monitoring.PhWindowScale']
         self.assertEqual(tuple(area.actions), ('view', 'change'))

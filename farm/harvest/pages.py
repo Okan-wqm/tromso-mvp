@@ -1,4 +1,4 @@
-"""Operations › Harvest › Harvested in the new look (behind `?ui=next`, core.ui.is_next): the harvests on the shared list
+"""Operations › Harvest › Harvests in the new look (behind `?ui=next`, core.ui.is_next): the harvests on the shared list
 page (island `list-page`, core/listprops.py), read by farm.harvest.views.harvests exactly as for the classic page (the
 same rows, the same page, the same filters) and worded with templates/farm/harvests.html's and _harvest_totals.html's
 msgids, so core.pagesays holds the new page to the old one.

@@ -56,12 +56,19 @@
       <p class="ui-panel-switch workspace-single"><span class="workspace-name">{{ workspace.label }}</span></p>
       {% endif %}
 
-      <nav class="rail-nav ui-rail-nav">
-        {% for section in rail_sections %}
-        {% if section.collapsed %}<details class="rail-collapse" data-collapse="{{ section.key }}"{% if section.current %} open data-current{% endif %}>
-        <summary class="rail-section">{{ section.label }}</summary>
-        {% elif section.label %}<p class="rail-section">{{ section.label }}</p>{% endif %}
-        {% for group in section.groups %}
+      {% comment %} The menu's search (frontend/menufind.ts): every line the person may open, of every panel, by its name, its place and everyday
+         words. Ctrl+K anywhere; the arrows go through what is found, Enter opens the first. The lines are asked for once, when
+         somebody first searches; when they do not come it searches the lines drawn here, and says so. {% endcomment %}<search class="rail-find" data-menu-find="{% url 'core:menu_lines' %}" data-none="{% trans "Nothing in the menu is called that. Try another word for it." %}" data-only-here="{% trans "The server does not answer: only the lines of this panel are searched." %}" data-found-one="{% trans "1 line found" %}" data-found="{% trans "# lines found" %}" hidden>
+        <button type="button" class="rail-find-open" title="{% trans "Search the menu" %}">{% include "icons/_icon.html" with name="search" %}<span class="sr-only">{% trans "Search the menu" %}</span></button>
+        <span class="rail-find-box">{% include "icons/_icon.html" with name="search" %}<input type="search" id="menu-find" aria-label="{% trans "Search the menu" %}" placeholder="{% trans "Search the menu" %}" autocomplete="off" spellcheck="false" aria-keyshortcuts="Control+K Meta+K" aria-controls="menu-found"><kbd aria-hidden="true">Ctrl K</kbd></span>
+        <p class="sr-only" role="status" data-find-said></p>
+      </search>
+      <div class="rail-found" id="menu-found" hidden></div>
+      <nav class="rail-nav ui-rail-nav" aria-label="{{ workspace.label }}">
+        {% for section in rail_sections %}{% for part in section.folds %}
+        {% if part.key %}<details class="rail-collapse" data-collapse="{{ part.key }}"{% if part.open %} open{% endif %}{% if part.current %} data-current{% endif %}>
+        <summary class="rail-section" title="{{ part.label }}"><span class="rail-section-name">{{ part.label }}</span>{% if part.badge.text %}<span class="rail-badge">{{ part.badge.text }}</span>{% endif %}</summary>{% endif %}
+        {% for group in part.groups %}
         {% if group.label %}<p class="rail-group">{{ group.label }}</p>{% endif %}
         {% for entry in group.entries %}
         <a class="rail-link" href="{{ entry.url }}" title="{{ entry.label }}"{% if entry.current %} aria-current="page"{% endif %} data-area="{{ entry.area }}">
@@ -70,8 +77,8 @@
         </a>
         {% endfor %}
         {% endfor %}
-        {% if section.collapsed %}</details>{% endif %}
-        {% endfor %}
+        {% if part.key %}</details>{% endif %}
+        {% endfor %}{% endfor %}
       </nav>
 
       <div class="rail-foot">{% block rail_foot %}{% if rail_foot %}{{ rail_foot }}{% else %}{% trans "Fish farm" %}{% endif %}{% endblock %}</div>
@@ -81,11 +88,12 @@
     <div class="console">
       <header class="topbar ui-topbar">
         <nav class="ui-crumbs" aria-label="{% trans "You are here" %}">
-          <p class="eyebrow">{% if UI_NEXT and page_label %}{{ page_panel }}<span aria-hidden="true"> › </span>{% if page_group != page_panel %}{{ page_group }}<span aria-hidden="true"> › </span>{% endif %}<span class="ui-crumb-here">{{ page_label }}</span>{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
+          <p class="eyebrow{% if UI_NEXT and page_label %} ui-way{% endif %}">{% if UI_NEXT and page_label %}{% include "core/_way.html" %}{% else %}{% block eyebrow %}{% trans "Panel" %}{% endblock %}{% endif %}</p>
         </nav>
-        {% if UI_NEXT and ui_strip %}{% comment %} The status strip (core/ui.py strip): polled whole every 30 s while it is shown (from
-           1100 px), marked "not updated" after one failed answer; a rise of its alarms item is said in the live regions beside
-           it (frontend/strip.ts), never the item itself every 30 s. {% endcomment %}<div class="ui-strip" role="group" aria-label="{% trans "Status" %}" data-poll="{% url "core:ui_strip" %}" data-poll-every="30" data-poll-state="loading" data-poll-stale-after="1" data-poll-if-shown data-unread-text="{% trans "Not updated: the alarms cannot be read" %}" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert">{% include "core/_strip.html" with items=ui_strip %}</div>
+        {% if UI_NEXT and ui_strip and not wall %}{% comment %} The line of state (core/ui.py strip), on every width: whether the alarms are checked and sent, what
+           needs a look, who is on site, the clock. Polled whole every 30 s, item by item (data-poll-merge: an item that says
+           the same stays as it is, and keeps the focus), marked "not updated" after one failed answer; a rise of what it says of
+           the alarms is said in the live regions beside it (frontend/strip.ts), never the item itself every 30 s. {% endcomment %}<div class="ui-strip" role="group" aria-label="{% trans "Status" %}" data-poll="{% url "core:ui_strip" %}" data-poll-every="30" data-poll-merge="data-strip"{% if not ui_strip.read %} data-poll-state="loading"{% endif %} data-poll-stale-after="1" data-unread-text="{% trans "Not updated: the alarms cannot be read" %}" data-zone="{{ ui_strip.zone }}" data-strip-said="ui-strip-said" data-strip-alert="ui-strip-alert">{% include "core/_strip.html" with items=ui_strip.items %}</div>
         <p class="sr-only" id="ui-strip-said" role="status"></p><p class="sr-only" id="ui-strip-alert" role="alert"></p>{% endif %}
         <div class="topbar-language">{% include "_language_switcher.html" %}</div>
 
@@ -100,6 +108,7 @@
               <strong>{{ user.get_full_name|default:user.get_username }}</strong>
               {% if user.email %}<span>{{ user.email }}</span>{% endif %}
             </p>
+            <div class="menu-language menu-language-here"><span>{% trans "Language" %}</span>{% include "_language_switcher.html" %}</div>
             <div class="menu-language menu-theme"><span>{% trans "Theme" %}</span>
               <form class="theme-switch" method="post" action="{% url 'core:set_theme' %}">
                 {% csrf_token %}
@@ -139,12 +148,11 @@
         {% endif %}
         <div class="page-head ui-head" data-area="{{ page_area|default:"neutral" }}">
           <div class="page-title">
-            {% if UI_NEXT and page_group %}<span class="ui-head-group">{{ page_group }}</span>{% endif %}
             {% if page_icon %}<span class="ui-area" aria-hidden="true">{% include "icons/_icon.html" with name=page_icon %}</span>{% endif %}
-            <h1>{% block heading %}{% trans "Overview" %}{% endblock %}</h1>
+            <h1>{% block heading %}{{ page_label }}{% endblock %}</h1>
             {% block head_status %}{% endblock %}
           </div>
-          {% block head_actions %}{% endblock %}
+          {% block head_actions %}{% if UI_NEXT %}{% include "ui/_head_actions.html" %}{% endif %}{% endblock %}
         </div>
         {% block content %}{% endblock %}
       </main>

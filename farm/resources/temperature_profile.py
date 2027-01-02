@@ -1,4 +1,4 @@
-"""Operations › Feeding › Temperature profiles and Profile assignments, two tabs of core.crud (owner decisions 15–17 of
+"""Setup › Feeding rules › Water temperature profiles and Temperature profile assignments, two tabs of core.crud (owner decisions 15–17 of
 2026-11-26). A profile's points are a row list on its own inner tab (core.crud.RowList), editable while the profile is
 not assigned; under them, the temperature the profile gives over the fish's weight (farm/feeding/profiles.py, `used`:
 the plan's own reading); Duplicate copies a profile into a draft. The assignment tab is farm/resources/
@@ -173,7 +173,7 @@ def points_said(profile):
 
 
 class ProfileAssignmentResource(AssignmentTab, Resource):
-    """Operations › Feeding › Profile assignments: which temperature profile applies to which fish from which day
+    """Setup › Feeding rules › Temperature profile assignments: which temperature profile applies to which fish from which day
     (farm/resources/assignment_tab.py, the protocols' own tab)."""
 
     model = TemperatureProfileAssignment

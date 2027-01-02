@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n crud %}
-{% comment %} Setup › Reference data › Card templates (monitoring.resources.CardTemplateResource): what a monitoring card holds,
+{% comment %} Setup › Reference data › Monitoring card templates (monitoring.resources.CardTemplateResource): what a monitoring card holds,
    the built-ins first (shown, copied, never changed), each with how many rules, boards and board cards use it. {% endcomment %}
 {% block search_placeholder %}{% trans "Search by name" %}{% endblock %}
 {% block empty_text %}{% trans "A card template places widgets on a monitoring card; the card’s frame (the unit, its state and why) is always shown." %}{% endblock %}

@@ -8,7 +8,7 @@ alarm, the Deffeyes chart of the window, the window's ends in the date box's sha
 window, the pH's "no recent data" and the temperature's fresh newest value (the ingest's channel state).
 
     water-en, water-nb          Tank › Water of TT-01, 7 days (farm:tank_water)
-    sensor-charts-en            Sensors › Charts, TT-01's pH over 7 days compared with its temperature (sensors:charts)
+    sensor-charts-en            Sensors › Sensor charts, TT-01's pH over 7 days compared with its temperature (sensors:charts)
     calculator-en, -nb (.html)  the water calculator with TT-01's latest values, a dose for the simulator, its live
                                 parts and its printed report, whole pages as Django printed them (farm:water_calculator);
                                 the new look says all the classic look says (monitoring.tests.golden.says_missing)"""

@@ -37,7 +37,7 @@ class PageTests(MonitoringCase):
                      'data-fullscreen', 'T-01', 'T-02', '2 of 3 units shown', 'computed at'):
             self.assertIn(text, html)
         self.assertNotIn('data-wall', html)
-        self.assertEqual(response.context['title'], 'Monitoring')
+        self.assertEqual(response.context['title'], 'Monitoring screen')
         for text in (f'id="flip-{self.t1.pk}"', f'id="w-{self.t1.pk}-w5"'):
             self.assertIn(text, html)                                    # focus can be restored by id after a refresh
 
@@ -342,12 +342,13 @@ class MenuAndRolesTests(MonitoringCase):
         page = self.client.get(reverse('farm:production_units'))
         self.assertContains(page, '<h1>Production units</h1>', html=True)
         html = self.client.get(PAGE).content.decode()
-        self.assertLess(html.index('title="Production units"'), html.index('title="Monitoring"'))
-        self.assertIn('aria-current="page"', re.search(r'<a class="rail-link"[^>]*title="Monitoring"[^>]*>', html).group(0))
+        self.assertLess(html.index('title="Production units"'), html.index('title="Monitoring screen"'))
+        self.assertIn('aria-current="page"', re.search(r'<a class="rail-link"[^>]*title="Monitoring screen"[^>]*>', html).group(0))
         self.assertNotIn('aria-current', re.search(r'<a class="rail-link"[^>]*title="Production units"[^>]*>', html).group(0))
 
     def test_there_is_no_area_of_its_own_the_stock_right_reads_the_page(self):
         labels = [str(area.label) for area in access.areas()]
         self.assertIn('Production units', labels)
-        self.assertEqual([label for label in labels if label.startswith('Monitoring')], ['Monitoring boards'])
+        self.assertEqual([label for label in labels if label.startswith('Monitoring') and 'card' not in label],
+                         ['Monitoring boards'])
         self.assertEqual({source.name: source.permission for source in read.SOURCES}['stock'], 'farm.view_stockoperation')

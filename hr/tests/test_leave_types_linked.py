@@ -1,5 +1,5 @@
-"""No link led to Leave types (flow fault B-03): its menu entry is hidden ("reached from Scheduling settings"), and the
-Scheduling settings page linked Shifts and Holidays only, so the first leave request could not be filed (the type list
+"""No link led to Leave types (flow fault B-03): its menu entry is hidden ("reached from Shift planning settings"), and the
+Shift planning settings page linked Shifts and Holidays only, so the first leave request could not be filed (the type list
 was empty and nothing said why). The page now lists the leave types and links their tab, the leave request form says
 what is missing while no active type exists, and, for the class: every hidden menu entry is linked from the page of a
 visible entry of its own group, so a hidden page can always be reached by clicking."""
@@ -53,7 +53,7 @@ class LeaveRequestFormHintTests(LeaveTestCase):
         LeaveType.objects.update(status='inactive')
         page = self.client.get(url)
         self.assertContains(page, self.HINT)
-        self.assertContains(page, 'Scheduling settings › Leave types')
+        self.assertContains(page, 'Shift planning settings › Leave types')
         self.assertEqual(list(page.context['form'].fields['leave_type'].queryset), [])
 
     def test_the_hint_names_the_place_by_the_menus_own_names(self):
@@ -66,7 +66,7 @@ class LeaveRequestFormHintTests(LeaveTestCase):
             return str(LeaveRequestForm(user=self.ann_user).fields['leave_type'].help_text)
 
         where = navigation.trail('hr.view_schedulingsettings', '')
-        self.assertEqual(where, 'Company › HR › Time & shifts › Scheduling settings')
+        self.assertEqual(where, 'Company › HR › Time & shifts › Shift planning settings')
         self.assertEqual(hint(), f'{self.HINT} Leave types are added in {where} › Leave types, by a person whose role '
                                  'may.')
         with mock.patch.object(navigation, 'trail', return_value='Company › People › Planning'):
@@ -81,8 +81,8 @@ class LeaveRequestFormHintTests(LeaveTestCase):
             with translation.override(language):
                 text = str(LeaveRequestForm(user=self.ann_user).fields['leave_type'].help_text)
                 self.assertTrue(text and 'There is no active' not in text, language)
-                self.assertIn({'nb': 'i Selskap › HR › Tid og skift › Planleggingsinnstillinger › Permisjonstyper, ',
-                               'tr': ', Şirket › İK › Zaman ve vardiyalar › Planlama ayarları › İzin türleri altında, '}
+                self.assertIn({'nb': 'i Selskap › HR › Tid og skift › Innstillinger for vaktplanen › Permisjonstyper, ',
+                               'tr': ', Şirket › İK › Zaman ve vardiyalar › Vardiya planlama ayarları › İzin türleri altında, '}
                               [language], text)
 
 

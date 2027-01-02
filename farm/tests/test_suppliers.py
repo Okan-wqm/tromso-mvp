@@ -616,7 +616,6 @@ class SupplierPermissionTests(SupplierTestCase):
     def test_the_menu_and_the_role_matrix_place_it_under_purchasing(self):
         response = self.client.get(reverse('farm:supplier_list'))
         self.assertContains(response, f'href="{reverse("farm:supplier_list")}"')
-        self.assertContains(response, '<p class="rail-group">Purchasing</p>', html=True)
         self.assertEqual(str(response.context['group']), 'Purchasing')
         self.assertEqual(str(navigation.place('farm.view_supplier').path), 'Production · Setup · Purchasing')
         (area,) = [area for area in access.areas() if area.model == 'farm.Supplier']

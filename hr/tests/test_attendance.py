@@ -290,7 +290,7 @@ class EnteredPresenceTests(PeopleTestCase):
     def test_the_page_heading_is_attendance_not_today_though_the_permission_is_shared(self):
         self.client.force_login(self.lead)
         response = self.client.get(reverse('hr:production_attendancerecord_list'))
-        self.assertEqual((response.context['title'], response.context['group']), ('Attendance', 'Time & attendance'))
+        self.assertEqual((response.context['title'], response.context['group']), ('Production attendance records', 'Time & attendance'))
 
 
 class BoardTests(PeopleTestCase):
@@ -331,7 +331,7 @@ class BoardTests(PeopleTestCase):
 
     def test_the_tiles_share_out_the_people_planned_and_count_who_is_there_unplanned_apart(self):
         """Every person planned today is in exactly one tile, so the tiles add up to Planned today; Late is a part of
-        Here now; someone here without a plan is counted apart (Production › Team, Today & attendance)."""
+        Here now; someone here without a plan is counted apart (Production › Team, Production people today)."""
         dee, eve, fia, gus = (employee(f'E-9{n}', name) for n, name in enumerate(('Dahl', 'Eide', 'Fosse', 'Gran')))
         for person in (dee, eve, fia, gus):
             place(person, self.dept_a)

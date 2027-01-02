@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.http import JsonResponse
 from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 from django.utils.module_loading import import_string
@@ -71,9 +72,13 @@ class Entry:
         return path == url if url == '/' else path.startswith(url)
 
     def shown_to(self, user, answers=None):
-        """Whether the line is shown to the person: their permission, not hidden, and its `show_when` (asked once per
-        function and request: `answers` caches them)."""
-        if not self.allowed_for(user) or self.hidden:
+        """Whether the line is shown to the person: they may open it, and it has a line (not `hidden`)."""
+        return not self.hidden and self.opens_for(user, answers)
+
+    def opens_for(self, user, answers=None):
+        """Whether the person may open the page: their permission and its `show_when` (asked once per function and request:
+        `answers` caches them)."""
+        if not self.allowed_for(user):
             return False
         if not self.show_when:
             return True
@@ -88,15 +93,18 @@ class Entry:
 
 @dataclass(frozen=True)
 class Group:
+    """Lines under a heading of their own, or '' for lines right under their section's. `collapsed`: see Section."""
     label: str
     entries: list = field(default_factory=list)
     area: str = ''
+    collapsed: bool = False
 
 
 @dataclass(frozen=True)
 class Section:
-    """A main heading of a panel's menu, e.g. Setup or Operations; '' for entries above them. `collapsed`: folded away in
-    the rail (Setup, last), open on a page it holds and as the person left it elsewhere (frontend/collapse.ts)."""
+    """A main heading of a panel's menu, e.g. Setup or Operations; '' for entries above them. Every labelled part of the menu
+    folds and stays as the person left it (`folds`); `collapsed`: folded away the first time (Setup), for who has more than a
+    few lines."""
     label: str
     groups: list = field(default_factory=list)
     collapsed: bool = False
@@ -161,6 +169,12 @@ def entry_for(path):
     """The menu line a page belongs to: the one whose address is the longest start of the page's (the rail's current
     line), or None."""
     return max((entry for entry in entries() if entry.matches(path)), key=lambda entry: len(entry.url()), default=None)
+
+
+def name_of(path):
+    """The menu's own name for the page at `path`, for a link that leads there ('' for none)."""
+    entry = entry_for(path) if path else None
+    return str(entry.label) if entry else ''
 
 
 def notes(perm):
@@ -236,16 +250,52 @@ def workspace_of(path):
     return None
 
 
+# What folds in the menu and how the person left it: a cookie the browser writes (frontend/collapse.ts), "production-setup:o|
+# production-feeding:c", so the server draws the menu as it was left and nothing moves once the page is there.
+FOLDS_COOKIE = 'menu'
+OPEN, CLOSED = 'o', 'c'
+# A panel with fewer lines than this is not folded for a person who never folded anything in it: all of it is in sight.
+FEW_LINES = 15
+
+
+def folds_left(request):
+    """{key: whether it was left open} of the parts of the menu the person opened or folded."""
+    kept = (each.partition(':') for each in request.COOKIES.get(FOLDS_COOKIE, '').split('|'))
+    return {key: state == OPEN for key, _colon, state in kept if state in (OPEN, CLOSED)}
+
+
+def _folds(workspace, section, groups, few, left):
+    """The parts a section's menu is drawn in: a section whose every group has its own heading is one (Setup, with its groups'
+    headings inside), else each group is one, under its own heading or its section's. A part of one line is that line,
+    without a heading: it says what it is by itself. Each: {'label' ('' for plain lines), 'key', 'open', 'current',
+    'badge' (what its lines count together, shown while it is folded), 'groups'}."""
+    if section.label and all(group.label for group, _shown in groups):
+        parts = [(section.label, section.collapsed, groups)]
+    else:
+        parts = [(group.label or section.label, group.collapsed or section.collapsed, [(Group(''), shown)])
+                 for group, shown in groups]
+    found = []
+    for label, collapsed, parted in parts:
+        lines = [entry for _group, shown in parted for entry in shown]
+        key = fold_key(workspace, label) if label and len(lines) > 1 else ''
+        current = any(entry['current'] for entry in lines)
+        badges = [entry['badge'].count for entry in lines if entry['badge']]
+        found.append({'label': label if key else '', 'key': key, 'current': current,
+                      'open': current or left.get(key, few or not collapsed), 'badge': Badge(sum(badges), '') if badges else None,
+                      'groups': [{'label': group.label if key else '', 'entries': shown} for group, shown in parted]})
+    return found
+
+
 def rail(request):
     """The panels the person may use, the one they are in, and its menu."""
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
         return {}
-    # One entry is current: the one whose address is the longest start of the page's (Records at /operations/feeding/
+    # One entry is current: the one whose address is the longest start of the page's (Feeding records at /operations/feeding/
     # is not current on its sibling /operations/feeding/protocols/).
     current_url = max((entry.url() for entry in entries() if entry.matches(request.path)), key=len, default=None)
     panels = []
-    answers = {}
+    answers, left = {}, folds_left(request)
     for workspace in workspaces():
         if not workspace.offered_to(user):
             continue
@@ -260,17 +310,18 @@ def rail(request):
                     for entry in group.entries if entry.shown_to(user, answers)
                 ]
                 if shown:
-                    groups.append({'label': group.label, 'entries': shown})
+                    groups.append((group, shown))
             if groups:
-                sections.append({'label': section.label, 'groups': groups, 'collapsed': section.collapsed,
-                                 'key': section_key(workspace, section),
-                                 'current': any(entry['current'] for group in groups for entry in group['entries'])})
+                sections.append((section, groups))
         if sections:
-            badges = [entry['badge'].count for section in sections for group in section['groups']
-                      for entry in group['entries'] if entry['badge']]
-            panels.append({'key': workspace.key, 'label': workspace.label, 'sections': sections,
-                           'url': sections[0]['groups'][0]['entries'][0]['url'],
-                           'badge': Badge(sum(badges), '') if badges else None})
+            lines = [entry for _section, groups in sections for _group, shown in groups for entry in shown]
+            badges = [entry['badge'].count for entry in lines if entry['badge']]
+            panels.append({
+                'key': workspace.key, 'label': workspace.label, 'url': lines[0]['url'],
+                'badge': Badge(sum(badges), '') if badges else None,
+                'sections': [{'label': section.label, 'groups': [{'label': group.label, 'entries': shown} for group, shown in groups],
+                              'folds': _folds(workspace, section, groups, len(lines) < FEW_LINES, left)}
+                             for section, groups in sections]})
     chosen = workspace_of(request.path) or request.session.get(SESSION_KEY)
     current = next((panel for panel in panels if panel['key'] == chosen), panels[0] if panels else None)
     sections = current['sections'] if current else []
@@ -279,7 +330,9 @@ def rail(request):
     return {'workspaces': panels, 'workspace': current, 'rail_sections': sections, 'bottom_bar': bottom_bar(sections),
             'rail_foot': SimpleLazyObject(lambda: import_string(foot)(user)) if foot else '',
             'page_area': here[0], 'page_icon': here[1], 'page_group': here[2],
-            'page_panel': here[3], 'page_label': here[4]}
+            'page_panel': here[3], 'page_label': here[4],
+            # on a page under its menu line (a record, a form): the line's own address, the way back to it, for who may open it
+            'page_back': current_url if current_url and current_url != request.path and entry_for(request.path).opens_for(user, answers) else ''}
 
 
 def page_place(path):
@@ -299,17 +352,41 @@ def page_place(path):
     return 'neutral', '', '', '', ''
 
 
-def section_key(workspace, section):
-    """A section's name for the browser to remember it by, the same in every language: production-setup."""
+def fold_key(workspace, label):
+    """The name a part of the menu is remembered by, the same in every language: production-setup."""
     with override('en'):
-        return f'{workspace.key}-{slugify(str(section.label)) or "top"}'
+        return f'{workspace.key}-{slugify(str(label))}'
+
+
+def find_lines(user):
+    """[{label, url, place, words}] of every line of every panel the person may open, in the menu's order, for the menu's search
+    (frontend/menufind.ts): the same rights and the same `show_when` as the menu's own lines, and besides them the
+    settings pages without a line of their own (`hidden`: Shifts, Holidays). `words`: the everyday words it is also found by
+    (settings.RAIL_WORDS)."""
+    words, answers, found = import_string(settings.RAIL_WORDS), {}, []
+    for workspace in workspaces():
+        if not workspace.offered_to(user):
+            continue
+        for section in workspace.sections:
+            for group in section.groups:
+                for entry in group.entries:
+                    if entry.opens_for(user, answers):
+                        place = [str(label) for label in (workspace.label, group.label or section.label) if label]
+                        found.append({'label': str(entry.label), 'url': entry.url(), 'place': ' › '.join(place),
+                                      'words': str(words.get(entry.url_name, ''))})
+    return found
+
+
+def find_view(request):
+    """The menu's lines for its search, asked for once, when the person first searches."""
+    return JsonResponse({'lines': find_lines(request.user)})
 
 
 # The bottom bar below 1024 px (docs/design/system/README.md, Shell): the daily pages under a short name, then More (the
 # whole menu as a sheet). A panel without them (Company, Sensors) shows the pages opened in a hurry or every day, the alarms
 # among them, and after them its first ones, under their own names.
 BOTTOM_BAR = (('farm:meal_board', _('Meals')), ('farm:water', _('Water')), ('farm:production_units', _('Units')),
-              ('inventory:storage', _('Storage')))
+              ('inventory:storage', _('Storage')), ('tasks:task_list', _('Tasks')))
 FIRST_PAGES = ('home', 'alarms:alarm_list', 'farm:site_list', 'knowledge:document_list',
                'sensors:home', 'sensors:live', 'sensors:charts', 'sensors:alarm_events')
 BOTTOM_BAR_SIZE = 4

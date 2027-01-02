@@ -147,7 +147,7 @@ class ForgottenSettingTests(SettingsTestCase):
 
     def test_a_shift_too_long_for_the_limit_is_refused_until_the_limit_is_raised(self):
         said = ('This shift and the 120 minutes a person may clock in before it are longer than the 16 hours after '
-                'which a clock-in counts as forgotten (Scheduling settings): raise that limit first.')
+                'which a clock-in counts as forgotten (Shift planning settings): raise that limit first.')
         for ends_at in ('23:00', '20:01'):                                   # 17 hours; 14 hours 1 minute and the window
             response = self.client.post(reverse('hr:shift_create'), shift_data(starts_at='06:00', ends_at=ends_at))
             self.assertEqual(response.context['form'].errors, {'ends_at': [said]}, ends_at)

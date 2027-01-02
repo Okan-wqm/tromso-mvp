@@ -618,7 +618,6 @@ class SpeciesPermissionTests(SpeciesTestCase):
     def test_the_menu_and_the_role_matrix_place_it_under_reference_data(self):
         response = self.client.get(reverse('farm:species_list'))
         self.assertContains(response, f'href="{reverse("farm:species_list")}"')
-        self.assertContains(response, '<p class="rail-group">Reference data</p>', html=True)
         self.assertEqual(str(response.context['group']), 'Reference data')
         self.assertEqual(str(navigation.place('farm.view_species').path), 'Production · Setup · Reference data')
         self.assertEqual(SpeciesResource.entity_type(), 'species')

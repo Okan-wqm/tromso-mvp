@@ -116,7 +116,7 @@ NAMES = {
                                     'monitoring.CardTemplateAssignment.kind'), 1: (_template,)}, by=': '),
     'pH window scale': Name({0: ('monitoring.PhWindowScale.water_type',)}),
     'platform settings': Name({0: (_('Platform settings'),)}),
-    'scheduling settings': Name({0: (_('Scheduling settings'),)}),
+    'scheduling settings': Name({0: (_('Shift planning settings'),)}),
 }
 
 

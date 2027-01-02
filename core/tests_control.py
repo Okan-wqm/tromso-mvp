@@ -339,7 +339,6 @@ NOTICES = {
     'inventory/feed_plan_page.py': {"'incomplete'": 'storage', "'no-target'": 'storage', "'short'": 'storage', "'stand-in'": 'storage',
                                     "'outside-table'": 'storage', 'key': 'storage'},
     'sensors/lists.py': {"'uncovered'": 'sensors'},
-    'sensors/pages.py': {"'not-sent'": 'alarms'},
     'tasks/resources.py': {"'unplanned'": 'tasks'},
 }
 

@@ -77,6 +77,7 @@ UNREACHED = {
     'alarms:alarm_note': POST,
     'alarms:alarm_list_part': FRAGMENT,
     'alarms:alarm_watch_notice': FRAGMENT,
+    'alarms:alarm_state': 'where the line of state leads a person who may not open Alarms: the walk’s person may (alarms/tests/test_deadman.py opens it)',
     'core:control_board': FRAGMENT,
     'core:database_export': FILE,
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
@@ -85,6 +86,7 @@ UNREACHED = {
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
     'core:server_now': FRAGMENT,
+    'core:menu_lines': FRAGMENT,
     'core:ui_strip': FRAGMENT,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,

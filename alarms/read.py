@@ -575,6 +575,21 @@ def _unit_feeding(units, held):
     return _each('feeding', units, rations)
 
 
+def _key():
+    from core import sealing
+    return ':'.join(filter(None, (CACHE_KEY, sealing.reach_key())))
+
+
+def attention_kept():
+    """What `attention()` read in the last seconds, or None: what a page may say at once when it is drawn (core/ui.py `context`),
+    without waiting for every unit's water to be read."""
+    from django.conf import settings
+    from django.core.cache import cache
+
+    found = cache.get(_key()) if settings.ATTENTION_CACHE_SECONDS else None
+    return None if found is None else _count(*found)
+
+
 def snapshot(now=None):
     """(open alarms, [(unit id, site id, rung, its water's level: 'critical', 'warning' or '')] of every stocked
     unit): what `attention` counts, read once. Without `now` it is kept for settings.ATTENTION_CACHE_SECONDS, so a farm's open pages ask the database once in that time, not
@@ -584,11 +599,10 @@ def snapshot(now=None):
     from django.conf import settings
     from django.core.cache import cache
 
-    from core import sealing
     from farm.stock.read import read_once
 
     seconds = settings.ATTENTION_CACHE_SECONDS
-    key = ':'.join(filter(None, (CACHE_KEY, sealing.reach_key())))
+    key = _key()
     if now is None and seconds:
         kept = cache.get(key)
         if kept is not None:

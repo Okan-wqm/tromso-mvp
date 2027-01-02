@@ -1,4 +1,4 @@
-"""Operations › Feeding › Protocols and Assignments, two tabs of core.crud. A protocol's feeding table is a grid on
+"""Setup › Feeding rules › Feeding protocols and Feeding protocol assignments, two tabs of core.crud. A protocol's feeding table is a grid on
 its own inner tab, saved as a whole (ProtocolTableView, farm/feeding/protocols.py); Duplicate copies a protocol
 into a draft. The assignment tab is farm/resources/assignment_tab.py's, shared with the temperature profiles."""
 from django.contrib import messages
@@ -265,7 +265,7 @@ class ProtocolTableView(ResourceView):
 
 # ---- assignments ----------------------------------------------------------------------------------------
 class ProtocolAssignmentResource(AssignmentTab, Resource):
-    """Operations › Feeding › Assignments: which protocol feeds which fish from which day (farm/resources/
+    """Setup › Feeding rules › Feeding protocol assignments: which protocol feeds which fish from which day (farm/resources/
     assignment_tab.py, shared with the temperature profiles' assignments)."""
 
     model = ProtocolAssignment

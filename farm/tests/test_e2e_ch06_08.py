@@ -34,9 +34,9 @@ class FeedingStoryTests(StartedClock, TestCase):
         admin = story.facts['admin']
         board = reverse('farm:meal_board')
         for language, until, words in (
-                ('en', 'Feed until 12:00', ('Meal board', 'Protocols', 'Production units')),
-                ('nb', 'Fôr til kl. 12:00', ('Måltidstavle', 'Protokoller', 'Produksjonsenheter')),
-                ('tr', 'Yemleme bitişi: 12:00', ('Öğün panosu', 'Protokoller', 'Üretim birimleri'))):
+                ('en', 'Feed until 12:00', ('Meal board', 'Feeding protocols', 'Production units')),
+                ('nb', 'Fôr til kl. 12:00', ('Måltidstavle', 'Fôringsprotokoller', 'Produksjonsenheter')),
+                ('tr', 'Yemleme bitişi: 12:00', ('Öğün panosu', 'Yemleme protokolleri', 'Üretim birimleri'))):
             with self.subTest(language=language):
                 admin.post(reverse('core:set_language'), {'language': language, 'next': board})
                 for look in ('classic', 'next'):

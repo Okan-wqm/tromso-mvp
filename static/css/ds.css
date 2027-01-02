@@ -35,6 +35,7 @@
 .ui-head h1 { margin: 0; font-family: var(--font-display); font-size: var(--fs-h1); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .ui-head-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
 .ui-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+.ui-head-actions + .ui-head-actions { margin-left: 0; }
 @media (max-width: 639px) {
   .ui-head h1 { font-size: var(--fs-wordmark); }
   .ui-head-actions { margin-left: 0; }
@@ -430,6 +431,30 @@
 .ui-row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 [data-ui="next"] .ui-row-actions .icon-button { width: 36px; height: 36px; }
 
+/* Menu: the further actions of a row or a page behind one button, each a line with its icon and its word (templates/ui/_menu.html,
+   islands/ui/Menu.tsx, frontend/menu.ts). The browser's popover: over everything, closed by Esc or a press elsewhere. What
+   deletes is last, under a line of its own, in the critical text. A row's button is the three dots on a desk, with its word on
+   a phone, where the menu is a sheet at the foot of the window, in the thumb's reach. */
+.ui-menu { position: fixed; inset: auto; width: max-content; min-width: 12rem; max-width: min(24rem, calc(100vw - 2 * var(--space-2))); max-height: calc(100dvh - 2 * var(--space-4)); margin: 0; padding: var(--space-1); overflow-y: auto; border: 1px solid var(--line-control); background: var(--surface-sheet); box-shadow: var(--shadow-overlay); color: var(--text-1); font-size: var(--fs-body); font-weight: 400; text-align: left; text-decoration: none; white-space: normal; }
+.ui-menu form { margin: 0; }
+.ui-menu-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-h); padding: var(--space-2) var(--space-3); border: 0; background: none; color: var(--text-1); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ui-menu-item .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--text-3); }
+.ui-menu-item:hover { background: var(--surface-sunken); color: var(--text-1); }
+.ui-menu-item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--action); }
+.ui-menu-item[data-danger], .ui-menu-item[data-danger] .icon { color: var(--crit-text); }
+.ui-menu > :is(.ui-menu-item[data-danger], form:has([data-danger])):not(:first-child) { margin-top: var(--space-1); border-top: 1px solid var(--line-hair); }
+.ui-menu-open:has(+ .ui-menu:popover-open) { background: var(--action-tint); border-color: var(--action); color: var(--action); }
+@media (pointer: coarse) { .ui-menu-item { min-height: var(--control-h-coarse); } }
+@media (min-width: 640px) {
+  .ui-menu-open[data-compact] { width: 36px; min-height: 36px; padding: 0; }
+  .ui-menu-open[data-compact] .ui-menu-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 640px) and (pointer: coarse) { .ui-menu-open[data-compact] { width: 48px; min-height: 48px; } }
+@media (max-width: 639px) {
+  .ui-menu { inset: auto 0 0; width: 100%; max-width: none; max-height: 80dvh; padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom)); border-width: 1px 0 0; }
+  .ui-menu::backdrop { background: var(--scrim); }
+}
+
 /* A segmented choice of the new look (Open alarms | Every alarm): the pressed one is outlined twice in the action colour,
    with a check. Its own name: the classic look's .ui-seg (ui.css, Production units' filters) is another control. */
 .ui-segmented { display: inline-flex; }
@@ -774,6 +799,8 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-notice[data-tone="critical"] { background: var(--crit-tint); color: var(--crit-text); box-shadow: inset 4px 0 0 var(--crit); }
 .ui-notice[data-tone="critical"] > .icon { color: var(--crit); }
 .ui-notice-body { flex: 1; min-width: 0; }
+.ui-notice-body > p { margin: 0; }
+.ui-notice-body > p + p { margin-top: var(--space-2); }
 .ui-notice-title { display: block; font-weight: 600; }
 .ui-notice-items { margin: var(--space-1) 0 0; padding-left: 1.2em; }
 .ui-notice > .icon-button { width: 32px; height: 32px; margin: -6px -6px -6px 0; border-color: transparent; color: inherit; }

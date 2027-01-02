@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from core.dates import company_zone
 from core.formprops import when
+from core.navigation import name_of
 from core.templatetags.dates import company_clock
 from farm.stock.units_next import VALUE_CHIP, was_said
 from farm.templatetags.health import harvest_from
@@ -248,7 +249,7 @@ def _team(context):
     if team['unplanned']:
         line += f" · {_('Here, not planned')}: {team['unplanned']}"
     return {'title': _('Production team today'), 'stack': context['team_stack']['props'], 'line': line,
-            'link': {'href': team['url'], 'label': _('Today & attendance')}}
+            'link': {'href': team['url'], 'label': name_of(team['url'])}}
 
 
 def production_props(context):

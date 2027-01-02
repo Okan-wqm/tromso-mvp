@@ -33,6 +33,8 @@ SIGNED_IN = {
     'sensors:home': 'the Sensors overview: a tile for each part the roles allow (sensors/views.py home, state_tiles)',
     'password_change': "the person's own password",
     'password_change_done': "the person's own password",
+    'alarms:alarm_state': 'whether the alarms are checked and sent at all: names no alarm and no person (alarms/views.py alarm_state)',
+    'core:menu_lines': "the menu's lines for its search: only those the menu itself offers the person (core/navigation.py find_lines)",
     'core:ui_strip': "the new look's status strip: each item only for who may see it (core/ui.py strip; core.tests_ui_look)",
 }
 

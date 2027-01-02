@@ -385,6 +385,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   border-radius: var(--radius-control);
 }
 .notice .icon { width: 20px; height: 20px; }
+[data-ui="next"] .alarm-watch > .notice { padding: 10px 14px; box-shadow: inset 4px 0 0 var(--crit); font-size: var(--fs-small); }
 [data-ui="next"] .notice { max-width: none; }      /* it ends where the cards and the lists under it end */
 .notice:has(> ul, > ol) { flex-wrap: wrap; }
 .notice > :is(ul, ol) { flex-basis: 100%; }

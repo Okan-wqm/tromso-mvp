@@ -187,11 +187,12 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
 
     def _offer_last_feed(self):
         """The feed the unit had last, filled in while it is still in use; whether it suits the day's fish is said under it, as of
-        one chosen by hand (`say`), and the amount is never filled in. Of a unit with cleaner fish too, the production fish's."""
+        one chosen by hand (`say`), and the amount is never filled in. Not of a unit with both production and cleaner fish: there the
+        feed says whose it is (`_whose`), which the person is asked, never guessed for, and the day's feedings of both are shown."""
         there = list(self.fish.of) if self.fish is not None else []
-        if not self.reads or not there:
+        if not self.reads or len(there) != 1:
             return
-        last = feeding_read.last_feeds([self.unit.pk]).get((self.unit.pk, there[0] if len(there) == 1 else FeedTarget.PRODUCTION))
+        last = feeding_read.last_feeds([self.unit.pk]).get((self.unit.pk, there[0]))
         if last is not None and self.fields['feed'].queryset.filter(pk=last).exists():
             asking.suggest(self, 'feed', last)
 
@@ -273,12 +274,14 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
         feed = next((each for each in self.fields['feed'].queryset if str(each.pk) == chosen), None)
         target = (str(self['target'].value() or '') if 'target' in self.fields else '') or self._whose(feed)
         asking.remark(self, 'feed', self.unlisted_said(feed, target))
-        site, both = self.unit.production_department.site, self.fish is not None and len(self.fish.of) > 1
+        site, both, already = self.unit.production_department.site, self.fish is not None and len(self.fish.of) > 1, []
         for whose in [target] if target else FeedTarget.values:
             if records := self.recorded.get((self.unit.pk, whose)):
                 said = '; '.join(fed_said(record, site) for record in records)
-                asking.remark(self, 'amount_kg', _('Recorded already on %(date)s: %(said)s') % {
+                already.append(_('Recorded already on %(date)s: %(said)s') % {
                     'date': shown_date(self.fish.day), 'said': f'{FeedTarget(whose).label}: {said}' if both else said})
+        if already:
+            asking.remark(self, 'amount_kg', ' '.join(already))
 
     @property
     def fed_to(self):

@@ -74,7 +74,8 @@ def help_parts(bound):
 
 def remark(form, name, text):
     """Says of a box what is so of this record, not of every one: what is recorded already on the day, what is left of a
-    leave, where its place has gone. It ends the field's help and is always in sight (`help_parts`)."""
+    leave, where its place has gone. It ends the field's help and is always in sight (`help_parts`). All of it in one call: a box has
+    one remark, a second call says it anew (core/tests_asking.py holds every caller to that)."""
     remarks = getattr(form, 'remarks', {})
     own = str(form.fields[name].help_text).removesuffix(remarks.get(name, '')).strip()          # one said before is replaced
     help_text = ' '.join(str(each) for each in (own, text) if each)

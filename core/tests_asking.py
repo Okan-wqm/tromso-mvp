@@ -1,13 +1,18 @@
 """How a form asks (core/asking.py, core.formpayload.arrange and wrong, core.formprops): what stays in sight, what is folded, what
 is said of a box. The guard over every form of the tabs: nothing that must be answered is ever folded away empty."""
+import ast
 from datetime import date
 
 from django import forms
+from django.apps import apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.db import models
 from django.test import RequestFactory, SimpleTestCase, TestCase
 
 from core import asking
-from core.crud import Resource
+from core.crud import Resource, checked_fields, constrained_fields
 from core.formpayload import arrange, form_payload, wrong
 from core.formprops import dialog_props
 
@@ -121,6 +126,28 @@ class SuggestTests(SimpleTestCase):
 
 
 class RemarkTests(SimpleTestCase):
+    def test_a_box_gets_all_its_remarks_in_one_call(self):
+        """A second `remark` of a box says it anew: of a cage's salmon and its lumpfish, both fed that day, the dialog said the second
+        alone. So no function says one of a field it names twice, nor in a loop."""
+        twice, found = {}, 0
+        for path in sorted(settings.BASE_DIR.glob('*/**/*.py')):
+            relative = path.relative_to(settings.BASE_DIR).as_posix()
+            if 'node_modules' in relative or 'tests' in relative or 'remark(' not in (text := path.read_text(encoding='utf-8')):
+                continue
+            for function in (node for node in ast.walk(ast.parse(text)) if isinstance(node, ast.FunctionDef)):
+                named = self.named(function)
+                looped = [name for loop in ast.walk(function) if isinstance(loop, (ast.For, ast.While)) for name in self.named(loop)]
+                found += len(named)
+                if again := sorted({name for name in named if named.count(name) > 1} | set(looped)):
+                    twice[f'{relative}:{function.name}'] = again
+        self.assertEqual(twice, {})
+        self.assertGreater(found, 5)
+
+    @staticmethod
+    def named(tree):
+        return [node.args[1].value for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == 'remark' and len(node.args) == 3 and isinstance(node.args[1], ast.Constant)]
+
     def test_what_is_so_of_this_record_ends_the_help_and_is_never_behind_a_press(self):
         form = Feeding()
         form.fields['amount'].help_text = 'As given, in kilograms of what went into the water. ' + 'The store counts it from the same day. ' * 4
@@ -197,3 +224,20 @@ class EveryFormTests(TestCase):
                 if not hasattr(form, '_meta'):
                     self.assertFalse(field.required and field.initial in (None, ''), f'{form.__qualname__}.{name}')
         self.assertGreater(said, 40)
+
+
+class PeriodEndsTests(SimpleTestCase):
+    def test_every_period_that_may_not_overlap_has_a_rule_of_its_own_ends(self):
+        """The form asks that rule first (core.crud.TabbedForm._broken_ends): the database refuses to compare a period whose end is
+        before its start, which would be said as a clash with another row."""
+        without, found = [], 0
+        for model in apps.get_models():
+            checks = [checked_fields(each) for each in model._meta.constraints if isinstance(each, models.CheckConstraint)]
+            for constraint in model._meta.constraints:
+                if isinstance(constraint, ExclusionConstraint):
+                    found += 1
+                    names = set(constrained_fields(constraint))
+                    if not any(len(read) > 1 and read <= names for read in checks):
+                        without.append(f'{model.__name__}: {constraint.name}')
+        self.assertEqual(without, [])
+        self.assertGreater(found, 5)

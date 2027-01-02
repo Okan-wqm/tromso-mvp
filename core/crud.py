@@ -366,7 +366,9 @@ class TabbedForm(BoundedModelForm):
         last field the form shows, with its message. An empty value never clashes in a unique constraint,
         unless it counts empty values as equal (`nulls_distinct=False`: one handling rule for every species, the
         one with no species); in an exclusion constraint it may mean something (an open end of a period), so it
-        is checked too."""
+        is checked too. A period whose end is before its start overlaps nothing: the database refuses to compare it, which Django
+        takes for a clash, so the rule of its own two ends is asked first and its words are said (a leave with its days the wrong way
+        round was told that the person had another one)."""
         model = self._meta.model
         for constraint in model._meta.constraints:
             unique = isinstance(constraint, models.UniqueConstraint)
@@ -383,10 +385,24 @@ class TabbedForm(BoundedModelForm):
                 error_field = next((f for f in reversed(names) if f in self.fields), None)
                 if error_field is None or error_field in self.errors:
                     continue
+                if not unique and (broken := self._broken_ends(candidate, names)):
+                    if broken.violation_error_message != broken.default_violation_error_message:
+                        self.add_error(error_field, str(broken.get_violation_error_message()))
+                    continue                               # else the form or the record's own check says it
                 try:
                     constraint.validate(model, candidate)
                 except ValidationError:
                     self.add_error(error_field, str(constraint.get_violation_error_message()))
+
+    def _broken_ends(self, candidate, names):
+        """The check constraint between two of these fields that the record would break, or None."""
+        for constraint in self._meta.model._meta.constraints:
+            if isinstance(constraint, models.CheckConstraint) and len(read := checked_fields(constraint)) > 1 and read <= set(names):
+                try:
+                    constraint.validate(self._meta.model, candidate)
+                except ValidationError:
+                    return constraint
+        return None
 
     def tab_list(self):
         """The inner tabs: their fieldsets of bound fields (fields outside a Fieldset form one without a

@@ -160,7 +160,7 @@ READS_ALLOWED = {
     ('farm/health/read.py', 'StockMovement'): 5,
     ('farm/health/views.py', 'Batch'): 1,
     ('farm/health/withdrawal.py', 'Batch'): 11,
-    ('farm/health/withdrawal.py', 'FeedingRecord'): 4,
+    ('farm/health/withdrawal.py', 'FeedingRecord'): 3,
     ('farm/health/withdrawal.py', 'HandlingAcknowledgement'): 1,
     ('farm/health/withdrawal.py', 'StockMovement'): 6,
     ('farm/management/commands/check_withdrawal.py', 'Batch'): 2,

@@ -29,13 +29,23 @@ export const TEXTS = { unsaved: 'No answer to the save.', undrawn: 'Still the ea
   resend: 'No answer; save it again.', refused: 'The server did not accept this.', forbidden: 'Not permitted.',
   signedout: 'Signed out, not saved.', signin: 'Sign in' };
 
+/** What the server writes beside every island, as its template says it (core/templatetags/assets.py), with the ways left given. */
+export function lost(ways: { href: string; label: string }[] = []): string {
+  const html = readFileSync(resolve('templates/ui/_lost.html'), 'utf8')
+    .replace(/\{% load i18n %\}/, '').replace(/\{% comment %\}[\s\S]*?\{% endcomment %\}/g, '').replace(/\{% trans "([^"]*)" %\}/g, '$1')
+    .replace(/\{% for way in ways %\}([\s\S]*?)\{% endfor %\}/, (_whole, each: string) => ways.map((way) =>
+      each.replace('{{ way.href }}', way.href).replace('{{ way.label }}', way.label)).join(''));
+  if (/\{[%{]/.test(html)) throw new Error('templates/ui/_lost.html has a tag this helper does not draw');
+  return html.trim();
+}
+
 /** The page of island `name` with `props`, in `theme` and `language`. */
 export function islandPage(name: string, props: unknown, theme: string, language: string, heading: string): string {
   const island = entry(name);
   return `<!doctype html><html lang="${language}" data-theme="${theme}" data-ui="next"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${heading}</title>${linksOf('app_base.html')}${island.css.map((css) => `<link rel="stylesheet" href="/gallery/${css}">`).join('')}</head>
 <body><main class="content" id="content" data-measure="fluid"><div class="page-head ui-head"><div class="page-title"><h1>${heading}</h1></div></div>
-<div class="ui-island" data-island="${name}" data-props="island-${name}-1"></div>
+<div class="ui-island" data-island="${name}" data-props="island-${name}-1"><p class="ui-loading" role="status">Loading…</p></div>${lost([{ href: '/new/', label: 'Add a record' }])}
 <script id="island-${name}-1" type="application/json">${JSON.stringify(props).replaceAll('<', '\\u003C')}</script>
 <script type="module" src="/gallery/${island.file}"></script></main>
 <dialog id="modal" ${Object.entries(TEXTS).map(([key, text]) => `data-${key}="${text}"`).join(' ')}><div data-modal-content></div></dialog></body></html>`;

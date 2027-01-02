@@ -12,6 +12,7 @@ import { lazy, Suspense, useId, type FocusEvent, type FormEvent } from 'react';
 
 import { tidy } from '../../date-input.js';
 
+import { Boundary } from './Boundary.js';
 import { Button, LinkButton } from './Button.js';
 import { CellLines, Table } from './Table.js';
 import { Whole } from './Whole.js';
@@ -353,7 +354,7 @@ export function ListPage({ csrfToken, tabs, toolbar, notices, noticesMore, lines
       {tabs ? <LinkTabs label={tabs.label} tabs={tabs.tabs} /> : null}
       <ListToolbar toolbar={toolbar} />
       <Notices notices={notices} more={noticesMore} />
-      {charts && charts.charts.length ? <Suspense fallback={<LoadingState label={charts.label} />}><Charts {...charts} /></Suspense> : null}
+      {charts && charts.charts.length ? <Boundary><Suspense fallback={<LoadingState label={charts.label} />}><Charts {...charts} /></Suspense></Boundary> : null}
       {sections && sections.length ? (
         <Plates>
           {sections.map((section) => (

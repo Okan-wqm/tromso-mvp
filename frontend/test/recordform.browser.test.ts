@@ -441,7 +441,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
         assert.deepEqual([await page.tab.inputValue('[name="sample_count"]'), await page.tab.inputValue('[name="avg_weight_g"]')], ['20', '19.5']);
         assert.equal(await page.tab.evaluate(() => document.activeElement?.getAttribute('name')), 'avg_weight_g');
         assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 0);
-        assert.equal(await page.tab.locator('[role="alert"]').count(), 0);
+        assert.equal(await page.tab.getByRole('alert').count(), 0);
         assert.equal(page.posted.length, 1, page.posted.join(' | '));
         await page.tab.keyboard.press('Tab');       // left now: the box that draws the form asks for it with what was typed
         const deadline = Date.now() + 5000;

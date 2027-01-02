@@ -10629,8 +10629,14 @@ shows the current tab, the charts' text size):
     own search finds the words and opens them, a screen reader and the keyboard know the button, and paper has all of it.
   - **The foot** (`L.foot(text, (href, label))`) is the way to a file or another page; **a line** (`lines`) says how many or of which days.
   - **Nothing here, not loaded, not drawn** each say in one sentence what it is, with the one button that does something about
-    it (`templates/ui/_empty.html`, `listprops.empty`). An island whose script did not arrive or failed says so in its own place
-    (`frontend/stale.ts`), where "Loading…" used to stand for good.
+    it (`templates/ui/_empty.html`, `listprops.empty`). An island that is not drawn says so in its own place, where "Loading…" used
+    to stand for good: `{% island %}` writes `templates/ui/_lost.html` beside it, hidden, with "Try again" and what can still be
+    done without it (`L.ways_left`: the list's Add and the links of its foot). The sheet alone shows it after 15 s when no
+    script came (`ui-lost`, as the Monitoring page's watchdog); `frontend/stale.ts` at once when the page is loaded and the
+    island's file did not come; and the one boundary of the islands (`frontend/islands/ui/Boundary.tsx`, put round every island
+    by `mount`) when something in it cannot be drawn, a row its component cannot read. A list that follows is tried again with its
+    next answer. A second boundary stands round a list's or a form's charts, so the list stays when only the charts' file is
+    missing (`frontend/test/said.browser.test.ts`).
 
   A tile says its name, its figure and at most one short line; where the figures come from stands once behind "How it is worked
   out" under them. `core/tests_said.py` holds the shapes, and that no notice of the program is longer than a short sentence or two;

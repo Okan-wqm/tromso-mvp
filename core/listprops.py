@@ -254,6 +254,13 @@ def foot(text, *pairs):
     return {'text': str(text), 'links': links(pairs)}
 
 
+def ways_left(props):
+    """[{href, label}] of a page's props that still work when its list cannot be drawn (templates/ui/_lost.html): its Add link,
+    and the links under the table (the file of what it lists, where else to look)."""
+    add = (props.get('toolbar') or {}).get('add')
+    return [*([add] if add else []), *(link for line in props.get('foot') or () for link in line['links'])]
+
+
 def pager(page, pager_query):
     """The pager of a list page (crud/_pager.html's words): None for one page; else the range, the page and the
     previous/next links, each keeping the query (`pager_query`, without page=). Every list-page island's props use it: a

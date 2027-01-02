@@ -41,6 +41,22 @@ class IslandTagTests(SimpleTestCase):
         self.assertIn('<script type="module" src="/static/islands/units-Ab12Cd34.js"></script>', html)
         self.assertNotIn('style=', html)
 
+    def test_what_is_said_when_it_is_not_drawn_stands_beside_it_with_what_can_still_be_done(self):
+        """R11: a list whose script did not come said "Loading…" for ever. The words are the server's, so they need no script
+        (frontend/test/said.browser.test.ts sees them shown); a list's Add and its file are still a press away."""
+        add = {'href': '/new/?a=1&b=2', 'label': 'Add <unit>'}
+        foot = [{'text': 'Every row:', 'links': [{'href': '/units.csv', 'label': 'Download (CSV)'}]}]
+        html = render('{% island "units" props %}', {'props': {'toolbar': {'add': add}, 'foot': foot}})
+        root, lost = html.index('data-island="units"'), html.index('class="ui-empty ui-lost" role="alert"')
+        self.assertRegex(html[root:lost], r'^[^>]*></div><div $')                    # right beside it: static/css/ds.css shows it
+        said = html[lost:html.index('<script')]
+        self.assertEqual(re.findall(r'href="([^"]*)"[^>]*>([^<]*)<', said),
+                         [('', 'Try again'), ('/new/?a=1&amp;b=2', 'Add &lt;unit&gt;'), ('/units.csv', 'Download (CSV)')])
+        for words in ('This is taking long', 'This part of the page could not be shown', 'tell an administrator'):
+            self.assertIn(words, said)
+        bare = render('{% island "units" props %}', {'props': {'toolbar': None}})
+        self.assertEqual(re.findall(r'<a [^>]*href="([^"]*)"', bare), [''])
+
     def test_props_can_never_close_the_data_block_or_run(self):
         html = render('{% island "units" props %}', {'props': {'name': '</script><script>alert(1)</script>'}})
         self.assertNotIn('</script><script>alert(1)', html)

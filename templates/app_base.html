@@ -124,7 +124,7 @@
          its content uses it. fluid (the default: lists, tables, dashboards) and wall reach the right edge; form keeps a
          field column with its sections as an outline beside it; prose keeps text at a reading measure. {% endcomment %}
       <main class="content" id="content" tabindex="-1" data-measure="{% block measure %}fluid{% endblock %}">
-        <div class="flash-list" id="page-old" hidden data-stale="{% trans "Not updated since %s" %}" data-gone="{% trans "Signed out, or no longer available" %}" data-failed="{% trans "This part of the page could not be shown" %}" data-again="{% trans "Load it again" %}">{% comment %} What
+        <div class="flash-list" id="page-old" hidden data-stale="{% trans "Not updated since %s" %}" data-gone="{% trans "Signed out, or no longer available" %}">{% comment %} What
            a page says when what it shows is old (frontend/stale.ts). {% endcomment %}
           <p class="flash flash-error" role="alert" data-old="signedout" hidden>{% trans "You are signed out, and this page is no longer updated." %} <a href="{% url 'login' %}" data-back>{% trans "Sign in" %}</a></p>
           <p class="flash flash-warning" role="alert" data-old="day" hidden>{% trans "This page may show what was true on another day. It was opened:" %} <span data-at></span>. <a href="">{% trans "Load it again" %}</a></p>

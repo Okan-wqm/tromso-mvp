@@ -25,8 +25,11 @@ const PROPS = {
 const inSight = (tab: Page, text: string): Promise<boolean> => tab.getByText(text, { exact: false }).first().isVisible();
 
 test('what a page tells', { skip: skipWithout(BROWSERS) }, async (t) => {
-  const server = await serve((theme, language) => (language === 'xx'
-    ? islandPage('listpage', { notices: 'not a list' }, theme, 'en', 'Leave').replace('<main class="content" id="content" data-measure="fluid">', (main) => `${main}<div id="page-old" hidden data-failed="This part of the page could not be shown" data-again="Load it again"></div>`)
+  const broken = { ...PROPS, table: { ...PROPS.table, rows: [...PROPS.table.rows, { key: 'bad' }] } };      // a row without its cells
+  const charts = { ...PROPS, charts: { label: 'Charts', charts: [{ key: 'a' }], locale: 'en', readout: '' } };
+  const given: Record<string, object> = { bad: broken, cut: PROPS, charts };
+  const server = await serve((theme, language) => (language in given
+    ? islandPage('listpage', given[language], theme, 'en', 'Leave')
       .replace('</body>', '<script type="module" src="/js/stale.js"></script></body>')
     : islandPage('listpage', PROPS, theme, language, 'Leave')));
   const address = server.address();
@@ -99,12 +102,62 @@ test('what a page tells', { skip: skipWithout(BROWSERS) }, async (t) => {
         assert.deepEqual(await axe(tab, origin), []);
       });
     }
-    await check('an island that cannot be drawn says so in its place, with the way to load the page again', 'industry/xx', {}, async (tab) => {
-      const said = tab.locator('[data-island] [role="alert"]');
+    await check('one bad row: the page says so at once, with the way to try again and what can still be done', 'industry/bad', {}, async (tab) => {
+      const said = tab.locator('.ui-island + .ui-lost');
       await said.waitFor();
-      assert.equal(await said.locator('.ui-empty-title').innerText(), 'This part of the page could not be shown');
-      await said.getByRole('link', { name: 'Load it again' }).click();
+      assert.equal(await said.getAttribute('role'), 'alert');
+      assert.deepEqual([await inSight(tab, 'could not be shown'), await inSight(tab, 'taking long'), await inSight(tab, 'tell an administrator')], [true, false, true]);
+      assert.equal(await said.getByRole('link', { name: 'Add a record' }).getAttribute('href'), '/new/');
+      assert.deepEqual(await axe(tab, origin), []);
+      await Promise.all([tab.waitForEvent('load'), said.getByRole('link', { name: 'Try again' }).click()]);
       await said.waitFor();
+    });
+    await check('a list that follows is drawn again by the next good answer', 'industry/bad', {}, async (tab) => {
+      const said = tab.locator('.ui-island + .ui-lost');
+      await said.waitFor();
+      const answer = (props: object): Promise<void> => tab.evaluate((json) => {
+        const part = document.createElement('div');
+        part.innerHTML = `<script type="application/json" id="island-listpage-answer">${json}</` + 'script>';
+        document.body.dispatchEvent(new CustomEvent('poll:merged', { bubbles: true, detail: { replaced: [], inserted: [part] } }));
+      }, JSON.stringify(props).replaceAll('<', '\\u003C'));
+      await answer(PROPS);
+      await tab.waitForSelector('.ui-island table');
+      assert.equal(await said.isVisible(), false);
+      await answer(broken);
+      await said.waitFor();
+      assert.equal(await tab.locator('.ui-island table').count(), 0, 'the list of before never stands as if it were today’s');
+    });
+    for (const [name, cut] of [['a script that is refused', 'abort'], ['a script that is not there', 'missing']] as const) {
+      await t.test(`${name}: said as soon as the page is loaded`, async () => {
+        const tab = await browser.newPage();
+        await tab.route('**/gallery/listpage*.js', (route) => (cut === 'abort' ? route.abort() : route.fulfill({ status: 404, body: '' })));
+        await tab.goto(`${origin}/page/industry/cut`);
+        await tab.locator('.ui-island + .ui-lost').waitFor({ timeout: 5000 });
+        assert.deepEqual([await inSight(tab, 'could not be shown'), await inSight(tab, 'taking long'), await inSight(tab, 'Loading…')], [true, false, false]);
+        await tab.close();
+      });
+    }
+    await t.test('a script that never arrives: said after a quarter of a minute, without any script', async () => {
+      const tab = await browser.newPage();
+      await tab.route('**/*.js', () => { /* no answer, ever: neither the island's script nor the page's own */ });
+      await tab.goto(`${origin}/page/industry/cut`, { waitUntil: 'commit' });
+      const said = tab.locator('.ui-island + .ui-lost');
+      await said.waitFor({ state: 'attached' });
+      assert.deepEqual([await said.isVisible(), await inSight(tab, 'Loading…')], [false, true]);
+      assert.deepEqual(await said.evaluate((node) => { const style = getComputedStyle(node); return [style.animationName, style.animationDelay, style.animationFillMode]; }), ['ui-lost', '15s', 'forwards']);
+      await tab.evaluate(() => { document.getAnimations().forEach((each) => { each.finish(); }); });      // a quarter of a minute later
+      assert.deepEqual([await said.isVisible(), await inSight(tab, 'taking long'), await inSight(tab, 'could not be shown')], [true, true, false]);
+      assert.deepEqual(await said.getByRole('link').allInnerTexts(), ['Try again', 'Add a record']);
+      await tab.close();
+    });
+    await t.test('a chart whose file does not come: the list stands, and the page says what is missing', async () => {
+      const tab = await browser.newPage();
+      let asked = 0;
+      await tab.route('**/gallery/chunks/Charts*.js', (route) => { asked += 1; return route.abort(); });
+      await tab.goto(`${origin}/page/industry/charts`);
+      await tab.locator('.ui-island + .ui-lost').waitFor();
+      assert.deepEqual([asked > 0, await tab.locator('.ui-island table').isVisible(), await inSight(tab, 'could not be shown')], [true, true, true]);
+      await tab.close();
     });
   } finally {
     await browser.close();

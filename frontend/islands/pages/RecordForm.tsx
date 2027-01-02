@@ -12,6 +12,7 @@
 import { type FocusEvent, type FormEvent, Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { Boundary } from '../ui/Boundary.js';
 import { FormWords } from '../ui/Field.js';
 import { tidy } from '../../date-input.js';
 import { DRAFT } from '../../redraw.js';
@@ -489,7 +490,7 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
     case 'form':
       return <OwnForm block={block} csrfToken={csrfToken} optional={optional} />;
     case 'charts':
-      return <Suspense fallback={<LoadingState label={block.label} />}><Charts {...block} /></Suspense>;
+      return <Boundary><Suspense fallback={<LoadingState label={block.label} />}><Charts {...block} /></Suspense></Boundary>;
     default:
       return null;
   }

@@ -835,6 +835,17 @@ a.ui-tile[data-status="warning"]:focus-visible { box-shadow: var(--ring-focus), 
 .ui-empty-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-h2); font-weight: 600; line-height: 1.2; }
 .ui-empty-text { margin: 0; max-width: 70ch; color: var(--text-2); font-size: var(--fs-small); text-wrap: pretty; }
 .ui-empty .ui-btn { margin-top: var(--space-2); }
+/* What is said where an island is not drawn (templates/ui/_lost.html, beside it): after a quarter of a minute by an animation's
+   delay alone when nothing was drawn, so it needs no script; at once when the island failed (data-failed). What of a failed
+   island still stands (a list whose chart did not come) stays over it. */
+.ui-lost { display: none; margin-top: var(--space-3); }
+.ui-lost-ways { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.ui-island:not([data-mounted], [data-failed]) + .ui-lost { display: flex; visibility: hidden; animation: ui-lost 0s linear 15s forwards; }
+.ui-island[data-failed] + .ui-lost { display: flex; }
+.ui-island[data-failed] + .ui-lost > [data-late],
+.ui-island:not([data-failed]) + .ui-lost > [data-lost],
+.ui-island[data-failed]:not([data-mounted]) > .ui-loading { display: none; }
+@keyframes ui-lost { to { visibility: visible; } }
 .ui-loading { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--cell-py, var(--space-3)) var(--cell-px, var(--space-4)); color: var(--text-2); font-size: var(--fs-small); }
 .ui-loading-line { display: flex; align-items: center; gap: var(--space-2); }
 .ui-skeleton { height: 14px; background: var(--gradient-skeleton); background-size: 200% 100%; animation: ui-shimmer 1.4s ease-in-out infinite; }

@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value
+from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 
 from core import platform, sealing
@@ -184,6 +184,13 @@ def open_cages(unit_ids):
 def live_lines():
     """The stock ledger's live lines (their operation not voided): what every count of fish is summed from."""
     return StockMovement.objects.filter(operation__is_deleted=False)
+
+
+def there_before(unit_id, batch_id, day):
+    """The fish of a batch in a unit at the end of the day before `day`, for a question beside each of many rows (each an `OuterRef`);
+    null where none of it ever was."""
+    return Subquery(live_lines().filter(unit_id=unit_id, batch_id=batch_id, operation__date__lt=day).order_by()
+                    .values('batch_id').annotate(fish=Sum('count_delta')).values('fish'))
 
 
 def lines_of_operation(operation):

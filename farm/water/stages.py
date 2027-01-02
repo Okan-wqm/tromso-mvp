@@ -1,5 +1,5 @@
 """What is known of the life stage of the fish a water value concerns, for the limit rows that are set by stage (evaluate.Limits.judging):
-- eggs and alevins: a batch stocked as eggs or as larvae, until the day of its first recorded feeding (`first_fed`), or until its fish
+- eggs and alevins: a batch stocked as eggs or as larvae, until the day of its first recorded feeding (farm.feeding.read.first_fed), or until its fish
   weigh more than any egg or alevin does (`PAST_THE_YOLK_G`: an opening balance of fish that were stocked as eggs long ago, a farm that
   weighs and records no feed). Whether eggs have hatched is not recorded, so a batch stocked as eggs may be either: both rows count;
 - fish that feed: their average weight in the unit at the end of the day, as the stock ledger has it (farm.stock.fold). Between two
@@ -11,13 +11,10 @@ row by weight. Nothing is stored."""
 from bisect import bisect_right
 from collections import defaultdict
 
-from django.db.models import OuterRef, Subquery, Sum
-
-from core import platform, sealing
-from farm.models import FeedingRecord
+from core import platform
 from farm.models.stock import InputStage
 from farm.stock.fold import StockError, fold
-from farm.stock.read import ledger, live_lines
+from farm.stock.read import ledger
 
 from .evaluate import ALEVINS, EGGS_ALEVINS
 
@@ -26,25 +23,6 @@ YOUNG = {InputStage.EGGS: EGGS_ALEVINS, InputStage.LARVAE: (ALEVINS,)}
 # A fact of the fish and no farm's choice: the largest eggs of any fish kept, a salmon's, weigh well under half a gram, and an alevin
 # lives on what the egg held. An average of a gram is of fish that feed, whatever was recorded.
 PAST_THE_YOLK_G = 1
-
-
-def first_fed(batch_ids):
-    """{batch id: the day of its first feeding}, of the batches that have been fed: the earliest recorded feeding of a unit on a day the
-    batch had fish there at the start of. One query, however many batches. Fish of one batch hatch and start feeding together: a feeding
-    of any of its units is the batch's. Read as the system, as the ledger is (farm.stock.read._read_lines): which limits count is the same
-    whoever looks."""
-    fed = FeedingRecord.objects.filter(unit_id=OuterRef('unit_id'), date__gt=OuterRef('operation__date')).order_by('date')
-    before = live_lines().filter(unit_id=OuterRef('unit_id'), batch_id=OuterRef('batch_id'), operation__date__lt=OuterRef('fed'))
-    came = (live_lines().filter(batch_id__in=batch_ids, count_delta__gt=0).order_by()
-            .annotate(fed=Subquery(fed.values('date')[:1]))
-            .annotate(there=Subquery(before.order_by().values('batch_id').annotate(fish=Sum('count_delta')).values('fish')))
-            .filter(there__gt=0))
-    found = {}
-    with sealing.system('the first feeding of a batch: which water limits count for it'):
-        rows = list(came.values_list('batch_id', 'fed'))
-    for batch_id, day in rows:
-        found[batch_id] = min(day, found.get(batch_id, day))
-    return found
 
 
 def weights(batch_ids):
@@ -78,6 +56,7 @@ class Stages:
     species that have a limit row by weight (evaluate.Limits.by_weight)."""
 
     def __init__(self, batches, by_weight):
+        from farm.feeding.read import first_fed         # which reads the water's temperature for a ration, and so imports this package
         self.batches = batches
         young = [pk for pk, (_species, stage) in batches.items() if stage in YOUNG]
         self.fed = first_fed(young) if young else {}

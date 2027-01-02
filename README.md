@@ -3242,6 +3242,10 @@ activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L
 100 of nitrate, 10 of CO₂, 100 of alkalinity): none of the 1,520 samples of the filled test farm's five weeks would have been asked about. A
 sensor's value is not compared, a command or an import is not asked, and the last sample is the last one the person may read; in
 the log the question tells neither its value nor its time to a reader who may not.
+**A value too low for its unit is asked about the same way**, with nothing before it to compare with: below **Ask about a value below** of
+Water freshness, unless the last one at the point was below it too (soft water is asked about once). Farm 0101 seeds it for the alkalinity
+alone, 10 mg/L: a plain 2 meant as mmol/L was stored as 2 mg/L, a fiftieth of it, so the question reads the unit back ("Is it 2 mg/L as
+CaCO₃, or 2 mmol/L (meq/L), which is 100 mg/L?").
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,

@@ -1,13 +1,13 @@
 {% extends "crud/list.html" %}
 {% load i18n %}
 {% comment %} Setup › Reference data › Water freshness (farm.resources.WaterFreshnessResource): per water parameter, how long a
-   value says something about the water now, how often it is sampled and how far from the last one a value is asked about. The user's reference data, never the code's (alarm plan §7c). {% endcomment %}
+   value says something about the water now, how often it is sampled and how far from the last one, and under what, a value is asked about. The user's reference data, never the code's (alarm plan §7c). {% endcomment %}
 {% block search_placeholder %}{% trans "Search" %}{% endblock %}
 {% block empty_text %}{% trans "One row per water parameter is made by the platform; it is changed, never added or deleted." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th scope="col">{% trans "Parameter" %}</th><th scope="col" class="num">{% trans "Fresh for (hours)" %}</th><th scope="col" class="num">{% trans "Sampled every (days)" %}</th><th scope="col" class="num">{% trans "Ask about a change of more than" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <thead><tr><th scope="col">{% trans "Parameter" %}</th><th scope="col" class="num">{% trans "Fresh for (hours)" %}</th><th scope="col" class="num">{% trans "Sampled every (days)" %}</th><th scope="col" class="num">{% trans "Ask about a change of more than" %}</th><th scope="col" class="num">{% trans "Ask about a value below" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
       {% for row in objects %}
       <tr>
@@ -15,6 +15,7 @@
         <td class="num">{{ row.fresh_hours }}</td>
         <td class="num">{{ row.sample_days|default_if_none:"" }}</td>
         <td class="num">{% if row.ask_change is not None %}{{ row.ask_change|floatformat:"-2" }}{% endif %}</td>
+        <td class="num">{% if row.ask_below is not None %}{{ row.ask_below|floatformat:"-2" }}{% endif %}</td>
         <td class="row-actions">{% if can_change %}<a class="icon-button" href="{% url 'farm:waterfreshness_edit' row.pk %}" data-modal title="{% trans "Edit" %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% trans "Edit" %}</span></a>{% endif %}</td>
       </tr>
       {% endfor %}

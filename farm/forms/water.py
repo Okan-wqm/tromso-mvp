@@ -994,7 +994,7 @@ class CalculatorForm(forms.Form):
         return data
 
 
-FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change'])]
+FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change', 'ask_below'])]
 
 
 class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
@@ -1018,12 +1018,15 @@ class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
                       'ask_change': _('In the parameter’s own unit. A value typed further than this from the last one taken at '
                                       'the point in the 30 days before it is asked about, never refused (8.0 typed as 28.0). '
                                       'Empty: never asked. The program starts wide: set your own, with your fish-health '
-                                      'service.')}
+                                      'service.'),
+                      'ask_below': _('In the parameter’s own unit. A value typed below this is asked about, never refused, unless the '
+                                     'last one at the point was below it too: it may be right in another unit (2 mmol/L of alkalinity '
+                                     'is 100 mg/L as CaCO₃). Empty: never asked.')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it or types it
-            del self.fields['sample_days'], self.fields['ask_change']
+            del self.fields['sample_days'], self.fields['ask_change'], self.fields['ask_below']
 
     def clean(self):
         cleaned = super().clean()

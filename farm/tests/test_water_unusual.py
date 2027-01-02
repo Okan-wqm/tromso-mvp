@@ -111,6 +111,36 @@ class FarValueTests(ReadAnew, WaterTestCase):
                          {'T-01 › Middle': 'critical', 'T-02 › Middle': 'critical', 'R1 › Loop': 'normal'})
         self.assertNotIn('T-02', audit.said(entries['T-01 › Middle'].changes['Unusual figures confirmed'][1]))
 
+    def test_an_alkalinity_that_looks_typed_in_mmol_is_asked_with_its_unit(self):
+        """The fish scientist's finding 14: a plain 2, mmol/L meant, was stored as 2 mg/L, a fiftieth of it, and nothing was asked."""
+        said = ('Alkalinity (mg/L as CaCO₃) at T-01 › Middle: 2 is below 10, under which a value is asked about: check the value and its unit. '
+                'Is it 2 mg/L as CaCO₃, or 2 mmol/L (meq/L), which is 100 mg/L?')
+        self.assertEqual(self.asked(alkalinity_mg_l=2), [said])
+        self.assertEqual(self.asked(alkalinity_mg_l=10), [])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                data = self.data(alkalinity_mg_l='2')
+                response = self.client.post(f'{self.url}?ui={look}', data)
+                self.assertEqual(response.status_code, 422)
+                self.assertIn(said, unescape(response.content.decode()))
+                self.assertEqual(self.client.post(self.url, {**data, 'unusual_ack': box(response)}).status_code, 302)
+                sample = WaterMeasurement.objects.order_by('-created_at').first()
+                self.assertEqual(AuditLog.objects.get(entity_type='water sample', entity_id=str(sample.pk)).severity, 'critical')
+                services.void(self.user, sample, 'the next look')
+
+    def test_soft_water_is_asked_about_once_and_again_after_an_ordinary_one(self):
+        self.sample(self.t1, hours=10, alkalinity_mg_l=4)
+        self.assertEqual(self.asked(alkalinity_mg_l=5), [])
+        self.sample(self.t1, hours=5, alkalinity_mg_l=60)
+        self.assertEqual(len(self.asked(alkalinity_mg_l=5)), 1)
+        WaterFreshness.objects.filter(parameter='alkalinity_mg_l').update(ask_below=None)
+        freshness.forget()
+        self.assertEqual(self.asked(alkalinity_mg_l=5), [])
+        WaterFreshness.objects.filter(parameter='ph').update(ask_below=6)
+        freshness.forget()
+        self.assertEqual(self.asked(self.t2, ph='5.5'), ['pH (NBS scale) at T-02 › Middle: 5.50 is below 6, under which a value is asked about: check '
+                                                         'the value and its unit.'])
+
     def test_nobody_is_asked_where_no_person_answers(self):
         self.assertTrue(services.record(self.user, point=self.mid1, measured_at=self.ago(hours=1), source='manual',
                                         values={'temperature_c': D(28)}).pk)
@@ -133,6 +163,18 @@ class SettingTests(ReadAnew, WaterTestCase):
         response = self.client.post(reverse('farm:waterfreshness_edit', args=[row.pk]), {
             'version': row.version + 1, 'fresh_hours': row.fresh_hours, 'sample_days': '', 'ask_change': '0'})
         self.assertEqual(response.status_code, 200)
+
+    def test_the_value_it_asks_below_is_the_farms_too(self):
+        self.client.force_login(get_user_model().objects.create_superuser('su', 'su@example.com', 'x'))
+        row = WaterFreshness.objects.get(parameter='alkalinity_mg_l')
+        self.assertEqual(row.ask_below, D(10))
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('farm:waterfreshness_list'), {'ui': look}), 'Ask about a value below')
+        data = {'version': row.version, 'fresh_hours': row.fresh_hours, 'sample_days': '', 'ask_change': '100'}
+        self.assertEqual(self.client.post(reverse('farm:waterfreshness_edit', args=[row.pk]), {**data, 'ask_below': '0'}).status_code, 200)
+        self.assertEqual(self.client.post(reverse('farm:waterfreshness_edit', args=[row.pk]), {**data, 'ask_below': '5'}).status_code, 302)
+        self.assertEqual(freshness.ask_below(), {'alkalinity_mg_l': D(5)})
+        self.assertIn('Ask about a value below', AuditLog.objects.filter(entity_type='water freshness').first().changes)
 
 
 class ReminderTests(ReadAnew, WaterTestCase):

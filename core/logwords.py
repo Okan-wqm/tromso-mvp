@@ -156,6 +156,8 @@ ASKED = {
         'value limit',
     '%(label)s %(value)s at %(point)s: the last one, of %(time)s, was %(last)s. A change of more than %(limit)s is asked about: '
     'check the value, its unit and the point.': 'value last limit',
+    '%(label)s at %(point)s: %(value)s is below %(limit)s, under which a value is asked about: check the value and its unit.': 'value limit',
+    'Is it %(value)s mg/L as CaCO₃, or %(value)s mmol/L (meq/L), which is %(converted)s mg/L?': 'value converted',
     f'Late result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}.': 'value newer',
     f'Earlier result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}.': 'value newer',
     f'Superseded result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}; whether it was entered late could not be '

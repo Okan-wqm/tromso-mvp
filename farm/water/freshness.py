@@ -6,8 +6,8 @@ code's:
   tolerance, `tolerance`): one moment for two clocks. A value further ahead, up to the ingest contract's hour
   (evaluate.MAX_AHEAD), still decides its unit's status and its alarm is never delayed (alarms/sources.py seen_at).
 - per parameter, how often the farm samples it (the same row, `sample_days`): what the water round lists as waiting
-  (farm/water/due.py), and how far from the last value one typed is asked about (`ask_change`; farm/water/unusual.py). They judge
-  no value.
+  (farm/water/due.py), and how far from the last value, and under what value, one typed is asked about (`ask_change`, `ask_below`;
+  farm/water/unusual.py). They judge no value.
 A live value's freshness is its channel's (sensors.Channel `fresh_s`: its heartbeat times its own `fresh_heartbeats`).
 A worked-out value (NH₃-N, NH₄-N: a parameter with declared `inputs`) is never fresher than its oldest input
 (`derived_until`): it stops being fresh when the first value it was worked out from does, never later than its own row.
@@ -53,10 +53,11 @@ def forget(*args, **kwargs):
 def _load():
     from core import platform
     from farm.models import WaterFreshness
-    rows = list(WaterFreshness.objects.values_list('parameter', 'fresh_hours', 'sample_days', 'ask_change'))
+    rows = list(WaterFreshness.objects.values_list('parameter', 'fresh_hours', 'sample_days', 'ask_change', 'ask_below'))
     return {'hours': {code: hours for code, hours, *_rest in rows},
-            'sample_days': {code: days for code, _hours, days, _change in rows if days is not None},
-            'ask_change': {code: change for code, *_rest, change in rows if change is not None},
+            'sample_days': {code: days for code, _hours, days, *_rest in rows if days is not None},
+            'ask_change': {code: change for code, *_rest, change, _below in rows if change is not None},
+            'ask_below': {code: below for code, *_rest, below in rows if below is not None},
             'tolerance': timedelta(seconds=platform.clock_tolerance_seconds())}
 
 
@@ -92,6 +93,11 @@ def sample_days():
 def ask_change():
     """{parameter: how far from the last value at its point a value typed is asked about}; one without is never asked about."""
     return dict(_rules()['ask_change'])
+
+
+def ask_below():
+    """{parameter: the value under which one typed is asked about}; one without is never asked about."""
+    return dict(_rules()['ask_below'])
 
 
 def tolerance():

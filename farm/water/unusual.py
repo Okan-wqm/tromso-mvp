@@ -2,7 +2,12 @@
 typed as 28.0, which the alarms, the ration and a withdrawal's degree-days would read). Asked, never refused, as the stock's figures are
 (farm/stock/unusual.py: the same answer, the fingerprint of the very questions shown): the water may have changed.
 
-How far is far is the farm's, per parameter, in its own unit (farm.WaterFreshness `ask_change`; empty: never asked). The last value is
+A value under what the farm's waters have is asked about too, with nothing before it to compare with: it may be right in another unit (the
+fish scientist's finding 14: an alkalinity of 2 mmol/L typed as 2 is stored as 2 mg/L as CaCO₃, a fiftieth of it). Soft water can truly be
+so, so it is not asked again where the last value at the point was under it as well.
+
+How far is far, and how low is low, is the farm's, per parameter, in its own unit (farm.WaterFreshness `ask_change`, `ask_below`; empty:
+never asked). The last value is
 the newest sample of the parameter at the same point before this one, at most as old as the pages read back (read.WINDOW), and is said
 with its time, but to whom may not read that sample (one of a confidential trial's days at the tank): to them its value is not said, in
 the activity log either. A sensor's value is not compared: what a person typed is, with what a person typed."""
@@ -44,17 +49,44 @@ class Far:
             'last': number_format(self.last, self.parameter.decimals), 'limit': number_format(self.limit.normalize())}
 
 
+# 1 mmol/L of alkalinity (of H⁺, as NS-EN ISO 9963-1 reports it) in mg/L as CaCO₃, as the field's help has it: 50.04.
+CACO3_PER_MMOL = 50
+
+
+@dataclass(frozen=True)
+class Low:
+    """A value under what the farm asks about (`ask_below`); called, it reads the unit back, and the alkalinity's other one."""
+    point: object
+    parameter: parameters.Parameter
+    value: Decimal
+    limit: Decimal
+
+    def __call__(self):
+        shown = number_format(self.value, self.parameter.decimals)
+        said = _('%(label)s at %(point)s: %(value)s is below %(limit)s, under which a value is asked about: check the value and its unit.') % {
+            'label': self.parameter.label, 'value': shown, 'point': self.point, 'limit': number_format(self.limit.normalize())}
+        if self.parameter.code != 'alkalinity_mg_l':
+            return said
+        return '{} {}'.format(said, _('Is it %(value)s mg/L as CaCO₃, or %(value)s mmol/L (meq/L), which is %(converted)s mg/L?') % {
+            'value': shown, 'converted': number_format(self.value * CACO3_PER_MMOL, self.parameter.decimals)})
+
+
 def questions(rows, measured_at):
-    """[Far] of the values of a sample or a round about to be written, `rows` [(point, {code: value})] as they will be stored.
+    """[Far or Low] of the values of a sample or a round about to be written, `rows` [(point, {code: value})] as they will be stored.
     One statement a parameter, however many the points."""
-    limits, found = freshness.ask_change(), []
-    codes = [code for code in parameters.COLUMNS if code in limits and any(values.get(code) is not None for _point, values in rows)]
+    limits, lows, found = freshness.ask_change(), freshness.ask_below(), []
+    codes = [code for code in parameters.COLUMNS if (code in limits or code in lows)
+             and any(values.get(code) is not None for _point, values in rows)]
     last = {code: _last([point.pk for point, values in rows if values.get(code) is not None], code, measured_at) for code in codes}
     for point, values in rows:
         for code in codes:
-            before = last[code].get(point.pk)
-            if values.get(code) is not None and before is not None and abs(values[code] - before[-1]) > limits[code]:
-                found.append(Far(point, parameters.get(code), values[code], *before, limits[code]))
+            before, value = last[code].get(point.pk), values.get(code)
+            if value is None:
+                continue
+            if code in limits and before is not None and abs(value - before[-1]) > limits[code]:
+                found.append(Far(point, parameters.get(code), value, *before, limits[code]))
+            elif code in lows and value < lows[code] and (before is None or before[-1] >= lows[code]):
+                found.append(Low(point, parameters.get(code), value, lows[code]))
     return found
 
 

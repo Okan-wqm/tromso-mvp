@@ -7,7 +7,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
-{% block head_status %}{% if own and not forgotten and open_punch %}<div class="ui-head-status"><span class="ui-chip" data-status="ok">{% include "icons/_icon.html" with name="check" %}<span>{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span></span></div>{% endif %}{% endblock %}
+{% block head_status %}{% if own and not forgotten and open_punch %}<div class="ui-head-status"><span class="ui-chip" data-status="ok">{% include "icons/_icon.html" with name="check-circle" %}<span>{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span></span></div>{% endif %}{% endblock %}
 {% block head_actions %}<div class="ui-head-actions ui-screen-only">
   <a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% include "icons/_icon.html" with name="users" %}{% trans "People on site" %}</a>
   {# who only clocks themselves in and out has that as the page's main action; who also enters others' presence has Mark present #}

@@ -1,5 +1,7 @@
-"""Every icon the menu and the tabs name exists as a file: `icons/_icon.html` includes it, and a missing one would raise
-on every page that shows the entry."""
+"""Every icon the menu, the tabs and the templates name exists as a file: `icons/_icon.html` includes it, and a missing one would
+raise on every page that shows the entry."""
+import re
+
 from django.conf import settings
 from django.template.loader import get_template
 from django.test import SimpleTestCase
@@ -33,3 +35,14 @@ class IconTests(SimpleTestCase):
         for name in ('monitor', 'maximize', 'x'):
             with self.subTest(icon=name):
                 self.assertIconExists(name, name)
+
+    def test_the_icons_the_templates_name_exist(self):
+        """Every page, in every state it can be in: a chip drawn only for who has clocked in named an icon that is no file, so the page
+        with the button to clock out was a server error from the moment somebody clocked in."""
+        found = 0
+        for path in sorted((settings.BASE_DIR / 'templates').rglob('*.html')):
+            for name in re.findall(r'icons/_icon\.html["\'] with name=["\']([^"\']+)["\']', path.read_text(encoding='utf-8')):
+                with self.subTest(template=path.name, icon=name):
+                    self.assertIconExists(name, path.name)
+                    found += 1
+        self.assertGreater(found, 100)

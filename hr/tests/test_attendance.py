@@ -186,6 +186,19 @@ class SelfPunchTests(PeopleTestCase):
         self.client.post(reverse('hr:production_punch', args=['out']))
         self.assertIsNotNone(AttendanceRecord.objects.get().clock_out)
 
+    def test_the_page_opens_while_in_and_says_since_when_and_the_way_out(self):
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.client.force_login(self.ann)
+                self.client.get(reverse('hr:production_today'), {'ui': look})
+                inside = self.client.post(reverse('hr:production_punch', args=['in']), follow=True)
+                self.assertContains(inside, 'Clocked in since')
+                self.assertContains(inside, 'Clock out</button>')
+                out = self.client.post(reverse('hr:production_punch', args=['out']), follow=True)
+                self.assertNotContains(out, 'Clocked in since')
+                self.assertFalse(AttendanceRecord.objects.filter(clock_out=None).exists())
+                AttendanceRecord.objects.all().delete()                     # for the other look: an empty day again
+
 
 class EnteredPresenceTests(PeopleTestCase):
     def setUp(self):

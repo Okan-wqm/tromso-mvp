@@ -123,9 +123,13 @@ def feedings(unit_ids=None, since=None):
             in rows.values_list('pk', 'unit_id', 'date', 'amount_kg', 'meals', 'time', 'created_at', 'target')]
 
 
-def last_feed(unit_id, target):
-    """The id of the feed the unit's `target` fish (FeedTarget) had last, of the feedings the person may read; None without one."""
-    return FeedingRecord.objects.filter(unit=unit_id, target=target).order_by('-date', '-created_at').values_list('feed_id', flat=True).first()
+def last_feeds(unit_ids):
+    """{(unit id, FeedTarget): the id of the feed those fish had last}, of the feedings the person may read: one read of the units,
+    each answered by its newest record (the index on unit and date), however long its history."""
+    had = {target: Subquery(FeedingRecord.objects.filter(unit=OuterRef('pk'), target=target).order_by('-date', '-created_at')
+                            .values('feed_id')[:1]) for target in FeedTarget.values}
+    return {(row['pk'], target): row[target] for row in Tank.objects.filter(pk__in=unit_ids).values('pk', **had)
+            for target in had if row[target] is not None}
 
 
 def _fed_by_day(since):

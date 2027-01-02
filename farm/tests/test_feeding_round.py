@@ -31,6 +31,7 @@ from ..models import (
     Feed, FeedingRecord, FeedSuitability, HandlingPlanItem, ProductionDepartment, Site, Supplier, System, Tank,
     WithdrawalAcknowledgement,
 )
+from ..models.feed import FeedStatus
 from ..models.feeding import FeedTarget
 from ..stock import integrity, services as stock_services
 from ..stock.dates import shown_date, site_today
@@ -149,6 +150,19 @@ class PageTests(RoundCase):
         self.assertIsNone(self.row(self.opened(), self.t2)['feed'].value())
         self.record('6', days_ago=0)
         self.assertEqual(self.row(self.opened(), self.t1).ration[0], 'Next meal: ration given')
+
+    def test_without_a_next_meal_the_feed_they_had_last_is_filled_in_and_said_and_is_no_entry(self):
+        self.record('3', days_ago=1, unit=self.t2)
+        page = self.opened()
+        row = self.row(page, self.t2)
+        self.assertEqual((row['feed'].value(), row['amount_kg'].value()), (str(self.feed.pk), None))
+        self.assertContains(page, '<p class="ui-suggested">As last time</p>', count=1)          # T-01 never had any: its choice is open
+        self.assertIsNone(self.row(page, self.t1)['feed'].value())
+        self.assertRefused(self.post(self.sent(page)))                                         # the feed alone records nothing
+        self.assertEqual(self.post(self.sent(page, [(self.t2, {'amount_kg': '2'})])).status_code, 302)
+        self.assertEqual(self.fed(), [('T-02', PRODUCTION, D('2'), 'GR-4', '')])
+        Feed.objects.filter(pk=self.feed.pk).update(status=FeedStatus.INACTIVE)
+        self.assertIsNone(self.row(self.opened(), self.t2)['feed'].value())                    # a feed no longer in use is not offered
 
     def test_the_temperature_a_ration_is_read_at_is_said_with_it(self):
         """Also of a ration that is given and of a day that is over: its source, or the warning of a stand-in; and what these

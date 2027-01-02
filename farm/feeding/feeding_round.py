@@ -171,7 +171,7 @@ def _rows(user, data, sent, offered, stock, day):
     last = {target: read.last_fed_in({pk: item.of(target) for pk, item in stock.items() if item.of(target).count},
                                      lines=projection.walked.lines) for target in {target for _unit, target in offered}}
     feeds = {str(feed.pk): feed for feed in active_feeds()}
-    chips = placements.of(list(units.values()), user)
+    chips, usual = placements.of(list(units.values()), user), read.last_feeds(list(units))
     rows = []
     for unit, target in offered:
         unit_day, here = projection.days.get((unit.pk, day)), local_today(unit)
@@ -179,7 +179,7 @@ def _rows(user, data, sent, offered, stock, day):
         lines = [line for line in read.meal_lines(unit_day, batches, day) if line['cleaner'] == cleaner]
         meal = read.meal_of(lines) if day == here else None
         prefix = FeedingRowForm.prefix_of(unit.pk, target)
-        row = FeedingRowForm(data, unit=unit, target=target, fish=fish.get(unit.pk), feeds=feeds, meal=meal,
+        row = FeedingRowForm(data, unit=unit, target=target, fish=fish.get(unit.pk), feeds=feeds, meal=meal, usual=usual.get((unit.pk, target)),
                              recorded=recorded.get((unit.pk, target), ()), initial={
             name: sent[f'{prefix}-{name}'] for name in ('amount_kg', 'feed', 'notes') if f'{prefix}-{name}' in sent})
         row.stock = stock[unit.pk].of(target) if unit.pk in stock and stock[unit.pk].of(target).count else None

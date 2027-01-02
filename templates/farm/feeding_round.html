@@ -1,5 +1,5 @@
 {% extends "farm/round.html" %}
-{% load i18n stock %}
+{% load i18n stock crud %}
 {% comment %} The feeding round (farm.feeding.feeding_round): what was fed in the units of a site, a production department or a system, a
    row for a unit's fish and one for the cleaner fish beside them: the next meal as the meal board says it, what is recorded on the
    day already, the amount given, its feed and a remark. What the service asks or refuses of a row stands right under it. On a phone
@@ -33,7 +33,7 @@
             {% if row.recorded %}<span class="ui-cell-sub">{% blocktrans trimmed with date=day|date:"DATE_FORMAT" said=row.recorded|join:"; " %}Recorded already on {{ date }}: {{ said }}{% endblocktrans %}</span>{% elif row.last_fed %}<span class="ui-cell-sub">{{ row.last_fed }}</span>{% endif %}
             {% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}</th>
           {% for field in row.visible_fields %}{% if field.name not in row.ack_fields %}
-          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} places-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }}{% if row.cleaner %} · {% trans "Cleaner fish" %}{% endif %} · {{ field.label }}</label>{% if field.name == "notes" %}<details class="places-note"{% if field.value or field.errors %} open{% endif %}><summary>{{ field.label }}</summary>{{ field }}</details>{% else %}{{ field }}{% endif %}{{ field.errors }}</td>
+          <td class="field{% if field.errors %} has-error{% endif %}{% if field.name == "notes" %} places-remark{% endif %}"><label class="sr-only" for="{{ field.id_for_label }}">{{ row.unit.code }}{% if row.cleaner %} · {% trans "Cleaner fish" %}{% endif %} · {{ field.label }}</label>{% if field.name == "notes" %}<details class="places-note"{% if field.value or field.errors %} open{% endif %}><summary>{{ field.label }}</summary>{{ field }}</details>{% else %}{{ field }}{% asked field as ask %}{% if ask.suggested %}<p class="ui-suggested">{{ ask.suggested }}</p>{% endif %}{% endif %}{{ field.errors }}</td>
           {% endif %}{% endfor %}
         </tr>
         {% include "farm/_round_said.html" %}

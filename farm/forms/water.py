@@ -403,6 +403,10 @@ class RoundScopeForm(PlacesForm):
     include = forms.MultipleChoiceField(label=_('Also list'), required=False, widget=forms.CheckboxSelectMultiple,
                                         choices=INCLUDE_CHOICES)
 
+    def said(self):
+        """The places, and that the values the table asks for are chosen behind the same button."""
+        return f'{super().said()} · {self.fields["columns"].label}'
+
     def scope(self):
         """(site, department, system, columns, include) chosen; columns default to the morning round's."""
         if not self.is_valid():
@@ -476,6 +480,8 @@ class RoundRowForm(OxygenInputs, ValuesMixin, forms.Form):
         for parameter in MEASURED:
             if parameter.code in columns:
                 self.fields[parameter.code] = value_field(parameter)
+        for field in self.fields.values():
+            field.offered = ''              # what the cell says under its box (farm/water_round.html)
         if {parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT} & set(columns):
             self._offer(point, water, assumed)
         self.order_fields([*columns, 'notes'])

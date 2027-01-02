@@ -192,6 +192,15 @@
   .ui-more > summary::-webkit-details-marker, .ui-more[open] .ui-more-closed, .ui-more:not([open]) .ui-more-open { display: none; }
   .panel-help:has(+ .ui-more:not([open])), .ui-notice:has(+ .ui-more:not([open])) .ui-notice-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
+/* A round's hall is chosen once: its choices stand behind the button that names it at the desk too (templates/farm/round.html). */
+@media screen and (min-width: 640px) {
+  .round-scope > .ui-filters { display: block; }
+  .round-scope > .ui-filters > .ui-btn { display: inline-flex; width: fit-content; margin: 0; list-style: none; }
+  .round-scope > .ui-filters > .ui-btn::-webkit-details-marker { display: none; }
+  .round-scope > .ui-filters:not([open]) ~ * { display: none !important; }
+  .round-scope > .ui-filters[open] { margin-bottom: var(--space-3); }
+  .round-scope .field-set > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-1) var(--space-4); }
+}
 
 /* ====================================================================================================== Table ===
    A real <table class="ui-table"> in a ui-table-wrap that scrolls inside itself and shades the edge it goes on past.
@@ -500,6 +509,8 @@
   margin: var(--space-5) calc(-1 * var(--bar-side, 0px)) 0; padding: var(--space-3) var(--bar-side, 0px);
   border-top: 1px solid var(--line-hair); background: var(--surface-canvas);
 }
+[data-ui="next"] :is(.record-form, .round-form) > .form-actions { justify-content: flex-start; }
+.ui-plate-body > .round-form > .form-actions { background: var(--surface-sheet); }          /* a round stands on a plate */
 [data-ui="next"] { --bar-foot: var(--keys-h, 0px); }
 @media (max-width: 1023px) { [data-ui="next"] { --bar-foot: max(var(--keys-h, 0px), calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px))); } }
 html:has(.ui-form-bar, .record-form > .form-actions, .round-form > .form-actions):not([data-wall]) { scroll-padding-bottom: calc(var(--bar-foot, 0px) + 5.5rem); }

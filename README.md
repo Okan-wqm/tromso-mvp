@@ -962,8 +962,8 @@ write, and the withdrawals are worked out once for the round; only when its deat
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
-the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
-the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. The
+places stand behind one button that names them ("Test Site North · Hall A"; a water round's also "Parameters") as soon as there are rows: whoever walks the hall
 chose them once, and the first unit with its field is then in sight. While nothing is chosen, or the choice has an error or no
 rows, they stand open. It is the button of the lists' filters (`templates/ui/_folded_filters.html`), which opens by itself when the
 address sets a filter; a round's address always sets its places, so its button does not.
@@ -2361,7 +2361,8 @@ production department or a system of it, a row for the fish of each unit and one
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
 (`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
-a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand,
+or, without one, the feed the unit had last, said under it ("As last time"). A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under

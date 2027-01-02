@@ -68,13 +68,16 @@ const fedRound = round(`<div class="ui-table-wrap" id="table"><table class="ui-t
   `<div class="feeding-shared">${control('Date', '<input id="day" type="text" value="01.01.2027">')}${control('Time of the last meal', '<input type="time" value="14:30">')}${control('Meals')}</div>`);
 
 for (const [name, drawn] of [['mortality', deadRound], ['feeding', fedRound]] as const) {
-  test(`the ${name} round: the first place is in sight on a phone, and the buttons end where the table ends`, { skip: skipWithout(BROWSERS) }, async () => {
+  test(`the ${name} round: the first place is in sight on a phone, the places stand behind one button, and Save stands where every form has it`, { skip: skipWithout(BROWSERS) }, async () => {
     await each(drawn, async (look, open) => {
       const desk = await open(1280);
-      const edges = await desk.evaluate(() => ['#table', '#show', '#record'].map((id) => Math.round((document.querySelector(id) as Element).getBoundingClientRect().right)));
-      assert.ok(Math.abs((edges[1] as number) - (edges[0] as number)) <= 1 && Math.abs((edges[2] as number) - (edges[0] as number)) <= 1, `${look}: ${JSON.stringify(edges)}`);
-      assert.equal(await desk.locator('.ui-filters').isVisible(), false, `${look}: no button on a desk`);
-      assert.equal(await desk.locator('.round-scope select').first().isVisible(), true, `${look}: the places stand open on a desk`);
+      const edges = (): Promise<number[][]> => desk.evaluate(() => ['#table', '#show', '#record', '.round-form > .form-actions > :first-child'].map((id) => (document.querySelector(id) as Element).getBoundingClientRect()).map((box) => [Math.round(box.left), Math.round(box.right)]));
+      assert.equal(await desk.locator('.round-scope select').first().isVisible(), false, `${look}: the places stand behind their button on a desk too`);
+      await desk.locator('.ui-filters summary').click();
+      assert.equal(await desk.locator('.round-scope select').first().isVisible(), true, `${look}: and open with it`);
+      const [table, show, record, cancel] = await edges() as [number[], number[], number[], number[]];
+      assert.ok(Math.abs((show[1] as number) - (table[1] as number)) <= 1, `${look}: what shows the places ends where they end: ${JSON.stringify([table, show])}`);
+      if (look === 'next') assert.ok(Math.abs((cancel[0] as number) - (table[0] as number)) <= 1 && (record[0] as number) > (cancel[1] as number), `${look}: the bar begins where the table begins: ${JSON.stringify([table, cancel, record])}`);
       await desk.close();
       const phone = await open(390, true);
       await phone.waitForFunction(() => document.querySelector('#table table')?.hasAttribute('data-cards'));

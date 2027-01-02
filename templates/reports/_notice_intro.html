@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %} What recording that Mattilsynet was told says first (reports.notice): said by the classic dialog (reports/notice.html) and,
+   read as its blocks, by the new look's (reports/dialogs.py). {% endcomment %}<p class="confirm-question">{% blocktrans trimmed with event=event site=event.site.name date=event.date|date:"DATE_FORMAT" %}{{ event }} · {{ site }} · {{ date }}{% endblocktrans %}</p>
+{% if why %}<p class="warn-text">{{ why }}</p>{% else %}<p>{% trans "This event owes no notice now: Mattilsynet has been told of it, or it is no event to notify of." %}</p>{% endif %}
+<p class="panel-help">{% blocktrans trimmed with way=way %}Tell Mattilsynet first: by telephone, or through {{ way }}. This program sends nothing; what you enter here records that it was told, when and by whom, and the warning stops.{% endblocktrans %}</p>

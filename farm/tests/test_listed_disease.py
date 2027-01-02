@@ -80,7 +80,9 @@ class ServiceTests(ListedDiseaseTestCase):
 
     def test_a_move_between_two_sites_is_asked_of_both_ends_and_one_inside_the_site_is_not(self):
         event = self.event()
-        self.assertFalse(self.moved(self.t2).listed_disease_ack)
+        # inside the site the law stops nothing: it is asked about as any infectious disease is (test_infection_follows.py)
+        self.assertEqual(list(self.refused(self.moved, self.t2)), ['infection_ack'])
+        self.assertFalse(self.moved(self.t2, disease={'infection_ack': True}).listed_disease_ack)
         self.assertEqual(self.refused(self.moved, self.other_site), {'listed_disease_ack': [self.said(event)]})
         HealthEvent.objects.filter(pk=event.pk).update(site=self.tromso)                   # now the site they come to
         event.refresh_from_db()
@@ -101,8 +103,9 @@ class ServiceTests(ListedDiseaseTestCase):
         self.assertTrue(StockOperation.objects.filter(kind='input', listed_disease_ack=True).exists())
 
     def test_what_is_not_asked(self):
-        """Sea lice, a disease that is notified only or not listed, an event of another site, one closed by the day, one of a
-        later day than the operation's, and a voided one."""
+        """Sea lice, a disease that is notified only or not listed (asked about by the box of every infectious disease,
+        test_infection_follows.py), an event of another site, one closed by the day, one of a later day than the operation's, and
+        a voided one."""
         self.event('sea_lice', confirmation='confirmed')
         self.event('vnn')
         self.event('ipn')
@@ -111,7 +114,7 @@ class ServiceTests(ListedDiseaseTestCase):
         self.event('pd', days_ago=0)
         gone = self.event('bkd')
         void_event(self.user, gone, 'Entered twice')
-        self.assertFalse(self.harvest(days_ago=1, disease=TICKED).listed_disease_ack)     # a tick not needed is not stored
+        self.assertFalse(self.harvest(days_ago=1, disease={**TICKED, 'infection_ack': True}).listed_disease_ack)     # a tick not needed is not stored
         self.assertEqual(StockOperation.objects.latest('created_at').mattilsynet_permission, '')
 
     def test_an_event_closed_later_still_asked_on_a_day_it_was_open(self):

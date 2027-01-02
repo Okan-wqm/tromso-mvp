@@ -5392,6 +5392,31 @@ read it is told that a listed disease is suspected or confirmed there, not which
 their own (Regulation (EU) 2016/429), which are not worked out here: Mattilsynet says what applies. `farm/tests/test_listed_disease.py`,
 `experiments/tests/test_listed_disease_sealed.py`.
 
+**An infectious disease in a unit, and its fish** (`farm/health/followed.py`): every diagnosis of the catalogue but sea lice is an
+infection (`diseases.ASKED_AT_MOVES`), and Mattilsynet writes that fish which are moved shall be clinically healthy, which fish of
+an outbreak of IPN or yersiniosis are not ("Helsebesøk ved mistanke om sykdom", 24.05.2023). While a health event with such a
+diagnosis is open in a unit, suspected or confirmed, a transfer, a grading, a stocking, a harvest or a delivery that takes fish out
+of the unit or into it is asked about at the save, inside one site too: the disease, where it is, and the event's recommendation word
+for word. One tick goes on (`StockOperation.infection_ack`, farm 0101; kept to those operations by a database check), shown in the
+unit's drawer and on Harvests and logged as critical with what was said. It is a question, never a refusal; a listed disease that
+stops the fish of the site is asked about by its own box alone.
+**The event goes with the fish**: fish moved out of the unit since the event's day carry it into the unit they came to, and on from
+there, for as long as that unit has held fish without a break. It is read from the ledger each time (`followed.at`), nothing is
+written on the event, so a voided move or a closed event takes it back. The drawer of that unit and its monitoring card show it with
+the day and the unit the fish came from, and its moves are asked about as the first unit's are. Held:
+`farm/tests/test_infection_follows.py`.
+
+**Mattilsynet has not been told** of a listed disease suspected or found, or of an event serious for the fish's welfare: a red row
+before every other under Needs attention on Production › Overview, the first tile of Company › Overview and a red sign on the Control
+centre, for everyone who may read the health events or the fish (`config/attention.py` `to_notify`), until the notice is filed. Who may
+not read the health events is told the site and the duty (dyrehelseforskriften § 7 binds everyone who suspects), not the disease.
+**Who records it**: a person with the reports' rights from the reports, as before, and a person with **Notify** (a column of
+Regulatory reports in the role matrix, `reports.notify_report`; the ready role Fish health has it) in one dialog,
+`/reports/notice/?health_event=<id>` (`reports/notice.py`): when and how Mattilsynet was told, the receipt, and what was told,
+filled in from the event. It makes the event's notice and files it in one transaction (or files the draft there is, or a correction
+when another diagnosis was told); it opens nothing else of the reports. Nothing is sent from here. Held:
+`reports/tests/test_notice_told.py`.
+
 **Sea-lice counts** (a read page with dialogs): per unit and day, the fish examined and the lice of each stage
 found on them in total (adult females, mobile, attached); the averages per fish are worked out, never stored
 rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows the
@@ -8560,7 +8585,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (`core/tests_matrix_notes.py`).
 - **Roles** (`/roles/`, Django `Group`): a table with each role's users and what it allows; the
   dialog has the name and a permission matrix (areas by group, columns Read / Create / Edit /
-  Delete, and Crew, All production, Names on site and Everyone where an area offers them: see Row scope, and for Names on site People on site). Create, Edit, Delete and Names on site include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
+  Delete, and Crew, All production, Names on site, Everyone and Notify (Regulatory reports: records that Mattilsynet was told of a health event, and includes nothing) where an area offers them: see Row scope, and for Names on site People on site). Create, Edit, Delete and Names on site include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
@@ -8576,7 +8601,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   |---|---|---|
   | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
   | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
-  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
+  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit), and that Mattilsynet was told of an event (Notify); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
   | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
   | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason, and every name on People on site | Deleting, planning shifts, attendance, the fish, accounts and roles |
   | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |

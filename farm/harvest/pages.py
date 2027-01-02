@@ -55,6 +55,8 @@ def _harvest_row(row):
         chips.append(L.chip('critical', str(words.MOVED_LISTED_DISEASE)))
         notes.append(_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
                      if operation.mattilsynet_permission else str(words.NO_PERMISSION_GIVEN))
+    if operation.infection_ack:
+        chips.append(L.chip('critical', str(words.MOVED_INFECTIOUS)))
     if operation.is_deleted:
         notes.append(_('voided by %(name)s: %(reason)s') % {
             'reason': operation.void_reason,

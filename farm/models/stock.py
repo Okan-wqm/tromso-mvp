@@ -410,6 +410,8 @@ class StockOperation(AuditedModel):
     # activity log says).
     listed_disease_ack = models.BooleanField(_('Moved although a listed disease is suspected or confirmed'), default=False)
     mattilsynet_permission = models.CharField(_('Mattilsynet’s permission'), max_length=200, blank=True)
+    # The person went on although an infectious diagnosis is open in a unit the fish left or came to (farm/health/followed.py).
+    infection_ack = models.BooleanField(_('Moved although an infectious disease is open in the unit'), default=False)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
@@ -453,6 +455,10 @@ class StockOperation(AuditedModel):
             models.CheckConstraint(
                 condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),
                 name='chk_stock_operations_listed_disease_ack',
+            ),
+            models.CheckConstraint(
+                condition=Q(infection_ack=False) | Q(kind__in=MOVING_OPERATIONS),
+                name='chk_stock_operations_infection_ack',
             ),
             models.CheckConstraint(
                 condition=Q(mattilsynet_permission='') | Q(listed_disease_ack=True),

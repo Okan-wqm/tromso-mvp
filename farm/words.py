@@ -199,6 +199,7 @@ A_HARVEST_IS_RECORDED_FROM_ITS_UNIT = _('A harvest is recorded from its unit’s
 HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
 # An operation gone on with although a listed disease was suspected or confirmed at its site (LAW-3).
 MOVED_LISTED_DISEASE = _('Moved although a listed disease is suspected or confirmed')
+MOVED_INFECTIOUS = _('Moved although an infectious disease is open in the unit')
 NO_PERMISSION_GIVEN = _('No permission from Mattilsynet was given.')
 PAPERWORK_MISSING = _('Paperwork missing')
 CORRECT = _('Correct')

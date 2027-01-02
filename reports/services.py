@@ -65,6 +65,12 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
     on a question for the authority that is still open or was answered differently from what the report does (`acknowledged`: the numbers the person confirmed by hand), which is
     logged with the question's text."""
     access.require(user, CHANGE)
+    return filed(user, report, submitted_at=submitted_at, channel=channel, reference=reference, version=version,
+                 content_sha256=content_sha256, acknowledged=acknowledged, authority_id=authority_id)
+
+
+def filed(user, report, *, submitted_at, channel, reference, version, content_sha256, acknowledged=(), authority_id=''):
+    """What `submit` does, for a caller that has asked its own right (reports/notice.py)."""
     with transaction.atomic():
         current = Report.objects.select_for_update().get(pk=report.pk)
         if current.version != version:
@@ -244,6 +250,11 @@ def start_correction(user, report):
     """A new draft that corrects the filed `report`: its key and its answers, to be checked against the records as
     they are now and filed again. Refused for a report not filed or one that already has a live correction."""
     access.require(user, ADD)
+    return correction_of(user, report)
+
+
+def correction_of(user, report):
+    """What `start_correction` does, for a caller that has asked its own right (reports/notice.py)."""
     from .resources import ReportResource
     with transaction.atomic():
         original = Report.objects.select_for_update().get(pk=report.pk)

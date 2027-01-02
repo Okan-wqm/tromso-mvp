@@ -27,10 +27,11 @@ from .text import lower
 # widen HR's rows for production: `crew` (Shift schedule: a production worker also sees the name and shift of the people
 # in their own department) and `all_production` (Employees: every production person, never the office's). Each is
 # offered by its one area; the other rows have an empty cell there. `on_site` (Attendance) shows every name on the list of
-# people on site, for an evacuation, whoever the reader's people are.
+# people on site, for an evacuation, whoever the reader's people are. `notify` (Regulatory reports) records that Mattilsynet was told
+# of a health event (reports/notice.py): an act, which opens nothing of its area.
 ACTIONS = [('view', _('Read')), ('add', _('Create')), ('change', _('Edit')), ('delete', _('Delete')),
            ('crew', _('Crew')), ('all_production', _('All production')), ('oversee', _('Oversee')),
-           ('on_site', _('Names on site')), ('all', _('Everyone'))]
+           ('on_site', _('Names on site')), ('all', _('Everyone')), ('notify', _('Notify'))]
 READ = 'view'
 ALL = 'all'
 # The actions that include Read on their area: the list of Names on site is opened from the area's own page. The others widen

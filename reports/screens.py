@@ -3,8 +3,9 @@ the filing freezes a snapshot, and a correction starts a new report. The rows a 
 resistance suspicions, sensitivity tests, unit answers) are row lists of the tab and come from the code."""
 from core.datamap import Screen, elsewhere, machine, no, system
 
-from . import views
+from . import notice, views
 from .forms import CloseForm, DutyDoneForm, SubmitForm
+from .notice import NoticeForm
 from .resources import ReportResource
 
 APPEND_ONLY = 'append-only: a database trigger refuses UPDATE and DELETE'
@@ -56,11 +57,11 @@ SCREENS = {
                  'closed_by': system('the person who closed it')},
     ),
     'Report': Screen(
-        create=(views.correct,),
+        create=(views.correct, notice.notice),
         edit=(views.submit,),
         read=(views.print_page, views.export, views.year_page),
         note='Recording the filing freezes the report (ReportSnapshot); a correction of a filed report is a new report.',
-        forms=(SubmitForm,),
+        forms=(SubmitForm, NoticeForm),
         columns={'corrects': system('set when a correction of a filed report is started'),
                  'deadline_on': system('the deadline when the filing is recorded'),
                  'filed_late': system('whether the filing came after the deadline, set when it is recorded'),

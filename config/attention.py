@@ -1,10 +1,10 @@
-"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the units whose deaths are
-raised, the sites whose daily round is not recorded, the plans whose day passed,
-the courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of
-today, the probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms
-count on. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and
-absent when there is none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
-config/production_props.py): the head's chips say `head`, once each."""
+"""What waits for a person's own act among the rows of Needs attention on Production › Overview: the health events Mattilsynet has
+not been told of, the units whose deaths are raised, the sites whose daily round is not recorded, the plans whose day passed, the
+courses nobody has said were given as planned, the units whose fish wait out degree-days with no water temperature of today, the
+probes whose calibration day has come or is near, and the times ahead when nobody is on shift whom the alarms count on. Each is
+read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is none.
+Its words are finished here once, and both looks draw them (templates/_production_overview.html, config/production_props.py): the
+head's chips say `head`, once each."""
 from dataclasses import dataclass
 
 from django.urls import reverse
@@ -15,7 +15,7 @@ from alarms import read as alarms_read
 from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
-from farm.health import read as health_read
+from farm.health import notices, read as health_read
 from farm.health.rises import beside, chip
 from farm.health.views import LAST_DAY
 from farm.models import Treatment
@@ -54,6 +54,40 @@ def _named(names, count):
     """The first of them, and how many more there are."""
     more = count - len(names)
     return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
+
+
+def to_notify(user):
+    """The health events Mattilsynet is to be told of at once and has not been (farm.health.notices.waiting: a listed disease suspected
+    or found, dyrehelseforskriften § 7; an event serious for the fish's welfare, akvakulturdriftsforskriften § 14), above everything
+    else until the notice is filed: for everyone who works with the fish of the site or their health, since § 7 binds each of them.
+    Who may not read the health events is told the site and the duty, not the event; who may file the notice gets the way to it."""
+    may_read = user.has_perm('farm.view_healthevent')
+    if not (may_read or user.has_perm('farm.view_stockoperation')):
+        return []
+    events = notices.waiting()
+    listed = sum(event.notifiable for event in events)
+    other = len(events) - listed
+    heads = {True: ngettext('%(count)s listed disease to notify Mattilsynet of', '%(count)s listed diseases to notify Mattilsynet of',
+                            listed) % {'count': listed},
+             False: ngettext('%(count)s event serious for the fish’s welfare to notify Mattilsynet of',
+                             '%(count)s events serious for the fish’s welfare to notify Mattilsynet of', other) % {'count': other}}
+    page = reverse('farm:healthevent_list') if may_read else reverse('farm:production_units')
+    rows = []
+    for event in sorted(events, key=lambda each: (not each.notifiable, each.date)):
+        start = notices.start_url(event, user) if may_read else ''
+        said = (_('%(event)s, %(day)s') % {'event': event, 'day': shown_date(event.date)} if may_read
+                else _('a listed disease is suspected or confirmed') if event.notifiable
+                else _('an event was serious for the welfare of the fish'))
+        ask = (notices.why(event) if start else
+               _('Mattilsynet has not been told. Tell it at once, by telephone if need be, and tell who is responsible for the fish’s health: '
+                 'whoever suspects a listed disease must notify it (dyrehelseforskriften § 7).') if event.notifiable else
+               _('Mattilsynet has not been told. Tell who is responsible for the fish’s health: it is to be told at once '
+                 '(akvakulturdriftsforskriften § 14).'))
+        rows.append(Ask('notice', f'notice-{event.pk}', 'octagon', _('Notify Mattilsynet'), event.site.name,
+                        f'{said[:1].upper()}{said[1:]}. {ask}', start or page,
+                        _('Record the notice') if start else _('Health events') if may_read else _('Production units'),
+                        heads[event.notifiable], 'critical', listed if event.notifiable else other, said, page))
+    return rows
 
 
 def deaths(user):
@@ -196,7 +230,7 @@ def shifts(user):
 
 def asks(user, holds, here):
     """The rows for this person; `holds`: farm.stock.views.overview's, `here`: the page a dialog comes back to."""
-    return [*deaths(user), *rounds(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
+    return [*to_notify(user), *deaths(user), *rounds(user), *shifts(user), *_temperatures(user, holds, here), *courses(user), *plans(user), *_calibrations(user)]
 
 
 def heads(rows):

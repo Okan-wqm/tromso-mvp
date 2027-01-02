@@ -65,9 +65,11 @@ READY_ROLES = (
                         'farm.handlingplanitem alarms.alarm sensors.reading knowledge.document knowledge.knowledgeentry'),
         *rights('view add change delete', 'farm.treatment farm.healthevent'),
         *rights('view add delete', 'farm.licecount'),
+        'reports.notify_report',
         *TOGETHER, *OVERSEE),
         can=_('For the vet or the fish-health biologist: records and changes treatments and health events, records sea-lice '
-              'counts, and takes a wrong one of these back, whoever typed it (Void, with the reason; it is logged). Reads '
+              'counts, and takes a wrong one of these back, whoever typed it (Void, with the reason; it is logged). Records '
+              'that Mattilsynet was told of a health event. Reads '
               'the fish, their feeding, their water, the harvests and their plan, the medicines, the limits, the alarms and '
               'the library. Sees the fish in the tanks of confidential experiments, never the experiment.'),
         cannot=_('Cannot record or void a death, a feeding or a water sample: the site manager does. Cannot void a treatment '
@@ -109,8 +111,9 @@ READY_ROLES = (
 # The areas no ready role opens, decided one by one: the platform admin ticks them on a role of the farm's own. An area that is
 # neither here nor in a ready role fails core.tests_ready_roles: whoever adds an area decides.
 LEFT_OUT = (
-    # What the authority is told: Read alone shows figures of every tank, confidential ones too (Area.note).
-    'reports.Report', 'reports.OpenQuestion', 'reports.LossCategory', 'reports.LossPlacement',
+    # What the authority is told: Read alone shows figures of every tank, confidential ones too (Area.note). Of the reports
+    # themselves Fish health has Notify alone, which opens none of them (reports/notice.py).
+    'reports.OpenQuestion', 'reports.LossCategory', 'reports.LossPlacement',
     # Where live values come from, and how a card is drawn: set up once, by who knows the plant.
     'sensors.Connection', 'sensors.PayloadFormat', 'sensors.Device', 'sensors.Channel', 'sensors.Binding',
     'sensors.DeadLetter', 'sensors.Credential',

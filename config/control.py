@@ -33,11 +33,12 @@ def _asked(asks, url=''):
 
 def stock(user):
     """The units whose deaths are raised (farm.stock.raised), the critical first, and those nobody looked in today
-    (farm.stock.looked)."""
+    (farm.stock.looked); before them the notices Mattilsynet has not had, for who may not read them under Fish health."""
     if not user.has_perm('farm.view_stockoperation'):
         return None
     from config import attention
-    return [*_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user))]
+    told = [] if user.has_perm('farm.view_healthevent') else _asked(attention.to_notify(user))
+    return [*told, *_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user))]
 
 
 def facility(user):

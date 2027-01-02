@@ -86,7 +86,7 @@ from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
-from farm.health import arrival, read as health_read, withdrawal
+from farm.health import arrival, followed, read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, System, Tank, Treatment,
@@ -336,7 +336,7 @@ def _already(token):
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, fallow_ack=False,
             token=None, new_batch=None, handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
             delivery=None, withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
-            mattilsynet_permission='', replaces=None, answer=None, held=None):
+            mattilsynet_permission='', infection_ack=False, replaces=None, answer=None, held=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -349,6 +349,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     stored; `large_count_ack`, of a recount that finds more than the farm's share of the book
     (`_check_count_corrections`); `listed_disease_ack`, of fish taken into a site or out of one where a listed
     disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it.
+    `infection_ack`: of fish that leave a unit with an open infectious disease or come into one (`_infected`).
     `replaces`: the voided operation it is entered again in place of (`_entered_again`). `answer`: what the person at a
     dialog answered to the figures that look typed wrong (unusual.py: asked, never refused); None: no person, nothing
     asked. `held`: what a round of many such records did once for all of them (`Held`). A count adjustment is an escape
@@ -372,9 +373,13 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         diseased = _listed_disease(kind, day, entries, units, opening)
         with sealing.as_viewer(user):
             stopped = [health_read.movement_warning(event) for event in diseased]
+        infected = _infected(user, kind, day, entries, units, opening, diseased)
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item, harvest)
-        if stopped and not listed_disease_ack:
-            raise ValidationError({'listed_disease_ack': stopped})
+        asked_first = {name: said for name, said, ticked in (('listed_disease_ack', stopped, listed_disease_ack),
+                                                             ('infection_ack', [each.said for each in infected], infection_ack))
+                       if said and not ticked}
+        if asked_first:
+            raise ValidationError(asked_first)
 
         def write(batches):
             before = read.unit_counts(list(units))
@@ -392,7 +397,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                     entry.batch = batch
             operation = StockOperation.objects.create(
                 kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
-                mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', replaces=replaces,
+                mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', infection_ack=bool(infected),
+                replaces=replaces,
                 place=place, created_by=user, updated_by=user)
             if opening is not None:             # before the questions: they read its fish from the day they were stocked
                 if kind != OperationKind.INPUT:
@@ -466,7 +472,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,
-                 diseased=diseased, passed=[*over, *mixed, *fallow])
+                 diseased=diseased, infected=infected, passed=[*over, *mixed, *fallow])
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
             _follow_status(user, units, before, operation)
@@ -492,6 +498,15 @@ def _listed_disease(kind, day, entries, units, opening=None):
     sites = left | reached if kind in (OperationKind.INPUT, OperationKind.HARVEST, OperationKind.DELIVERY) else (
         left ^ reached)
     return health_read.stopping_movements(sites, day)
+
+
+def _infected(user, kind, day, entries, units, opening=None, diseased=()):
+    """What is asked of fish that leave a unit with an open infectious disease, or come into one (farm/health/followed.py): a move,
+    inside one site too, a stocking, a harvest and a delivery. Not of an opening balance, whose fish are there already."""
+    if kind not in MOVING_OPERATIONS or opening is not None:
+        return []
+    left, reached = ({entry.unit.pk: units[entry.unit.pk] for entry in entries if sign * entry.count_delta > 0} for sign in (-1, 1))
+    return followed.asked(user, left, reached, day, stopped=diseased)
 
 
 def _entered_again(user, replaces, kind, day, opening, escape):
@@ -1365,13 +1380,14 @@ def label(operation, lines=None):
     return f'{head}{units}{tail}'
 
 
-def _log(user, action, operation, assessment=None, large_count=False, looks_wrong=(), diseased=(), passed=()):
+def _log(user, action, operation, assessment=None, large_count=False, looks_wrong=(), diseased=(), infected=(), passed=()):
     """The operation's activity-log entry: what, when, its lines, where a harvest went, and the handling
     warnings the person went on past, which make the entry critical; an opening balance (a carve-out from the correction
     window) is critical too, with its source document and the real stocking date, and so are a recount that found many more
     fish than the book (`large_count`, ticked), figures that looked typed wrong (`looks_wrong`: the questions of
     unusual.py the person said yes to, kept word for word) and fish a listed disease stops (`diseased`: its health events,
-    gone past), with Mattilsynet's permission or that none was given. `passed`: the questions of a limit gone past (the unit's,
+    gone past), with Mattilsynet's permission or that none was given, and fish of a unit with an infectious disease (`infected`:
+    what was asked). `passed`: the questions of a limit gone past (the unit's,
     its system's, the size mix, the fallow), word for word: one tick answers for several limits."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
@@ -1409,7 +1425,10 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
             changes[str(_('Moved although a listed disease is suspected or confirmed'))] = [
                 None, audit.sealed(lambda: ' '.join(health_read.movement_warning(event) for event in diseased))]
             changes[str(_('Mattilsynet’s permission'))] = [None, operation.mattilsynet_permission or str(_('None given'))]
-        critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
+        if infected:
+            changes[str(_('Moved although an infectious disease is open in the unit'))] = [
+                None, audit.sealed(lambda: ' '.join(each.said for each in infected))]
+        critical = ((assessment is not None and bool(assessment.warnings)) or bool(infected) or operation.opening is not None or large_count
                     or bool(looks_wrong) or bool(diseased) or operation.over_capacity_ack or operation.size_mix_ack
                     or operation.water_type_ack or operation.fallow_ack)
         if assessment is not None and assessment.warnings:

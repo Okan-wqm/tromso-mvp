@@ -185,13 +185,14 @@ class Acknowledged:
         return bool(self.shown_acks)
 
 
-DISEASE_FIELDS = ('listed_disease_ack', 'mattilsynet_permission')
+DISEASE_FIELDS = ('listed_disease_ack', 'mattilsynet_permission', 'infection_ack')
 
 
 class DiseaseAsked(Acknowledged, forms.Form):
     """A dialog that can take fish into a site or out of one (a stocking, a transfer, a grading, a harvest, a delivery):
     where a listed disease is suspected or confirmed at the site, its service asks for the box that goes on, with
-    Mattilsynet's permission beside it (LAW-3; farm.stock.services._listed_disease). It warns, it never refuses."""
+    Mattilsynet's permission beside it (LAW-3; farm.stock.services._listed_disease); and where fish leave a unit with an
+    open infectious disease or come into one, for a box of its own (`_infected`). It warns, it never refuses."""
 
     listed_disease_ack = forms.BooleanField(
         label=_('Move the fish although a listed disease is suspected or confirmed'), required=False,
@@ -200,6 +201,10 @@ class DiseaseAsked(Acknowledged, forms.Form):
     mattilsynet_permission = forms.CharField(
         label=_('Mattilsynet’s permission'), max_length=200, required=False,
         help_text=_('Its reference and date. Left blank, the activity log says that none was given.'))
+    infection_ack = forms.BooleanField(
+        label=_('Move the fish although an infectious disease is open in the unit'), required=False,
+        help_text=_('Ask whoever is responsible for the fish’s health first. Going on is stored with the operation and logged as '
+                    'critical.'))
 
     ack_fields = DISEASE_FIELDS
     ack_details = {'mattilsynet_permission': 'listed_disease_ack'}
@@ -766,7 +771,7 @@ class OpeningBalanceForm(BatchInputForm):
     day = forms.DateField(label=_('Takeover day'), widget=DATE,
                           help_text=_('The day the counts and the average weight are of: inside the correction window, '
                                       'like every record.'))
-    listed_disease_ack = mattilsynet_permission = None        # never asked: its fish are at the site already
+    listed_disease_ack = mattilsynet_permission = infection_ack = None        # never asked: its fish are at the site already
     document = forms.CharField(label=_('Source document'), max_length=300,
                                help_text=_('Where the counts come from: the old system’s export, a count sheet, a '
                                            'delivery note.'))

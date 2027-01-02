@@ -130,6 +130,8 @@ SCREENS = {
                       'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
                                             'at the site: stored on the stocking operation',
                       'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",
+                      'infection_ack': "the person's going on although an infectious disease is open in the unit: stored on the "
+                                       'stocking operation',
                       'day': "an opening balance's takeover day: the date of its stocking operation",
                       'document': "an opening balance's source document: stored on its OpeningBalance",
                       'medicine_given': 'the medicine given before the fish came: a Treatment of its own '

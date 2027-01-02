@@ -1,0 +1,21 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} Recording that Mattilsynet was told of a health event (reports.notice): what was told, when and how. Nothing is sent from
+   here.{% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="confirm">
+  {% include "reports/_notice_intro.html" %}
+  <form method="post" action="{{ request.get_full_path }}" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}
+    <div class="form-actions">
+      <a class="ui-btn" data-variant="ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+      <button type="submit" class="ui-btn" data-variant="primary">{% trans "Record that Mattilsynet was told" %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

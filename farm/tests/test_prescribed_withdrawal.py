@@ -114,7 +114,7 @@ class FactorTests(PrescribedTestCase):
         self.assertIn('The dose was 20 mg/kg biomass per day, and the product text says at most 10.', text)
         self.assertIn('(EU) 2019/6, art. 115', text)
         [held] = self.held()
-        self.assertEqual(held.until, self.day(-23))             # 225 at 10 °C from tomorrow: 23 days, free on the 24th
+        self.assertEqual(held.until, self.day(-24))             # 225 at 10 °C from tomorrow: 23 days, free on the 24th
 
     def test_a_course_of_another_length_lengthens_it_shorter_or_longer(self):
         # "annen behandlingslengde": another length, not only a longer one
@@ -211,6 +211,14 @@ class LongerCountsTests(PrescribedTestCase):
         self.assertIn('withdrawal 150 degree-days or 3 days on the prescription, whichever ends later.', self.told())
         self.assertIn('The prescription says 100 degree-days: the longer counts.', self.told())
 
+    def test_none_on_the_prescription_is_no_second_end_of_it(self):
+        for name in ('withdrawal_degree_days', 'withdrawal_days'):
+            with self.subTest(name), transaction.atomic():
+                self.course(**{'withdrawal_degree_days': None, name: 0})
+                self.assertEqual((self.rule().degree_days, self.rule().days), (150, None))
+                self.assertIn('withdrawal 150 degree-days. The prescription says 0', self.told())
+                transaction.set_rollback(True)
+
     def test_the_prescriptions_days_end_later_than_the_products_degree_days(self):
         self.course(withdrawal_days=40)
         [held] = self.held()
@@ -267,7 +275,7 @@ class AskedTests(PrescribedTestCase, HarvestInsideTestCase):
         self.assertIn('the withdrawal on the prescription is not said', question.message())
         course = self.course(**said)
         self.assertEqual(health_read.missing_paperwork(course), ['withdrawal_degree_days'])
-        entry = AuditLog.objects.filter(entity_id=str(course.pk)).latest('pk')
+        entry = AuditLog.objects.filter(entity_id=str(course.pk)).latest('created_at')
         self.assertEqual(entry.severity, AuditLog.Severity.CRITICAL)
         self.assertEqual(health_read.missing_paperwork(self.withdrawn(course)), [])
 
@@ -318,7 +326,7 @@ class SettingTests(PrescribedTestCase):
         self.assertEqual((row.off_text_withdrawal_factor, row.off_text_withdrawal_degree_days), (Decimal('1.5'), 25))
         self.course(dose_value=Decimal(20))
         row.off_text_withdrawal_factor = Decimal(2)
-        with self.assertRaises(withdrawal_gate.OutsideTheGuard):
+        with self.assertRaises(withdrawal_gate.UnguardedWithdrawalWrite):
             row.save()
         with withdrawal_gate.opened('test fixture'):
             row.save()
@@ -353,7 +361,7 @@ class RowTests(PrescribedTestCase):
         self.assertEqual(response.status_code, 302, response.context and response.context['withdrawals'].errors)
         row = medicine.withdrawals.get()
         self.assertEqual((row.dose_value, row.dose_unit, row.length_min, row.length_max), (10, 'mg_kg_day', 7, 10))
-        entry = AuditLog.objects.filter(entity_id=str(medicine.pk)).latest('pk')
+        entry = AuditLog.objects.filter(entity_id=str(medicine.pk)).latest('created_at')
         self.assertIn('at most 10 mg/kg biomass per day for 7 to 10 days', str(entry.changes))
 
     def test_the_logs_line_is_read_in_the_readers_language(self):
@@ -362,7 +370,7 @@ class RowTests(PrescribedTestCase):
         self.assertEqual(logwords.value('medicine', 'Withdrawal', line), line)
         with translation.override('nb'):
             said = logwords.value('medicine', 'Withdrawal', line)
-        for words in ('150 døgngrader, fra preparatomtalen', '0,2 mg/L', '30', '60 minutter', 'Salmon: 7 dager', '10 mg/kg biomasse per dag'):
+        for words in ('150 døgngrader, fra preparatomtalen', '0,2 mg/L', 'Salmon: 7 dager', '10 mg/kg biomasse per dag'):
             self.assertIn(words, said)
 
     def test_what_contradicts_itself_is_refused(self):

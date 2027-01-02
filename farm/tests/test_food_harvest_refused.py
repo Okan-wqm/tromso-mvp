@@ -168,6 +168,7 @@ class BackdatedFoodHarvestTests(HealthTestCase):
         operation = self.harvest(self.yesterday, handling_ack=seen)
         row = HandlingAcknowledgement.objects.get(operation=operation, warning='withdrawal')
         self.assertTrue(row.dated_before)
+        may_record(self.user, 'view_harvestrecord')
         self.client.force_login(self.user)
         for kept in (True, False):                          # False: a row written before it was kept, by the course's first day
             with rewriting(HandlingAcknowledgement):

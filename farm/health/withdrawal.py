@@ -199,8 +199,8 @@ class Rule:
         if row_degree_days or row_days:
             zero = 0
         degree_days = max(filter(None, (row_degree_days, Decimal(least), Decimal(zero))), default=row_degree_days)
-        return cls(row, _longer(degree_days, treatment and treatment.withdrawal_degree_days),
-                   _longer(row_days, treatment and treatment.withdrawal_days), least, treatment, factor, zero, compared.off,
+        prescribed = _counted(row, treatment)
+        return cls(row, _longer(degree_days, prescribed[0]), _longer(row_days, prescribed[1]), least, treatment, factor, zero, compared.off,
                    compared.unknown, row_degree_days, row_days, could)
 
     @property
@@ -216,12 +216,12 @@ class Rule:
         """The dose and the length the row's product text is stated for (product_text.text_of); '' when neither is recorded."""
         return product_text.text_of(self.row, self.row.medicine.administration)
 
-    def _parts(self):
-        """[(the row's value, the row's used, the prescription's, how its unit is said)], degree-days first."""
-        row, course = self.row, self.treatment
-        return [(getattr(row, name, None), used, getattr(course, prescribed, None), say) for name, used, prescribed, say in (
-            ('degree_days', self.row_degree_days, 'withdrawal_degree_days', degree_days_text),
-            ('days', self.row_days, 'withdrawal_days', _days))]
+    def _parts(self, prescribed=None):
+        """[(the row's value, the row's used, the prescription's, how its unit is said)], degree-days first. `prescribed`: what the
+        prescription says, in the place of what counts of it (`_counted`)."""
+        row, (degree_days, days) = self.row, prescribed or _counted(self.row, self.treatment)
+        return [(getattr(row, 'degree_days', None), self.row_degree_days, degree_days, degree_days_text),
+                (getattr(row, 'days', None), self.row_days, days, _days)]
 
     def text(self):
         """150 degree-days + 20 % safety margin = 180 degree-days, 7 days, or both; 150 degree-days × 1.5 = 225 degree-days of a
@@ -262,9 +262,13 @@ class Rule:
             said += [*product_text.off_said(self.row, self.treatment, self.off),
                      _('Its withdrawal then counts %(factor)s times (regulation (EU) 2019/6, art. 115).') % {
                          'factor': exact(self.factor)}]
-        for _label, used, prescribed, say in self._parts():
-            if used is None or prescribed is None or prescribed == used:
+        written = [getattr(self.treatment, name) for name in PRESCRIBED_WITHDRAWAL]
+        if self.row is not None and not any(written) and None not in written:
+            written[1] = None                                       # none in both units is said once
+        for _label, used, prescribed, say in self._parts(written):
+            if prescribed is None or prescribed == used or used is None and (prescribed or self.row is None or any(written)):
                 continue
+            used = used or 0
             said.append((_('The product’s is %(withdrawal)s.') if not self.of_the_vet
                          else _('The medicine’s own withdrawal, set by the vet, gives %(withdrawal)s.')) % {'withdrawal': say(used)}
                         if prescribed > used
@@ -283,6 +287,15 @@ class Rule:
         else:
             covered = (self.treatment.withdrawal_degree_days or 0) >= least
         return '' if self.off or covered else product_text.unknown_said(self.treatment.medicine, self.unknown, factor, least)
+
+
+def _counted(row, treatment):
+    """(degree-days, days) of a course's prescription that count beside the row's. None at all (0) is a withdrawal only where nothing
+    else gives one: 0 degree-days beside a product's 7 days is no second end of it."""
+    values = [getattr(treatment, name, None) for name in PRESCRIBED_WITHDRAWAL]
+    if row is not None or any(values):
+        return tuple(value or None for value in values)
+    return (values[0], None if values[0] is not None else values[1])
 
 
 def _longer(one, other):
@@ -536,8 +549,10 @@ class Reader:
         self._unknown = None if ceiling is None else (ceiling, minimum or 0)
         self._off_text = off_text
         self._species, self._least = None, {}
+        # The day asked when it is still to come (a harvest planned): a course planned to begin before it will have begun (`exposed`).
+        self.ahead = max(today, last or today)
         # A day beyond: a course begun today on a later clock has begun (`there`).
-        self.last = max(today, last or today) + DAY
+        self.last = self.ahead + DAY
         also = [*also, *(only or ())]
         self.spans.batches(self.asked)
         # {batch id: the last day a hold on it can have come to the fish asked}: the batches whose withdrawals are worked out
@@ -770,7 +785,8 @@ class Reader:
         """{batch id: {unit id: [day]}}: the fish a treatment reached (rule 1 A). For each of this reader's batches
         that had fish in one of the treatment's units at any moment of one of its days, up to the day it is in those
         units (`there`: what happens later is not recorded yet, and what has happened there has happened, whatever day
-        this reader's `today` is), the units and in each the days its fish became exposed: the course's first day
+        this reader's `today` is) or, asked about a day still to come, up to that day (`ahead`: the courses planned until then, given to
+        the fish that are there now), the units and in each the days its fish became exposed: the course's first day
         when they were there, and every later course day fish of it came in; in a unit the course goes on in since fish of
         it were moved there, from the day of the move (farm.health.courses.places). `unit_ids`: the units of a treatment not
         saved yet."""
@@ -783,7 +799,7 @@ class Reader:
                 if came is not None and came in self.presence.arrived.get((unit_id, batch_id), ()):
                     found[batch_id][unit_id] = [came]
             return found
-        last = min(treatment.end_date, self.there(unit_ids))
+        last = min(treatment.end_date, max(self.there(unit_ids), self.ahead))
         for unit_id, first in given.items():
             for batch_id in self.presence.batches.get(unit_id, ()):
                 days = sorted(day for day in self.presence.arrived.get((unit_id, batch_id), ()) if first < day <= last)
@@ -2573,7 +2589,7 @@ def moved_by_a_setting(today):
     def can_move(treatment, row):
         if row is None:
             return treatment.prescribed_withdrawal             # the vet's own, at least the minimum
-        return (in_degree_days(row) or treatment.withdrawal_degree_days is not None
+        return (in_degree_days(row) or bool(treatment.withdrawal_degree_days)
                 or bool(product_text.compare(row, treatment).off))
     return [held for _batch, held in without_a_rule(today, rows_too=can_move) if not settled(held)]
 

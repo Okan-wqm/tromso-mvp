@@ -40,7 +40,7 @@ class SameSubstanceTests(HarvestInsideTestCase):
         self.assertContains(shown, 'Nobody has said how it worked.', status_code=422)
         sent = self.client.post(url, {**data, 'handling_ack': shown.context['form'].handling.fingerprint})
         self.assertEqual(sent.status_code, 302, sent.context and sent.context['form'].errors)
-        log = AuditLog.objects.filter(entity_type='treatment').latest('pk')
+        log = AuditLog.objects.filter(entity_type='treatment').latest('created_at')
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
         self.assertIn('azamethiphos', str(log.changes))
 
@@ -59,8 +59,9 @@ class SameSubstanceTests(HarvestInsideTestCase):
         self.assertIn('Effect: poorer than expected', again.message())
 
     def test_another_name_of_the_same_substance_is_the_same(self):
-        other = self.medicine('Azasure vet.', active_substance='Azamethiphos ', lice_report_code='')
-        self.assertEqual(len(self.asked(medicine=other)), 1)
+        by_code = self.medicine('Azasure vet.', active_substance='azametifos')                   # the lice report's code is the same
+        by_name = self.medicine('Trident vet.', kind='antiparasitic', active_substance='Azamethiphos ')
+        self.assertEqual([len(self.asked(medicine=other)) for other in (by_code, by_name)], [1, 1])
         self.assertEqual(self.asked(medicine=self.medicine('Alpha Max', active_substance='deltamethrin', lice_report_code='DELTAMETHRIN')), [])
 
     def test_the_days_are_the_platforms(self):
@@ -162,7 +163,7 @@ class EffectTests(HarvestInsideTestCase):
     def test_a_poor_effect_says_why_and_is_critical(self):
         self.assertEqual(self.say(result='poor').status_code, 422)
         self.assertEqual(self.say(result='poor', conclusion='Resistant lice; samples sent').status_code, 302)
-        log = AuditLog.objects.filter(entity_type='treatment', entity_id=str(self.treatment.pk)).latest('pk')
+        log = AuditLog.objects.filter(entity_type='treatment', entity_id=str(self.treatment.pk)).latest('created_at')
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
         self.assertIn('no sea-lice count before it or since', str(log.changes))
 

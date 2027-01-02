@@ -67,7 +67,7 @@ class AskedTests(CourseMoveTestCase):
                 move = TreatmentMove.objects.latest('id')
                 self.assertEqual((move.treatment, move.unit, move.goes_on, move.carried_on_by, move.operation.kind, move.created_by),
                                  (self.course, self.t2, True, 'The night shift', kind, self.user))
-                log = AuditLog.objects.get(entity_type='stockoperation', entity_id=str(move.operation_id))
+                log = AuditLog.objects.get(entity_type='stock operation', entity_id=str(move.operation_id))
                 self.assertIn('goes on in T-02', str(log.changes))
                 self.assertEqual(log.severity, AuditLog.Severity.NORMAL)
                 stock_services.void(self.user, move.operation, 'The next kind')
@@ -76,7 +76,7 @@ class AskedTests(CourseMoveTestCase):
         self.assertEqual(self.post(**ENDS).status_code, 302)
         move = TreatmentMove.objects.get()
         self.assertEqual((move.goes_on, move.carried_on_by), (False, ''))
-        log = AuditLog.objects.get(entity_type='stockoperation', entity_id=str(move.operation_id))
+        log = AuditLog.objects.get(entity_type='stock operation', entity_id=str(move.operation_id))
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
         self.assertIn('does not go on in T-02', str(log.changes))
 
@@ -151,7 +151,7 @@ class NewUnitTests(CourseMoveTestCase):
         self.move(Answer(True, 'The night shift'))
         corrected = self.going_on(services.record_treatment, self.user, **{
             **{name: getattr(self.course, name) for name in ('method', 'medicine', 'reason', 'medicine_source', 'outside_supplier',
-                                                             'prescribed_by', 'prescription_ref', 'start_date')},
+                                                             'prescribed_by', 'prescription_ref', 'start_date', 'withdrawal_degree_days')},
             'units': [self.t1], 'end_date': self.day(-5), 'replaces': self.course, 'void_reason': 'Two days longer'})
         self.assertEqual(courses.places(corrected), {self.t1.pk: self.day(3), self.t2.pk: self.day(1)})
 
@@ -162,7 +162,7 @@ class WithdrawalTests(CourseMoveTestCase):
         operation = self.going_on(self.move, unit=self.t3)
         [course] = withdrawal.of_treatments([self.course]).values()
         self.assertEqual([(part.batch, part.shared) for part in course if part.batch == other], [(other, True)])
-        stock_services.void(self.user, operation, 'Said now')
+        self.going_on(stock_services.void, self.user, operation, 'Said now')
         self.going_on(self.move, Answer(True, 'The night shift'), unit=self.t3)
         [course] = withdrawal.of_treatments([self.fresh()]).values()
         self.assertEqual([(part.batch, part.shared) for part in course if part.batch == other], [(other, False)])

@@ -22,8 +22,10 @@ from core.testing import rewriting
 from .. import withdrawal_gate
 from ..handling import check
 from ..health import cases, services, withdrawal
-from ..models import HandlingKind, OperationKind, WithdrawalAcknowledgement, WithdrawalCase, WithdrawalCaseStep
+from ..models import WithdrawalAcknowledgement, WithdrawalCase, WithdrawalCaseStep
+from ..models.handling import HandlingKind
 from ..models.site import zone_of
+from ..models.stock import OperationKind
 from ..stock import services as stock_services
 from .helpers import logged, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase

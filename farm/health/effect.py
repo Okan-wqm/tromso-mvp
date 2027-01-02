@@ -70,11 +70,6 @@ def waiting():
     return [treatment for treatment in asked if due(treatment)]
 
 
-def _per_fish(count):
-    from farm.templatetags.health import per_fish
-    return {'females': per_fish(count, 'adult_females'), 'mobile': per_fish(count, 'mobile'), 'date': shown_date(count.date)}
-
-
 def _change(before, after):
     """-88 %, from the averages of two counts; '' where there were none before."""
     return '' if not before else percent((Decimal(after) - Decimal(before)) / Decimal(before) * 100, 0)
@@ -99,18 +94,20 @@ def counts(treatment):
 
 
 def _lice_said(unit, before, after):
+    from farm.templatetags.health import per_fish
     if before is None and after is None:
         return _('%(unit)s: no sea-lice count before it or since.') % {'unit': unit.code}
     if after is None:
         return _('%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count since it.') % {
-            'unit': unit.code, **_per_fish(before)}
+            'unit': unit.code, 'females': per_fish(before, 'adult_females'), 'mobile': per_fish(before, 'mobile'), 'date': shown_date(before.date)}
     if before is None:
         return _('%(unit)s: %(females)s adult female and %(mobile)s mobile lice per fish on %(date)s; no count before it.') % {
-            'unit': unit.code, **_per_fish(after)}
-    was, now = _per_fish(before), _per_fish(after)
+            'unit': unit.code, 'females': per_fish(after, 'adult_females'), 'mobile': per_fish(after, 'mobile'), 'date': shown_date(after.date)}
     changes = [change for stage in ('adult_females', 'mobile') if (change := _change(before.per_fish(stage), after.per_fish(stage)))]
     said = _('%(unit)s: adult female lice per fish %(females)s on %(date)s, %(females_now)s on %(date_now)s; mobile lice %(mobile)s, '
-             '%(mobile_now)s.') % {'unit': unit.code, **was, **{f'{name}_now': value for name, value in now.items()}}
+             '%(mobile_now)s.') % {
+                 'unit': unit.code, 'females': per_fish(before, 'adult_females'), 'date': shown_date(before.date), 'mobile': per_fish(before, 'mobile'),
+                 'females_now': per_fish(after, 'adult_females'), 'date_now': shown_date(after.date), 'mobile_now': per_fish(after, 'mobile')}
     return f'{said} ({", ".join(changes)})' if changes else said
 
 

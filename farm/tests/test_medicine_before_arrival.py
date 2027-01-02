@@ -63,9 +63,10 @@ class HeldTests(BeforeArrivalTestCase):
         self.assertEqual(self.held_until(), [self.day(-5)])                     # last day + 7 + 1
         [hold] = self.held(self.t2)
         self.assertEqual((hold.batch_id, hold.since), (batch.pk, self.day(1)))
-        self.assertEqual(withdrawal.describe(hold), (
-            f'Salmosan vet., given before these fish were taken in on {shown_date(self.day(1))}, last on '
-            f'{shown_date(self.day(3))}: withdrawal 7 days.'))
+        said = withdrawal.describe(hold)
+        self.assertTrue(said.startswith(f'Salmosan vet., given before these fish were taken in on {shown_date(self.day(1))}, last on '
+                                        f'{shown_date(self.day(3))}: withdrawal 7 days. '), said)
+        self.assertIn('could not be compared with the product text: the dose and the length given before the fish came are not recorded.', said)
 
     def test_the_withdrawal_on_the_papers_counts_where_it_is_the_longer(self):
         self.bring(medicine=self.medicine(days=7), medicine_withdrawal_days=20)

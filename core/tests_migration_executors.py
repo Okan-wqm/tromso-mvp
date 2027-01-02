@@ -39,6 +39,7 @@ EXECUTED = {
     ('farm', '0089_health_control_rules'): 'farm/tests/test_migration_health_controls.py',
     ('farm', '0093_water_sample_days'): 'farm/tests/test_migration_sample_days.py',
     ('farm', '0094_water_ask_change'): 'farm/tests/test_migration_ask_change.py',
+    ('farm', '0098_mortality_limits'): 'farm/tests/test_migration_mortality_limits.py',
     ('farm', '0066_withdrawal_words_sealed'): 'farm/tests/test_migration_withdrawal_words.py',
     ('experiments', '0016_copied_words_sealed'): 'experiments/tests/test_migration_copied_words.py',
     ('reports', '0015_loss_categories'): 'reports/tests/test_migration_losses.py',

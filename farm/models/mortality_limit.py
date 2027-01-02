@@ -50,10 +50,10 @@ class MortalityLimit(AuditedModel):
             models.CheckConstraint(condition=Q(from_weight_g__gte=0), name='chk_mortality_limits_weight'),
             models.CheckConstraint(condition=Q(day_warning__gte=LEAST, day_critical__gte=F('day_warning'), day_critical__lte=MOST),
                                    name='chk_mortality_limits_day',
-                                   violation_error_message=_('Critical is at or above raised, and at most 100 %.')),
+                                   violation_error_message=_('Critical is at or above raised, and at most 100.')),
             models.CheckConstraint(condition=Q(week_warning__gte=LEAST, week_critical__gte=F('week_warning'), week_critical__lte=MOST),
                                    name='chk_mortality_limits_week',
-                                   violation_error_message=_('Critical is at or above raised, and at most 100 %.')),
+                                   violation_error_message=_('Critical is at or above raised, and at most 100.')),
             models.CheckConstraint(condition=Q(least_dead__gte=1), name='chk_mortality_limits_least'),
         ]
 
@@ -75,6 +75,6 @@ class MortalityLimit(AuditedModel):
         for span in ('day', 'week'):
             raised, critical = getattr(self, f'{span}_warning'), getattr(self, f'{span}_critical')
             if raised is not None and critical is not None and critical < raised:
-                errors[f'{span}_critical'] = ValidationError(_('Critical is at or above raised, and at most 100 %.'))
+                errors[f'{span}_critical'] = ValidationError(_('Critical is at or above raised, and at most 100.'))
         if errors:
             raise ValidationError(errors)

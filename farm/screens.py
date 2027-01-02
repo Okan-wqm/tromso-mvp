@@ -355,7 +355,6 @@ SCREENS = {
         delete=(stock.void_round,),
         read=(mortality_round.mortality_round, stock.production_units),
         forms=(stock_forms.MortalityRoundForm, stock_forms.MortalityForm),
-        fills={'StockVoidForm.reason': 'void_reason'},
         columns={'void_reason': VOIDED},
     ),
     'LiceCount': Screen(

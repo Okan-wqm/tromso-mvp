@@ -330,6 +330,8 @@ SYSTEM_CALLS = {
                                      'again is offered for one',
     'inventory/takings.py:TakingsProvider.live_draw_days': 'the days of a treatment’s live takings, for its own void '
                                                            'and last day: one the person may not see still stops them',
+    'tasks/advice.py:follow': 'the tasks made of a health event’s recommendation already: one at a place whoever writes the event does '
+                              'not see would be made twice, or stay open after the event; none is named to them',
     'tasks/services.py:materialise': 'the days of a recurring task that have their task already: one moved to a place the '
                                      'person does not see still has its day (12b-G11); only the days are read',
     'tasks/services.py:withdraw': 'the planned tasks of a recurring task whose rule changes, each taken back: one hidden from '

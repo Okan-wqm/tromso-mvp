@@ -648,6 +648,7 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     arriving (the source never checked, STK-05)."""
 
     rare = ('supplier_batch_ref', 'strain', 'name', 'expected_harvest_date', 'notes')
+    whole = ('medicine_given',)     # of several medicines, the one that holds the fish longest
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     species = SpeciesChoice(label=pgettext_lazy('singular', 'Species'),
@@ -1172,6 +1173,7 @@ class CountCorrectionForm(OperationForm):
     escape: the monthly biomass report counts it as its counting error. Fish found are asked about as an arrival is."""
 
     rare = ()           # no notes: why the counts differ is asked
+    whole = ('reason',)     # dead and escaped fish are not a counting error
 
     FEWER, MORE = 'fewer', 'more'
     direction = forms.ChoiceField(label=_('The count found'), widget=forms.RadioSelect, initial=FEWER,

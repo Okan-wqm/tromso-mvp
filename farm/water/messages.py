@@ -15,6 +15,7 @@ from core.sentences import age, joined, say, small
 from core.text import lower
 
 from . import native, parameters
+from .evaluate import Status
 
 NOTES = {
     'co2.no_limit': _('CO₂: no limit given.'),
@@ -237,6 +238,38 @@ def limit_in_other_unit(code, why):
     coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
     return say(_('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s'),
                limit=parameters.get(code).label, why=why)
+
+
+# Why a value of a point is not judged (read.PointWater.not_judged).
+NO_LIMIT, OLD, UNWORKED = 'no_limit', 'old', 'unworked'
+
+
+def point_said(status, old, not_judged):
+    """A point's status in words (read.PointWater.said): `old`: its critical or warning comes only from old values;
+    `not_judged`: how many of its values are not judged, said where the rest is OK."""
+    if old:
+        return _('%(status)s, no recent data') % {'status': Status(status).label}
+    if status == Status.PARTLY:
+        return ngettext('OK, %(count)d value not judged', 'OK, %(count)d values not judged', not_judged) % {
+            'count': not_judged}
+    return str(Status(status).label)
+
+
+def not_judged(reading, why, moment=None):
+    """One value that is not judged, with its reason (read.PointWater.why_not_judged); `moment`: what the water was read at."""
+    label = reading.parameter.label
+    if why == NO_LIMIT:
+        return str(_('%(label)s: no limit for these fish') % {'label': label})
+    if why == OLD:
+        return str(say(_('%(label)s: old, %(age)s'), label=label, age=age(reading.at, moment or timezone.now())))
+    said = _('%(label)s: cannot be worked out') % {'label': label}
+    return f'{said}. {reading.note}' if reading.note else str(said)
+
+
+def not_judged_of(waters):
+    """'Water values no limit says anything of now: NO₂-N (mg/L), TGP (%).' of several points (read.PointWater), '' where none has any."""
+    found = list(dict.fromkeys(str(reading.parameter.short) for water in waters for reading, _why in water.not_judged))
+    return _('Water values no limit says anything of now: %(values)s.') % {'values': ', '.join(found)} if found else ''
 
 
 def unevaluated(reading):

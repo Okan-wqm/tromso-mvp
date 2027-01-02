@@ -13,7 +13,8 @@ a limit changed today re-judges every sample at once (the source froze it at wri
   limit" (owner decision 1: an empty unit's values are shown, not judged).
 - A value older than its parameter's freshness is "stale" (shown with its age), never ok. The freshness and the clock
   tolerance are the user's reference data (farm/water/freshness.py), read once per page and per alarm pass.
-- A unit's status is the worst status of its fresh values; stale when nothing is fresh."""
+- A unit's status is the worst status of its fresh values; stale when nothing is fresh. Where the worst is OK and a value it has
+  is not judged, it is `PARTLY`, never OK (read.PointWater.not_judged)."""
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import timedelta
@@ -36,6 +37,9 @@ class Status(models.TextChoices):
     # conductivity past the Davies range): what it is for the fish is not known, so it is never OK and never silent
     # (the verification of 2026-11-18, V-A). Below a judged warning, above OK.
     UNEVALUATED = 'unevaluated', _('Cannot be evaluated')
+    # A point's or a sample's alone, never one value's (`partly`): what is judged is OK, and a value it has is not judged
+    # (no limit, old, not worked out). A status of its own, so what reads "ok" never takes it for one.
+    PARTLY = 'partly', _('OK, not all judged')
     OK = 'ok', _('OK')
     NO_LIMIT = 'no_limit', _('No limit')
     STALE = 'stale', _('Stale')
@@ -54,6 +58,12 @@ ALERTS = (Status.CRITICAL, Status.WARNING)
 
 def worst(statuses):
     return min(statuses, key=RANK.__getitem__, default=Status.NOT_MEASURED)
+
+
+def partly(status, not_judged):
+    """The worst of a point's or a sample's values, said for all of them: an OK with a value beside it that is not judged
+    (`not_judged`) is PARTLY. What is critical, a warning or cannot be evaluated stays what it is."""
+    return Status.PARTLY if status == Status.OK and not_judged else status
 
 
 def judge(value, limit):

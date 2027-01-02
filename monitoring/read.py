@@ -125,7 +125,7 @@ CRITICAL, WARNING, BLIND, UNJUDGED, NOTE, OK, EMPTY_STATE = (
 # The roll-up in the order a wall reads it, worst first, with the one word each state is said with (the card, the
 # strip, the announcer's words and the designer's "show as" all read it here).
 STATES = ((CRITICAL, gettext_lazy('Critical')), (WARNING, gettext_lazy('Warning')),
-          (BLIND, gettext_lazy('No recent data')), (UNJUDGED, gettext_lazy('No limit')), (NOTE, gettext_lazy('Note')),
+          (BLIND, gettext_lazy('No recent data')), (UNJUDGED, gettext_lazy('Not all judged')), (NOTE, gettext_lazy('Note')),
           (OK, gettext_lazy('OK')), (EMPTY_STATE, gettext_lazy('Empty')))
 RANK = {key: rank for rank, (key, _word) in enumerate(STATES)}
 WORDS = dict(STATES)
@@ -773,7 +773,7 @@ def water_rungs(middle, now):
     to work out (beside a critical, else a warning); the unit's own stale value its system stands in for. Blind: the
     temperature missing or older than its freshness, the oxygen where its water finds no fish that day, no middle point
     at all (`middle` None), a timestamp in the future, the live sensors not read. Unjudged: a value no limit row judges
-    for these fish."""
+    for these fish, an old one, one that could not be worked out (farm.water.read.PointWater.not_judged)."""
     critical, warning, old = _alerts(middle, now)
     unevaluated = [str(text) for text in (middle.why_unevaluated if middle is not None else ())]
     unevaluated += [str(text) for text in (middle.why_last_own if middle is not None else ())]
@@ -796,8 +796,7 @@ def water_rungs(middle, now):
                   for reading in middle.future]       # a data error, never silently OK
     if middle is not None and middle.sensors_failed:
         stale.append(_('Live sensor values could not be read: samples only.'))
-    unjudged = [_('%(label)s: no limit for these fish') % {'label': reading.parameter.label}
-                for reading in (middle.unjudged if middle is not None else ())]
+    unjudged = list(middle.why_not_judged) if middle is not None else []
     stale += unshown if stale else []
     return WaterRungs(warning=tuple(warning), old=tuple(text for text in old if text in warning), blind=tuple(stale),
                       unjudged=tuple(unjudged))
@@ -848,8 +847,8 @@ def _ladder(card):
        temperature in the water's own status: that status ranks OK above stale), or whose oxygen is where its water
        finds no fish that day, with no middle point, or whose live sensors could not be read; never OK, never red (but
        an oxygen with fish: rung 1); not worked out when the water is hidden (the card says so);
-    4. unjudged ("No limit"): a value of the stocked unit that no limit row judges for its fish (the owner has set
-       none): what it means for the fish is not known, so it is never OK;
+    4. unjudged ("Not all judged"): a value of the stocked unit that no limit row judges for its fish (the owner has set
+       none), that is old, or that could not be worked out: what it means for the fish is not known, so it is never OK;
     5. note: a withdrawal in force (a chip, not an alarm: it lasts weeks), weigh soon, a ration that cannot be worked
        out (with its reason), an open health event;
     6. ok, or empty when there are no fish.

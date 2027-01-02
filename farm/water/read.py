@@ -97,7 +97,7 @@ from . import chemistry, judge, messages, parameters, sources, unshown
 from . import freshness
 from .native import practical_salinity
 from .evaluate import (ALERTS, MAX_AHEAD, RANK, Limits, Status, ahead, crossed as bound_crossed, is_fresh, judge_range,
-                       worst)
+                       partly, worst)
 from .parameters import NH3_N, NH4_N, OXYGEN_MG_L, OXYGEN_PCT, TAN
 
 # The water's ionic-strength inputs of a TAN sample's ammonia (formula 3): looked up as its salinity is.
@@ -1152,6 +1152,9 @@ class Reading:
     bounds_why: str = ''
     bounds_for: tuple = ()          # the inputs not known that make the bounds (their codes)
     may_be: str = ''                # judged within bounds at least `judged`, and this worse status at some value (R5-6)
+    # A worked-out value that an input is missing for, where a limit row of the fish would judge it (Context.judge): it has no
+    # value and no judgement, and the unit is not plain OK for it (PointWater.not_judged).
+    unworked: bool = False
 
     @property
     def judged_value(self):
@@ -1311,6 +1314,7 @@ class PointWater:
     # (judged for the place's fish). Never the value shown (review 4 of the branch, L5), but never silent: it is
     # "cannot be evaluated" on the pages and in the alarm system's warning (V-A; `unevaluated`).
     refused_newer: dict = field(default_factory=dict)
+    moment: datetime | None = None      # the moment it was read at (`latest`): what a value's age is counted to
     unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
     unshown_until: datetime | None = None   # the end of the last of them
 
@@ -1339,14 +1343,22 @@ class PointWater:
 
     @property
     def status(self):
-        """The worst of its values, computed for the place the point stands for (`_rolled_up`)."""
-        return self._rolled_up(self._counted())
+        """The worst of its values, computed for the place the point stands for (`_rolled_up`); never plain OK while a value it
+        has is not judged (`not_judged`)."""
+        return partly(self._rolled_up(self._counted()), self.not_judged)
 
     @property
     def point_status(self):
         """The worst of the values measured at the point itself (`measured`), by the same rule."""
         silent = [Status.CRITICAL] if self.silent_oxygen is not None else []
-        return self._rolled_up([self._as_counted(status, judged) for status, judged in self.measured] + silent)
+        return partly(self._rolled_up([self._as_counted(status, judged) for status, judged in self.measured] + silent),
+                      self.not_judged)
+
+    @property
+    def said(self):
+        """THE words of its status, on every page: "OK, 2 values not judged", "Warning, no recent data" (only old values are)
+        or the status's own."""
+        return messages.point_said(self.status, self.old_alert, len(self.not_judged))
 
     @property
     def old_alert(self):
@@ -1373,6 +1385,29 @@ class PointWater:
         there are no fish nothing is judged, so the caller asks only where there are fish."""
         return [reading for reading in self.readings.values()
                 if reading.code in LIMITED and reading.value is not None and reading.uncovered]
+
+    @property
+    def not_judged(self):
+        """[(reading, why)] of the values it has that no limit says anything of now, in reading order: some of the fish have no
+        limit for it (`unjudged`, fresh or old), it is old and was OK (an old critical or warning keeps its judgement:
+        `_as_counted`), or it could not be worked out (`Reading.unworked`). `why` is messages.NO_LIMIT, OLD or UNWORKED. One that
+        cannot be evaluated is not here: it is a status of its own. Where there are no fish nothing is judged: []."""
+        found = []
+        for reading in self.readings.values():
+            if reading.code not in LIMITED:
+                continue
+            if reading.value is not None and reading.uncovered:
+                found.append((reading, messages.NO_LIMIT))
+            elif reading.status == Status.STALE and reading.judged == Status.OK:
+                found.append((reading, messages.OLD))
+            elif reading.unworked:
+                found.append((reading, messages.UNWORKED))
+        return found
+
+    @property
+    def why_not_judged(self):
+        """['Nitrite (mg/L NO₂-N): no limit for these fish', 'pH (NBS scale): old, 4 days'] of `not_judged`."""
+        return [messages.not_judged(reading, why, self.moment) for reading, why in self.not_judged]
 
     @property
     def unevaluated(self):
@@ -2587,6 +2622,9 @@ class Context:
                     reading.status = reading.judged = Status.UNEVALUATED
                     if now is not None and not reading.fresh(now):
                         reading.status = Status.STALE
+            elif reading.code in LIMITED and reading.derived:
+                reading.unworked = bool(self.limits.rows_for(
+                    reading.code, self.exposures(for_point or reading.sample.point, day)))
             return reading
         exposures = self.exposures(for_point or reading.sample.point, day)
         reading.judged, rows = self._assess(reading, reading.code, exposures)
@@ -3206,7 +3244,7 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
     for point, place in [*((point, point) for point in points), *((None, unit) for unit in units)]:
         # `place`: the point, or a unit without one (its water's clock and fish; keyed by its id)
         where = places[place_key(place)]
-        point_water = water[place_key(place)] = PointWater(point, sensors_failed=answer.failed, for_unit=where.for_unit,
+        point_water = water[place_key(place)] = PointWater(point, sensors_failed=answer.failed, for_unit=where.for_unit, moment=moment,
                                                    system_point=where.system[0] if point is None and where.system
                                                    else None,
                                                    standing_place=_system_place(where, place) if point is None
@@ -4075,7 +4113,9 @@ class HistoryRow:
 
     @property
     def status(self):
-        return worst(reading.status for reading in self.readings.values() if reading.code in LIMITED)
+        judged = [reading for reading in self.readings.values() if reading.code in LIMITED]
+        return partly(worst(reading.status for reading in judged),
+                      any(reading.uncovered and reading.value is not None or reading.unworked for reading in judged))
 
 
 def samples_of(*, points=None, owner=None, site=None, since=None, before=None):

@@ -75,7 +75,7 @@ class SmallCase(StartedClock, MonitoringCase):
         self.limit('co2_mg_l', warning_high=10, critical_high=15)
         self.limit('nh3_n_mg_l', warning_high='0.0100', critical_high='0.0200')
         self.limit('alkalinity_mg_l', warning_low=70, warning_high=150)
-        self.limit('tan_mg_l', warning_high=1, critical_high=2)           # (a value with no limit is never OK: "No limit")
+        self.limit('tan_mg_l', warning_high=1, critical_high=2)           # (a value with no limit is never OK: "Not all judged")
 
     def good_water(self, unit=None, hours=1, **values):
         """A sample an hour ago with every value the chart needs, all inside their limits but for `values`. (T-02's

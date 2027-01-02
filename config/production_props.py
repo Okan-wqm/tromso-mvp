@@ -19,8 +19,8 @@ from farm.templatetags.health import harvest_from
 from farm.templatetags.water import reading_figure, source, status_label
 
 # a point's status as its chip (farm/_water_chip.html)
-POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
-              'not_measured': 'nodata'}
+POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'partly': 'neutral', 'ok': 'ok',
+              'stale': 'stale', 'not_measured': 'nodata'}
 
 
 def _tile(key, card, label=None, sub=None, source_=None, status=None):
@@ -125,6 +125,11 @@ def _attention(context, clock):
         rows.append(_row(f'unevaluated-{row["owner"].pk}', 'unevaluated', _chip('unevaluated'), row['owner'].code,
                          ' '.join(str(why) for why in row['water'].why_unevaluated),
                          {'href': water['url'], 'label': _('Water chemistry')}))
+    if not_judged := (water or {}).get('not_judged'):
+        rows.append(_row('not-judged', 'unevaluated', {'kind': 'neutral', 'text': _('Not all judged')},
+                         ', '.join(dict.fromkeys(row['owner'].code for row in not_judged)),
+                         water['not_judged_said'],
+                         {'href': water['url'], 'label': _('Water chemistry')}, None))
     for hold in context.get('holds', ()):
         rows.append(_row(f'hold-{hold["unit"].pk}', 'withdrawal', {'kind': 'hold', 'text': _('Withdrawal')},
                          hold['unit'].code, ' · '.join(f'{block.batch.code}: {harvest_from(block)}' for block in hold['blocks']),

@@ -3,7 +3,7 @@
 {% block above %}{% if missing %}
 <section class="notice notice-warning water-missing" aria-labelledby="water-missing-title">
   <h2 id="water-missing-title">{% trans "Fish with no limit" %}</h2>
-  <p>{% trans "These fish are kept today, and no limit judges these values for them: their monitoring cards say “No limit” whatever the value is. Add the limits your vet or guideline gives." %}</p>
+  <p>{% trans "These fish are kept today, and no limit judges these values for them: their water does not read OK while it has such a value. Add the limits your vet or guideline gives." %}</p>
   <ul role="list">{% for entry in missing %}
     <li><strong>{{ entry.species.shown_name }}</strong> ({{ entry.water_type_label }}){% if entry.species.is_deleted %} · {% trans "deleted species" %}{% endif %}: {% for parameter in entry.parameters %}{{ parameter.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
   {% endfor %}</ul>
@@ -26,7 +26,7 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}<p class="panel-help">{% trans "The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any water. Nothing is filled in for you: enter the values your vet or guideline gives, and say where they come from." %}</p>{% endblock %}
+{% block notice %}<p class="panel-help">{% trans "The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any water. Nothing is set for you: enter the values your vet or guideline gives, and say where they come from." %}</p>{% endblock %}
 {% block empty_text %}{% trans "The bounds a water value is judged by, per species and parameter: a warning outside one pair, critical outside the other." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">

@@ -2,17 +2,19 @@ from django.utils.translation import gettext_lazy as _, pgettext
 
 from core import listprops as L
 from core.crud import Resource, filter_by, offered
+from core.query import starting
 
 from ..forms.water import WaterLimitForm
 from ..models import Species, WaterLimit
 from ..models.species import in_reading_order
-from ..water import read as water_read
+from ..water import read as water_read, starts
 from ..water.parameters import LIMIT_CHOICES
 
 
 class WaterLimitResource(Resource):
     """Setup › Reference data › Water limits: per species and parameter, the bounds a value is judged by; above them,
-    what the fish kept today have no limit for (water.read.missing_limits), which their cards say as "No limit"."""
+    what the fish kept today have no limit for (water.read.missing_limits), which their
+    cards say is not judged, and a start with its source for what has one (water.starts): a link to the new limit's form, never a row."""
 
     model = WaterLimit
     form_class = WaterLimitForm
@@ -25,6 +27,9 @@ class WaterLimitResource(Resource):
 
     @classmethod
     def form(cls, request, *args, **kwargs):
+        # (a start's link, water.starts: the new form opens with its values, and nothing is saved)
+        if not args and 'instance' not in kwargs and 'copy_of' not in kwargs and request.method == 'GET':
+            kwargs['initial'] = starting(cls.form_class, request.GET, starts.NAMES)
         return super().form(request, *args, user=request.user, **kwargs)
 
     @classmethod
@@ -66,16 +71,24 @@ class WaterLimitResource(Resource):
         notices = []
         if context['missing']:
             notices.append(L.notice('missing', 'warning', _(
-                'These fish are kept today, and no limit judges these values for them: their monitoring cards say “No '
-                'limit” whatever the value is. Add the limits your vet or guideline gives.'), title=_('Fish with no limit'),
+                'These fish are kept today, and no limit judges these values for them: their water does '
+                'not read OK while it has such a value. Add the limits your vet or guideline gives.'), title=_('Fish with no limit'),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')
                        + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters)
                        for entry in context['missing']]))
+            offers = starts.offered(context['missing']) if view.request.user.has_perm(cls.perm('add')) else []
+            if offers:
+                notices.append(L.notice('starts', 'info', _(
+                    'Published values to start from. Each opens a new limit with the values and their source filled in: look at '
+                    'them with your vet, change what does not fit your fish, and save. Nothing is set until you save.'),
+                    title=_('Start from a published value'), more=[(offer.url, offer.said) for offer in offers], whole=True))
+            if any(parameter.code == 'nitrite_n_mg_l' for entry in context['missing'] for parameter in entry.parameters):
+                notices.append(L.notice('nitrite', 'info', starts.NITRITE, whole=True))
         notices.append(L.notice('limits', 'info', _(
             'The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds '
             'critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any '
-            'water. Nothing is filled in for you: enter the values your vet or guideline gives, and say where they come '
+            'water. Nothing is set for you: enter the values your vet or guideline gives, and say where they come '
             'from.')))
         rows, groups = [], []
         for at, (_species, limits) in enumerate(groupby(objects, key=lambda limit: limit.species_id)):

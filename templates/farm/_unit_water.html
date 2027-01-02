@@ -8,11 +8,12 @@
    that value visibly ("worst 20.0 · sample · <point>": farm/templatetags/water.py decided, the card's tiles' rule) and
    its own figure keeps its own colour; a value measured at another point names it (REVIEW-FINAL-2 N1).{% endcomment %}
 <section class="drawer-section">
-  <h3>{% trans "Water" %} {% include "farm/_water_status.html" with status=water_point.status old=water_point.old_alert %}</h3>
+  <h3>{% trans "Water" %} {% include "farm/_water_status.html" with status=water_point.status said_as=water_point.said %}</h3>
   {% if water_point.point %}<p class="row-sub">{% blocktrans trimmed with point=water_point.point %}at {{ point }}{% endblocktrans %}</p>
   {% elif water_point.standing_said %}<p class="row-sub">{{ water_point.standing_said }}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>
   {% else %}<p class="muted">{% trans "This unit has no active middle sampling point, so no water is shown for it." %}{% if water_points_url %} <a href="{{ water_points_url }}">{% trans "Sampling points" %}</a>{% endif %}</p>{% endif %}
   {% for why in water_point.why_unshown %}<p class="muted">{{ why }}</p>{% endfor %}
+  {% if water_point.why_not_judged %}<div class="row-sub">{% trans "Not judged:" %}<ul role="list">{% for why in water_point.why_not_judged %}<li>{{ why }}</li>{% endfor %}</ul></div>{% endif %}
   {% if water_readings %}
   <div class="table-wrap" tabindex="0" role="group" aria-label="{% trans "Water" %}">
     <table class="data-table drawer-table water-drawer">

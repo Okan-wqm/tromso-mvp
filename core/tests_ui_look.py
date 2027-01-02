@@ -188,11 +188,11 @@ class StripLinkTests(TestCase):
         self.assertEqual(ui.attention_words(every), [
             (ui.ALARMS, '2 open alarms'), (ui.UNITS, '3 units critical'), (ui.UNITS, '7 units cannot be read'),
             (ui.UNITS, '4 units with a warning'), (ui.UNITS, '5 units with no recent data'),
-            (ui.UNITS, '6 units with no limit')])
+            (ui.UNITS, '6 units with values not judged')])
         one = alarms_read.Attention(alarms=1, critical=1, warning=1, blind=1, unjudged=1, unreadable=1)
         self.assertEqual([text for _what, text in ui.attention_words(one)], [
             '1 open alarm', '1 unit critical', '1 unit cannot be read', '1 unit with a warning',
-            '1 unit with no recent data', '1 unit with no limit'])
+            '1 unit with no recent data', '1 unit with values not judged'])
         self.assertEqual(ui.attention_words(alarms_read.Attention()), [])
         self.assertEqual(ui.attention_words(alarms_read.Attention(warning=19, critical=1)),
                          [(ui.UNITS, '1 unit critical'), (ui.UNITS, '19 units with a warning')])
@@ -330,7 +330,7 @@ class StripAlarmsTests(AlarmsCase):
         self.assertEqual((found.unjudged, found.unalarmed, found.alarms), (1, 0, 0))
         listing = self.client.get(reverse('alarms:alarm_list')).content.decode()
         note = listing[listing.index('data-units-note'):listing.index('</p>', listing.index('data-units-note'))]
-        self.assertIn('On the Monitoring screen: 1 unit with no limit.', note)
+        self.assertIn('On the Monitoring screen: 1 unit with values not judged.', note)
         self.assertNotIn('alarm', note)                                  # no sentence about alarms at all
 
     def test_the_unalarmed_units_are_counted_by_their_own_alarms_not_the_farms(self):
@@ -426,7 +426,7 @@ class StripAlarmsTests(AlarmsCase):
         self.assertEqual(self.agree(), {self.t1.pk: 'unjudged'})
         html = self.fragment()
         self.assertNotIn('No open alarms', html)
-        self.assertIn('1 unit with no limit', html)
+        self.assertIn('1 unit with values not judged', html)
 
     def test_ok_says_no_open_alarms_only_then(self):
         self.limits()

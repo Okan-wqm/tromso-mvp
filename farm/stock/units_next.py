@@ -30,15 +30,13 @@ DEAD_SAID = ('Recorded as dead in this unit today and over the last 7 days, or s
              'that none died. Culled fish, fish taken as samples and escaped fish are not counted')
 # a value that cannot be evaluated is never drawn as an OK one: its figure in the warning chip, as its point's status
 VALUE_CHIP = {'critical': 'critical', 'warning': 'warning', 'stale': 'stale', 'unevaluated': 'warning'}
-POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
-              'not_measured': 'nodata'}
+POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'partly': 'neutral', 'ok': 'ok',
+              'stale': 'stale', 'not_measured': 'nodata'}
 
 
 def point_said(water):
-    """A point's status in words, as farm/_water_chip.html says it ("Warning, no recent data" when only old values are)."""
-    if water.old_alert:
-        return _('%(status)s, no recent data') % {'status': status_label(water.status)}
-    return str(status_label(water.status))
+    """A point's status in words, as farm/_water_chip.html says it (farm.water.read.PointWater.said, the one wording)."""
+    return str(water.said)
 
 
 WAS = {'critical': lambda: _('Stale, was critical'), 'warning': lambda: _('Stale, was warning')}

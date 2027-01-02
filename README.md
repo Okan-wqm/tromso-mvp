@@ -1299,12 +1299,13 @@ critical, an old one too: "CO₂: Critical, no recent data", the water page's ru
 reading, an old one too, over capacity, an estimate that says weigh now); **no recent data** (a stocked unit whose
 temperature is missing or older than its freshness, or with no middle point, or whose live sensors could not be read:
 the water's own status ranks OK above stale, so a fresh pH would hide a three-day-old temperature; never OK, never red, the
-age is printed; not worked out when the water is hidden); **no limit** (a value of the stocked unit that no water limit row judges for
+age is printed; not worked out when the water is hidden); **not all judged** (`PointWater.not_judged`: a value of the stocked unit that is
+old, that could not be worked out, or that no water limit row judges for
 every species of its fish, "pH (NBS scale): no limit for these fish": a row for the salmon does not judge it for the lumpfish
 beside them (`Limits.uncovered`); what it means for the fish is not known, so it is never OK. The dissolved oxygen is one
 quantity (owner, 2026-11-07): a % with no row of its own is worked out to mg/L with the solubility (its own observation's
 temperature, else the point's fresh one, the salinity and the site's pressure) and judged by the mg/L row, and the reverse;
-one that cannot be worked out is "no limit". Both values are shown with their origin and age); note (a withdrawal in force,
+one that cannot be worked out has no limit. Both values are shown with their origin and age); note (a withdrawal in force,
 weigh soon, a ration that cannot be
 worked out with its reason, an open health event); ok; empty. Word, shape and reasons, never colour alone; the words are
 `read.STATES`, the one list the card, the strip, the announcer and the designer read.
@@ -1362,7 +1363,7 @@ water's own judgement of the point, the one that makes the card's state (`cards 
 point by `read.water_rungs`, its oxygen with no fresh value critical, a value the chemistry core refuses a warning, a
 missing or old temperature no recent data; any other point by `PointWater.status`), never better, the values the card
 shows making it only worse (an old value, one with no figure or not measured: no recent data; a value that takes a
-limit and has none for these fish: no limit; NH₄-N, which takes none, never), and "no data", inset as its rows, where
+limit and has none for these fish: not all judged; NH₄-N, which takes none, never), and "no data", inset as its rows, where
 it has no value (REVIEW-2 R2-H1, R2-M1). The "Next meal" box holds
 "No ration" beside the dash where there is none, the day as the design's line, after the next meal's feed as the
 meal board names it ("TF-3, 3 mm · Ration … · Fed today … · N meals · Remaining …", each term kept with its figure:
@@ -3044,6 +3045,19 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
   the water page: "No fish in the unit", or "No water limit is set for the fish in the unit" (`Reading.why_no_limit`; the
   species is not named, the water's readers need not read the stock). A person a trial shared its water with, and not its
   fish, is told so in place of "No fish in the unit" (`PointWater.fish_withheld`), beside a missing oxygen too.
+- **A point never reads plain "OK" while a value it has is not judged** (2027-01-02; the finding: nitrite-N 3.0 mg/L and a total gas of
+  115 % beside good values read "Water OK"). The status is then `Status.PARTLY`, "OK, 2 values not judged", and each is named with its
+  reason (`PointWater.not_judged`, `why_not_judged`): no limit for these fish, old, or cannot be worked out (a TAN without a pH gives
+  no NH₃). It is a status of its own, between "cannot be evaluated" and OK, made only by the roll-up (`evaluate.partly`), so nothing
+  that reads "ok" takes it for one: no green check, on Production units, the drawer, Water chemistry, the cards, the strip and the
+  overviews. What is critical, a warning or cannot be evaluated stays that, and still names what is not judged. It raises no alarm.
+  Until then a value without a limit was left out of the status on purpose (its row said "no limit", and the farm was to set one): a
+  farm that had set none could not see that the status did not cover it. The other side: a farm that measures salinity, conductivity
+  or hardness and sets no limits for them will read "not all judged" on most units until it does. That is true, and the way out is a
+  limit, not a quieter word. A value last measured before the read's window (30 days) is not among the point's values, so it is not said.
+- **Water limits offers a start** for what the fish kept today have no limit for (`farm/water/starts.py`): a published figure with its
+  source, as a link that opens the new limit with the values typed in. Nothing is saved or judged by it until a person saves. There is
+  a start for total gas pressure, CO₂, NH₃-N and nitrate; for nitrite there is none, because what it does depends on the chloride.
 - **A point's status is the worst of its values**, and an old critical or warning value still counts: the point reads
   "Critical, no recent data" (`Reading.judged` keeps what the limits said when the value grew old, `PointWater.old_alert`),
   never hidden by a fresh OK of another parameter and never "No limit" (HA-K02's side outlet: a CO₂ of 15.6 three days old
@@ -8227,7 +8241,7 @@ from which device, how late) is logged. The server side is built; the push trans
   list's own asking never reads the water of every unit), from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
-  for (blind, no limit, over capacity, weigh now), and nothing is promised.
+  for (blind, not all judged, over capacity, weigh now), and nothing is promised.
 - **What opens most** (the third of the Alarms page's `Show`, `/alarms/?state=most`; `alarms/tally.py`): the alarms opened on
   the days asked (From and To, the company's; the last 30 by default, a year at most), counted by what they are about, so a
   farm sees which rule or limit to tune and, after a change, whether it helped. A line is a sensor rule on one channel, a
@@ -9817,7 +9831,7 @@ see it.
   stocked unit on the monitoring cards' own ladder, rungs 1 to 4, by the one rule the cards apply
   (`monitoring.read.upper_state` over `water_rungs`, which `_ladder` calls too): critical, warning (from the water, the
   stock over capacity, or an estimate that says weigh now), blind (an old or missing temperature or oxygen, no point at
-  all, live values not read), unjudged (no limit for the fish). The strip and the cards never disagree: a card that says
+  all, live values not read), unjudged (no limit for the fish, an old value, one not worked out). The strip and the cards never disagree: a card that says
   Over capacity or Weigh now is a unit with a warning on the strip too. The strip says every count, none hidden behind
   another ("1 open alarm · 3 units critical · 2 units with no recent data"; the words are `core.ui.attention_words`, the
   one wording of an Attention, with `core.ui.attention_said` its text-only form for the Overview), and "No open alarms" only when nothing is open and every stocked unit is OK or a note. A
@@ -9834,7 +9848,7 @@ see it.
   "1 unit critical"). The Alarms page says, from the same reading, "On the Monitoring screen: 1 unit critical." and, for the units whose
   water is critical or past a warning (what the engine raises a water alarm for) with no open water alarm at their own
   points, "1 unit with critical or warning water has no open alarm." (never a promise that one will open; nothing for
-  blind, no limit, over capacity or weigh now), with a link to Monitoring (`alarms.views.units_note`), so a red strip
+  blind, not all judged, over capacity or weigh now), with a link to Monitoring (`alarms.views.units_note`), so a red strip
   never leads to an empty
   page (on a server where the alarm engine is not running, the cards' state is there before any alarm).
 - **Polled whole** (`core:ui_strip`, every 30 s): the clock and the muster count never stand still beside a live alarm
@@ -9859,7 +9873,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   Open alarms are the status strip's one reader, the farm and its sites from one reading of the water
   (`alarms.read.attention_all`): the figure counts open alarms (a site's holds the farm-wide ones too, and says how many
   of them are for the whole farm); the line under it counts stocked units on the monitoring cards' ladder, in the strip's
-  words ("2 units critical", "1 unit with no recent data", "1 unit with no limit", "1 unit cannot be read"), so a
+  words ("2 units critical", "1 unit with no recent data", "1 unit with values not judged", "1 unit cannot be read"), so a
   critical unit shows before its alarm is raised (one wording, `core.ui.attention_said`, the strip's and the Overview's). The Open alarms plate says "No alarm is open." only when nothing needs a look (`Attention.quiet`); else it says the units' line. A site's water chip says a value of a sampling point, never a count, and never "OK" while the site's units are flagged: then it says their line. A page load reads the shared, cached reading the strip reads. Held
   to the classic page
   by `core.pagesays` in three languages (`farm/tests/test_company_overview.py`); its island is checked in a browser in
@@ -10253,7 +10267,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   `templates/farm/water_next.html`): the tabs, the alarms' safety line (`{% alarm_watch promise=True %}`), "How values
   are judged" and a history's heading are the server's, as on the classic page; the table is the shared list page over the
   rows the view read. Latest: a row per point with its status chip in the classic words ("Warning, no recent data") and
-  why (no limit, cannot be evaluated), each value as Production units says it (`units_next.value_cell` with `whole`:
+  why (no limit, cannot be evaluated, each value that is not judged with its reason), each value as Production units says it (`units_next.value_cell` with `whole`:
   in its status's chip when critical, a warning, stale or cannot be evaluated, never drawn as OK; what was measured; the
   unit's own older value; worked out and by what; why a "?" could not be worked out; its origin and age), its history.
   History: the samples of the span a page at a time, each value judged, a voided sample struck through with who voided it

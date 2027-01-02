@@ -166,11 +166,11 @@ class MainHeadingTests(WorkspaceTestCase):
         self.sign_in(self.admin)
         response = self.page(reverse('farm:system_list'))
         self.assertEqual(self.headings(response),
-                         [('', ['']), ('Operations', ['', 'Feeding', 'Harvest', 'Health']), ('Research', ['']),
-                          ('Reports', ['']), ('Communication', ['']), ('Team', ['Time & attendance', 'People']),
-                          ('Setup', ['Facility structure', 'Reference data', 'Harvest and logistics', 'Purchasing'])])
-        self.assertContains(response, '<p class="rail-section">Operations</p>', html=True)
-        self.assertContains(response, '<summary class="rail-section">Setup</summary>', html=True)    # (collapsible, last)
+                         [('', ['']), ('Operations', ['', 'Feeding', 'Health', 'Harvest']), ('Communication', ['']),
+                          ('Team', ['Time & attendance', 'People']), ('Research', ['']), ('Reports', ['']),
+                          ('Setup', ['Facility structure', 'Feeding rules', 'Reference data', 'Harvest and logistics', 'Purchasing'])])
+        for heading in ('Operations', 'Feeding', 'Setup'):                # each folds (core/tests_menu.py)
+            self.assertContains(response, f'<summary class="rail-section" title="{heading}"><span class="rail-section-name">{heading}</span></summary>', html=True)
         self.assertContains(response, '<p class="rail-group">Facility structure</p>', html=True)
         self.assertContains(response, '<p class="rail-group">Reference data</p>', html=True)
         self.assertContains(response, '<p class="rail-group">Harvest and logistics</p>', html=True)
@@ -179,16 +179,15 @@ class MainHeadingTests(WorkspaceTestCase):
     def test_company_has_one_main_heading_hr(self):
         self.sign_in(self.admin)
         response = self.page(reverse('home'))
-        self.assertEqual(self.headings(response), [('', ['', 'Facility', 'Knowledge', 'Alarms', 'Administration']),
-                                                    ('HR', ['HR dashboard', 'Time & shifts'])])
-        self.assertContains(response, '<p class="rail-section">HR</p>', html=True, count=1)
-        self.assertContains(response, 'rail-section', count=1)
+        self.assertEqual(self.headings(response), [('', ['', 'Alarms']), ('HR', ['People', 'Time & shifts']),
+                                                    ('', ['Facility', 'Knowledge', 'Administration'])])
+        self.assertContains(response, '<summary class="rail-section" title="HR"><span class="rail-section-name">HR</span></summary>', html=True, count=1)
 
     def test_a_heading_with_nothing_the_person_may_read_is_not_shown(self):
         self.sign_in(self.user)
         self.user.groups.add(role('Sites only', 'view_site'))
         response = self.page(reverse('production_home'))
-        self.assertEqual(self.headings(response), [('', ['', 'Facility'])])    # the company menu: no Production rights
+        self.assertEqual(self.headings(response), [('', ['']), ('', ['Facility'])])    # the company menu: no Production rights
 
 
 class MenuPlacementTests(TestCase):
@@ -230,10 +229,10 @@ class MenuPlacementTests(TestCase):
             'farm.Supplier': 'Production · Setup · Purchasing',
             'farm.StockOperation': 'Production · Operations',
             'farm.FeedingRecord': 'Production · Operations · Feeding',
-            'farm.FeedingProtocol': 'Production · Operations · Feeding',
-            'farm.TemperatureProfile': 'Production · Operations · Feeding',
-            'farm.TemperatureProfileAssignment': 'Production · Operations · Feeding',
-            'farm.ProtocolAssignment': 'Production · Operations · Feeding',
+            'farm.FeedingProtocol': 'Production · Setup · Feeding rules',
+            'farm.TemperatureProfile': 'Production · Setup · Feeding rules',
+            'farm.TemperatureProfileAssignment': 'Production · Setup · Feeding rules',
+            'farm.ProtocolAssignment': 'Production · Setup · Feeding rules',
             'farm.WaterMeasurement': 'Production · Operations',
             'inventory.InventoryOperation': 'Production · Operations',
             'farm.HarvestRecord': 'Production · Operations · Harvest',
@@ -252,11 +251,11 @@ class MenuPlacementTests(TestCase):
             'tasks.TaskSeries': 'Production · Operations',
             'knowledge.Document': 'Company · Knowledge',
             'knowledge.KnowledgeEntry': 'Company · Knowledge',
-            'hr.Employee': 'Company · HR · HR dashboard',
-            'hr.OfficeDepartment': 'Company · HR · HR dashboard',
+            'hr.Employee': 'Company · HR · People',
+            'hr.OfficeDepartment': 'Company · HR · People',
             'hr.Shift': 'Company · HR · Time & shifts',
             'hr.ShiftAssignment': 'Company · HR · Time & shifts',
-            'hr.AttendanceRecord': 'Company · HR · HR dashboard',
+            'hr.AttendanceRecord': 'Company · HR · People',
             'hr.LeaveRequest': 'Company · HR · Time & shifts',
             'hr.LeaveType': 'Company · HR · Time & shifts',
             'hr.LeaveAllowance': 'Company · HR · Time & shifts',

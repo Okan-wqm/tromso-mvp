@@ -366,9 +366,10 @@ class RoleOpensTests(TestCase):
         lines = self.lines(page)
         self.assertEqual(lines['Production · Operations', 'Production units'], ('', ['Read', 'Create'], []))
         self.assertEqual(lines['Production · Operations', 'Monitoring screen'], ('Production units', ['Read', 'Create'], []))
-        self.assertEqual(lines['Company · HR · Time & shifts', 'Office shift schedule'],
-                         ('', ['Read', 'Crew'], ['not for a person whose HR is all in Production']))
-        self.assertEqual(lines['Production · Team · Time & attendance', 'Production shift schedule'], ('', ['Read', 'Crew'], []))
+        self.assertEqual(lines['Company · HR · Time & shifts', 'Office shift schedule'],     # one right, two pages
+                         ('Shift schedule', ['Read', 'Crew'], ['not for a person whose HR is all in Production']))
+        self.assertEqual(lines['Production · Team · Time & attendance', 'Production shift schedule'],
+                         ('Shift schedule', ['Read', 'Crew'], []))
         self.assertEqual(lines['Company · HR · Time & shifts', 'Holidays'],
                          ('', ['Read'], ['Reached from another page: it has no line in the menu.']))
         self.assertNotIn(('Company · Facility', 'Sites'), lines)

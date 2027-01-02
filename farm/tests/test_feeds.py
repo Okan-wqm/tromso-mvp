@@ -701,7 +701,6 @@ class FeedPermissionTests(FeedTestCase):
     def test_the_menu_and_the_role_matrix_place_it_under_reference_data(self):
         response = self.client.get(reverse('farm:feed_list'))
         self.assertContains(response, f'href="{reverse("farm:feed_list")}"')
-        self.assertContains(response, '<p class="rail-group">Reference data</p>', html=True)
         self.assertEqual((str(response.context['group']), str(response.context['title'])), ('Reference data', 'Feeds'))
         self.assertEqual(str(navigation.place('farm.view_feed').path), 'Production · Setup · Reference data')
         (area,) = [area for area in access.areas() if area.model == 'farm.Feed']

@@ -48,10 +48,10 @@ class StoryTests(StartedClock, TestCase):
         # the cookie keeps the new look until ?ui=classic
         self.assertTemplateUsed(admin.get(departments), 'crud/list_next.html')
         self.assertTemplateUsed(admin.get(departments, {'ui': 'classic'}), 'hr/department_list.html')
-        # the words that matter, in each language: the menu's "Departments", the page's sign-out and password lines
-        for language, words in (('en', ('Departments', 'Change password', 'Team list')),
-                                 ('nb', ('Avdelinger', 'Endre passord', 'Teamliste')),
-                                 ('tr', ('Departmanlar', 'Parolayı değiştir', 'Ekip listesi'))):
+        # the words that matter, in each language: the menu's "Office departments", the page's sign-out and password lines
+        for language, words in (('en', ('Office departments', 'Change password', 'Office people')),
+                                 ('nb', ('Kontoravdelinger', 'Endre passord', 'Kontorfolk')),
+                                 ('tr', ('Ofis departmanları', 'Parolayı değiştir', 'Ofis çalışanları'))):
             with self.subTest(language=language):
                 # the language switch saves the choice on the account (core.views.set_language)
                 admin.post(reverse('core:set_language'), {'language': language, 'next': departments})
@@ -61,7 +61,7 @@ class StoryTests(StartedClock, TestCase):
                         self.assertContains(page, word)
         # the lead's account says Norwegian: her pages are Norwegian whatever her browser's cookie says
         lead_browser.cookies['django_language'] = 'tr'
-        self.assertContains(lead_browser.get(departments), 'Avdelinger')
+        self.assertContains(lead_browser.get(departments), 'Kontoravdelinger')
         # the activity log says its actions in the reader's language (stored in English): Turkish for the admin now
         log = admin.get(reverse('core:activity_log'), {'type': 'office department'})
         for word in ('Oluşturuldu', 'Değiştirildi', 'Silindi', 'Geri yüklendi'):

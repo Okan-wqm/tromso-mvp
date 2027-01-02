@@ -132,6 +132,10 @@ def clock_held():
 # and the whole of it on the page that line leads to
 ALARM_STATE = re.compile(r'<(p|span)\b[^>]*\sdata-alarm-state[^>]*>.*?</\1>', re.S)
 SAID_AT_THE_TOP = 'data-strip="watch"'
+# the way back to the list a record is in: the classic page's "All ...", under its parts; in the new look the trail at the top of
+# the page (templates/core/_way.html), when it leads to the same address
+WAY_BACK = re.compile(r'<a class="ui-way-here" href="([^"]+)">')
+ALL_OF_THEM = r'<a class="button button-ghost" href="{}" data-modal-close>.*?</a>'
 
 
 def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
@@ -143,12 +147,15 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
     boxes carry it (a group of boxes): it must be carried, not counted. `said_as` ({old text: new text}) are facts the new
     page says another way by design (a duration in minutes there, "37 h 30 min" here: core.durations): the old text is
     carried when the new one is, word for word. Asked with the clock held only (`clock_held`), the two pages rendered
-    with it held too. The alarms' state (ALARM_STATE) is carried by the line at the top of the new page, when that line says it."""
+    with it held too. The alarms' state (ALARM_STATE) is carried by the line at the top of the new page, when that line says it, and the
+    way back to the list by its trail."""
     if not clock_held():
         raise AssertionError('unsaid compares two renders: render both, and compare them, with the clock held '
                              '(core.testing.one_moment(), or a FrozenClock class), or it may move between them.')
     if new_html is not None and SAID_AT_THE_TOP in new_html:
         old_html = ALARM_STATE.sub('', old_html)
+    if new_html is not None and (back := WAY_BACK.search(new_html)):
+        old_html = re.sub(ALL_OF_THEM.format(re.escape(back.group(1))), '', old_html, flags=re.S)
     carried = strings(payload) + ([value for _kind, value in says(new_html)] if new_html is not None else [])
     left = Counter(carried)
     # a control's name is carried as a value of the payload (a widget's name) or a control of the new page's own markup,

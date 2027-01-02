@@ -81,8 +81,8 @@ class LeaveRequestFormHintTests(LeaveTestCase):
             with translation.override(language):
                 text = str(LeaveRequestForm(user=self.ann_user).fields['leave_type'].help_text)
                 self.assertTrue(text and 'There is no active' not in text, language)
-                self.assertIn({'nb': 'i Selskap › HR › Tid og skift › Planleggingsinnstillinger › Permisjonstyper, ',
-                               'tr': ', Şirket › İK › Zaman ve vardiyalar › Planlama ayarları › İzin türleri altında, '}
+                self.assertIn({'nb': 'i Selskap › HR › Tid og skift › Innstillinger for vaktplanen › Permisjonstyper, ',
+                               'tr': ', Şirket › İK › Zaman ve vardiyalar › Vardiya planlama ayarları › İzin türleri altında, '}
                               [language], text)
 
 

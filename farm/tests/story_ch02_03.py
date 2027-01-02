@@ -260,7 +260,7 @@ class FarmStory(Story):
         t.assertEqual([cell is not None for cell in cells], [False, False, False, True, False, False, False])
         t.assertEqual((cells[3].day, cells[3].shift_code, cells[3].starts_at, cells[3].ends_at),
                       (date(2026, 11, 19), 'TD', time(7), time(15)))
-        # the Team overview line is for who leads production people: the lead (manager of Test Hall A), not the worker
+        # the Production planned hours line is for who leads production people: the lead (manager of Test Hall A), not the worker
         t.assertEqual(lead_browser.get(reverse('hr:production_overview')).status_code, 200)
         t.assertEqual(reader_browser.get(reverse('hr:production_overview')).status_code, 403)
 

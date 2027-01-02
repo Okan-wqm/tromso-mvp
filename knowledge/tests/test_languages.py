@@ -63,9 +63,9 @@ class KnowledgePagesInEveryLanguageTests(KnowledgeTestCase):
 
     def test_each_language_shows_its_own_words(self):
         expected = {
-            'en': ('Knowledge', 'Library', 'Knowledge entries', 'Olsen et al.', 'p. 1'),
-            'tr': ('Bilgi', 'Kütüphane', 'Bilgi kayıtları', 'Olsen vd.', 's. 1'),
-            'nb': ('Kunnskap', 'Bibliotek', 'Kunnskapsoppføringer', 'Olsen mfl.', 's. 1'),
+            'en': ('Knowledge', 'Document library', 'Knowledge entries', 'Olsen et al.', 'p. 1'),
+            'tr': ('Bilgi', 'Belge kütüphanesi', 'Bilgi kayıtları', 'Olsen vd.', 's. 1'),
+            'nb': ('Kunnskap', 'Dokumentbibliotek', 'Kunnskapsoppføringer', 'Olsen mfl.', 's. 1'),
         }
         for language, (group, library, entries, cited, page) in expected.items():
             Profile.objects.update_or_create(user=self.admin, defaults={'language': language})

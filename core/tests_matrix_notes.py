@@ -1,6 +1,6 @@
 """What an area's Read also reaches is said where a platform admin grants it (owner decision F-168 / F-173, 2026-11-10):
 the experiment and report pages show farm figures to a person without Read on the farm areas (a trial's own tanks, a
-regulatory filing), on purpose, so the role matrix says it under those two areas, in every language. Alarm rules says
+regulatory filing), on purpose, so the role matrix says it under those two areas, in every language. Sensor alarm rules says
 what its Delete also does (owner decision of 2026-11-20): it switches off the default "No fresh value" rule of a water
 quantity, which is never deleted. Both kinds of department say what naming a manager takes (hr.scope.names_managers;
 hr.tests.test_who_names_managers holds the words). Attendance says whose names Names on site shows, and without it."""
@@ -27,7 +27,7 @@ SAID = {
         'Forsøk': ('Les viser også driftstallene for forsøkets egne kar (fiskegrupper, fisk, biomasse, overlevelse, '
                    'fôrfaktor) til en person uten Les på driftsområdene de kommer fra.'),
         'Lovpålagte rapporter': 'Les viser og eksporterer også driftstallene en rapport beregnes fra (beholdning og biomasse, utfôring, slakt og slakteplaner, smolt, rensefisk, lusetellinger og behandlinger med legemidlene, helsehendelser med diagnose og dødelighet, rømminger, sjøtemperatur) til en person uten Les på driftsområdene de kommer fra, også for karene i et konfidensielt forsøk.',
-        'Alarmregler': ('Slett slår også av standardregelen «Ingen fersk verdi» for en vannparameter (med en begrunnelse, '
+        'Alarmregler for sensorer': ('Slett slår også av standardregelen «Ingen fersk verdi» for en vannparameter (med en begrunnelse, '
                         'logget som kritisk): en sonde for den parameteren som slutter å sende, gir da ingen egen alarm '
                         '(for løst oksygen i en enhet med fisk sier alarmsystemets kritiske alarm det likevel, også når '
                         'bare en varsel- eller forsinket regel dekker sonden). En standardregel slettes aldri.'),
@@ -36,7 +36,7 @@ SAID = {
         'Deneyler': ('Görüntüle, bir deneyin kendi tanklarının çiftlik rakamlarını da (partiler, balık, biyokütle, hayatta '
                      'kalma, yem dönüşümü) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir.'),
         'Yasal raporlar': 'Görüntüle, bir raporun hesaplandığı çiftlik rakamlarını da (stok ve biyokütle, verilen yem, kesim ve hasat planları, smolt, temizleyici balık, deniz biti sayımları ve ilaçlarıyla tedaviler, tanı ve ölümleriyle sağlık olayları, kaçışlar, deniz suyu sıcaklığı) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir ve dışa aktarır; gizli bir deneydeki tanklar da buna dahildir.',
-        'Alarm kuralları': ('Sil yetkisi bir su parametresinin varsayılan “Güncel değer yok” kuralını da kapatır '
+        'Sensör alarm kuralları': ('Sil yetkisi bir su parametresinin varsayılan “Güncel değer yok” kuralını da kapatır '
                             '(gerekçeyle, kritik olarak günlüğe yazılır): o parametrenin veri göndermeyi bırakan bir '
                             'sondası artık kendi alarmını vermez (balık bulunan bir birimin çözünmüş oksijeni için alarm '
                             'sisteminin kritik alarmı bunu yine de bildirir; sondayı yalnızca bir uyarı ya da gecikmeli '

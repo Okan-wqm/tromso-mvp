@@ -706,8 +706,8 @@ def _water_subjects(unit, found, failed, rules, now, works):
                 **_unjudged(reading), note=partial(_note_own, reading, severity, rules, unit_id)))
     measured_co2 = found.get(parameters.CO2)
     if found.calculated is None and measured_co2 is not None and measured_co2.value is not None and measured_co2.fresh(now):
-        # A CO₂ measured since stands before the calculated one (farm/water/worked_co2.py): it alone says whether the level the
-        # calculated one raised is over, by the same evidence; its own levels are its own.
+        # A measured CO₂ that no newer pH or alkalinity contradicts stands before the calculated one (farm/water/worked_co2.py): it
+        # alone says whether the level the calculated one raised is over, by the same evidence; its own levels are its own.
         subjects += [Subject(
             water_key(unit_id, parameters.CO2_CALC.code, severity), False,
             lambda state, severity=severity: not failed and clear_evidence(measured_co2, severity, rules, state.last_bad_at, now),

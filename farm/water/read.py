@@ -1147,8 +1147,10 @@ class Reading:
     # value and no judgement, and the unit is not plain OK for it (PointWater.not_judged).
     unworked: bool = False
     capped: bool = False        # past a critical limit and said as a warning: a calculated CO₂ (farm/water/worked_co2.py)
-    # Judged for eggs or alevins by the species' own limit, which is the grown fish's: they have none of their own (Limits.borrowed).
-    borrowed: bool = False
+    against: str = ''           # a calculated CO₂ judged although a fresh one is measured: the sentence of both (worked_co2)
+    # The stages before the first feeding it is judged for by the species' own limit, which is the grown fish's: none is set for them
+    # (Limits.borrowed).
+    borrowed: tuple = ()
 
     @property
     def judged_value(self):
@@ -1316,8 +1318,9 @@ class PointWater:
     refused_newer: dict = field(default_factory=dict)
     # the moment it was read at (`latest`): what a value's age is counted to, and no part of what the water is (two reads of it are equal)
     moment: datetime | None = field(default=None, compare=False)
-    # The CO₂ worked out where none is measured (farm/water/worked_co2.py), a Reading of parameters.CO2_CALC: judged and counted
-    # beside the measured values, never among them. None where a fresh one is measured or nothing can be said of it.
+    # The CO₂ worked out where none is measured, or from values newer than the measured one (farm/water/worked_co2.py), a Reading of
+    # parameters.CO2_CALC: judged and counted beside the measured values, never among them. None where a fresh measured one stands or
+    # nothing can be said of it.
     calculated: object = None
     unshown: str = ''       # the sentence of the times of the read's window hidden from whoever is looking (farm/water/unshown.py)
     unshown_until: datetime | None = None   # the end of the last of them
@@ -1430,7 +1433,8 @@ class PointWater:
     @property
     def why_calculated(self):
         """['Calculated CO₂ 34.6 mg/L, above the critical limit 15.0. No CO₂ is measured here: … Measure it.'] where the CO₂ worked out
-        is past a limit, its figure the calculator's: what every page says beside the status."""
+        is past a limit, its figure the calculator's: what every page says beside the status (with a measured one it is judged against:
+        `Reading.against`)."""
         return [messages.calculated(self.calculated)] if calculated_counts(self.calculated) else []
 
     @property
@@ -3378,9 +3382,12 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
         point_water.targets = frozenset(target for target, _origin, _point in (*where.own_targets,
                                                                                  *where.system_targets))
         calculated = point_water.calculated = worked_co2.of(context, place, point_water, day, moment)
-        if calculated_counts(calculated) and point is not None and all(
-                getattr(point_water.get(code).point, 'pk', None) == point.pk for code in worked_co2.TURNS_ON):
-            point_water.measured.append((calculated.status, calculated.judged))      # its pH and alkalinity are the point's own
+        if calculated_counts(calculated) and point is not None:
+            # A count of points has it once: at the point both were taken at, else, the pH at the tank and the alkalinity at its loop, at
+            # the unit's own (the independent check of 2027-01-02, 2: no count, no overview and no Control centre had that one).
+            taken_at = {getattr(point_water.get(code).point, 'pk', None) for code in worked_co2.TURNS_ON}
+            if len(taken_at) > 1 or point.pk in taken_at:
+                point_water.measured.append((calculated.status, calculated.judged))
         if where.for_unit:
             _silence(point_water, context.holds_fish(place, day), moment)
         point_water.fish_withheld = context.fish_withheld(place, day)

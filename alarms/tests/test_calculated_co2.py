@@ -1,5 +1,6 @@
 """The alarm of a CO₂ nobody measured (farm/water/worked_co2.py): its own levels beside a measured CO₂'s, a warning unless the platform
-owner set that it counts as its limit says; it ends on evidence alone: a newer pH or alkalinity, or a CO₂ measured since."""
+owner set that it counts as its limit says; it ends on evidence alone: a newer pH or alkalinity, or a CO₂ measured since. A measured CO₂
+holds it off only until a newer pH or alkalinity gives a worse one."""
 from datetime import timedelta
 
 from farm.tests.test_calculated_co2 import CALC, CO2, CalculatedCo2TestCase
@@ -35,6 +36,20 @@ class CalculatedCo2AlarmTests(CalculatedCo2TestCase):
         self.passed(0, 1)
         self.sample(hours=0.5, co2_mg_l='5')
         self.assertEqual(self.passed(2, 60, 120), [])
+
+    def test_a_newer_ph_raises_it_over_a_measured_co2_and_a_newer_one_ends_it(self):
+        self.acid(hours=70, ph='7.6', co2_mg_l='5')
+        self.assertEqual(self.passed(0, 1), [])
+        self.acid(hours=2)
+        self.assertEqual(self.passed(2, 3), [(CALC, 'warning')])
+        self.acid(hours=0.5, ph='7.6')                                         # no CO₂ measured since: the newer pH is the evidence
+        self.assertEqual(self.passed(4, 60, 120), [])
+
+    def test_brackish_water_with_a_conductivity_raises_it_too(self):
+        self.t1.water_type = 'brackish'
+        self.t1.save()
+        self.acid(conductivity_25_us_cm='20000')
+        self.assertEqual(self.passed(0, 1), [(CALC, 'warning')])
 
     def test_a_calculated_co2_never_ends_the_alarm_of_a_measured_one(self):
         self.acid(hours=2, co2_mg_l='20')

@@ -317,12 +317,28 @@ def calculated_past(reading):
     return str(CALCULATED[name] % {'value': said_value(reading), 'bound': rounded(bound, reading.parameter.decimals)})
 
 
+def co2_against(measured, since):
+    """'CO₂ was measured at 5.0 mg/L on 30.12.2026 10:12, but what was measured since does not fit that: pH 6.85 (02.01.2027 08:12).' of a
+    fresh measured CO₂ and the newer values (Readings) that a worse one is worked out from (worked_co2.of)."""
+    from farm.models.water_point import local_time
+
+    from .read import said_value
+
+    def when(reading):
+        return local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')
+    return str(_('CO₂ was measured at %(value)s mg/L on %(time)s, but what was measured since does not fit that: %(since)s.') % {
+        'value': said_value(measured), 'time': when(measured),
+        'since': ', '.join(f'{each.parameter.short} {said_value(each)} ({when(each)})' for each in since)})
+
+
 def calculated(reading):
     """What a page says of a calculated CO₂ past a limit (read.PointWater.why_calculated): the figure, the limit, that nobody
-    measured it, what it is worked out from and what to do."""
+    measured it, or what was measured before the values it is worked out from (`Reading.against`), those values and what to do."""
     return ' '.join(str(each) for each in (
         calculated_past(reading),
-        _('No CO₂ is measured here: it is worked out from %(inputs)s. Measure it.') % {'inputs': reading.provenance}))
+        *((reading.against, _('The calculated one is worked out from %(inputs)s. Measure the CO₂ again.') % {'inputs': reading.provenance})
+          if reading.against else
+          (_('No CO₂ is measured here: it is worked out from %(inputs)s. Measure it.') % {'inputs': reading.provenance},))))
 
 
 def not_judged_of(waters):

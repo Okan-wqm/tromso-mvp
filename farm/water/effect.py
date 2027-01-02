@@ -88,7 +88,7 @@ def _status(water, codes):
     """What a unit is by its values of one quantity, as its page says each: the worst of the fresh ones."""
     found = [water.readings[code].status for code in codes if code in water.readings]
     if parameters.CO2 in codes and water.calculated is not None and not water.calculated.unworked:
-        found.append(water.calculated.status)                   # none is measured: the one worked out is what the limit judges
+        found.append(water.calculated.status)                   # none is measured, or from newer values: the limit judges it
     fresh = [status for status in found if status not in (Status.STALE, Status.NOT_MEASURED)]
     if fresh:
         return evaluate.worst(fresh)

@@ -235,10 +235,11 @@ def offers(owner, now=None, point=None, water=None, limits=None):
         reading = water.get(name)
         if reading is not None and reading.value is not None:
             found[name] = Offer(name, reading.value, reading=reading)
-    # The read's rule where the unit's own conductivity proves salt in a unit taken as fresh water (review 8, R8-4):
-    # never the system's salinity, an older one, or fresh water's 0 assumed.
+    # The read's rule where the salinity is the conductivity's: salt proved in a unit taken as fresh water (review 8, R8-4: never the
+    # system's salinity, an older one, or fresh water's 0 assumed), and sea, brackish or salted water whose salinity nobody measured
+    # (the independent check of 2027-01-02, 3: the read had it, and the chart and the calculated CO₂ said "needs the salinity").
     rule = getattr(water, 'salinity_rule', None)
-    if rule is not None and rule[2] == read.CONDUCTIVITY_SAYS_SALT:
+    if rule is not None and rule[2] in (read.CONDUCTIVITY_SAYS_SALT, read.FROM_CONDUCTIVITY):
         found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])),
                                       source=rule[2])
     elif rule is not None and rule[2] == read.BEYOND_PSS78:

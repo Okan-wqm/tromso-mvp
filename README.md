@@ -3104,11 +3104,19 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
   (`PointWater.calculated`, `parameters.CO2_CALC`) and says what it was worked out from: "Calculated CO₂ 34.6 mg/L, above the critical
   limit 15.0. No CO₂ is measured here: … Measure it." Past the critical limit it is a **warning**, unless the platform owner ticks "A
   calculated CO₂ past the critical limit is critical" (Platform settings › Water), as the worked-out NH₃ always was. It is as fresh as
-  its oldest input. A fresh measured CO₂ stands before it; one that cannot be worked out (no temperature, no salinity at sea) is a value
-  not judged. Water chemistry with its history, the drawer, the cards, the overviews, the effect of a CO₂ limit and the alarms read it
-  from there. Its alarm has levels of its own (`water:unit:<unit>:co2_calc_mg_l:<severity>`): it ends on a newer pH or alkalinity, or on
-  a CO₂ measured since, never on a temperature alone, and it never ends the alarm of a measured CO₂. Only the CO₂ is worked out so: the
-  NH₃ and the oxygen's other unit already were.
+  its oldest input; one that cannot be worked out (no temperature, no salinity at sea) is a value not judged, and where nobody measured
+  the salinity of sea, brackish or salted water the conductivity gives it, here as on the unit's chart and in the calculator
+  (`calculation.offers`).
+  **A fresh measured CO₂ stands before it only as long as no pH or alkalinity measured later than it gives a worse answer.** When one
+  does, and the figure is past a limit, the calculated one is judged, by the same setting, and the words say both: "… CO₂ was measured at
+  5.0 mg/L on 30.12.2026 10:12, but what was measured since does not fit that: pH 6.85 (02.01.2027 08:12). … Measure the CO₂ again." A
+  calculated one that is no worse than the measured is not said. A CO₂ probe's fresh value is the water's now, so no pH is later than it
+  (`worked_co2.of`; until 2027-01-02 a measured one hid the calculated one for its whole freshness, 72 hours).
+  A count of points has it once: at the point where the pH and the alkalinity were both taken, else (the pH at the tank, the alkalinity
+  at its loop) at the unit's own. Water chemistry with its history, the drawer, the cards, the overviews, the effect of a CO₂ limit and
+  the alarms read it from there. Its alarm has levels of its own (`water:unit:<unit>:co2_calc_mg_l:<severity>`): it ends on a newer pH
+  or alkalinity, or on a CO₂ measured since, never on a temperature alone, and it never ends the alarm of a measured CO₂. Only the CO₂
+  is worked out so: the NH₃ and the oxygen's other unit already were.
 - **Water limits offers a start** for what the fish kept today have no limit for (`farm/water/starts.py`): a published figure with its
   source, as a link that opens the new limit with the values typed in. Nothing is saved or judged by it until a person saves. There is
   a start for total gas pressure, CO₂, NH₃-N and nitrate, and for the temperature of salmon eggs and alevins; for nitrite there is

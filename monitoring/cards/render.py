@@ -400,8 +400,8 @@ def _refused(chart):
 def calculated(card, value):
     """The Face of a value the unit's chart works out (`value`: a catalogue.Calculated), from the card's chart: the
     figure at its precision, tagged "calculated", as old as the oldest of the four values it is worked out from and
-    `stale` when one of them is old (owner decision 1: shown, and said). Past a limit where no CO₂ is measured
-    (farm/water/worked_co2.py), it has that status, as the card's state says; inside its limits it has none. "no data" when the
+    `stale` when one of them is old (owner decision 1: shown, and said). Past a limit where no CO₂ is measured, or
+    only an older one (farm/water/worked_co2.py), it has that status, as the card's state says; inside its limits it has none. "no data" when the
     chart could not be worked out, the note saying why."""
     from .. import read
     label = str(value.short)

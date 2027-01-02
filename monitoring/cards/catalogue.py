@@ -157,7 +157,7 @@ class Calculated:
 
 # The CO₂ the chart is drawn with is ALWAYS the calculated one (owner decision 2, 2026-11-12: from the pH, the
 # alkalinity, the temperature and the salinity; a probe's value never enters it). The tile shows it and is tagged as
-# calculated; what the limits say of it is the card's state, and only where no CO₂ is measured (farm/water/worked_co2.py).
+# calculated; what the limits say of it is the card's state, where it counts (farm/water/worked_co2.py).
 CO2_CALCULATED = parameters.CO2_CALC.code
 CALCULATED = {each.code: each for each in (
     Calculated(CO2_CALCULATED, parameters.CO2_CALC.label, parameters.CO2_CALC.short, 'co2_mg_l', 'co2_mg_l'),

@@ -438,7 +438,7 @@ Every alarm there has been: what was wrong, where, how serious it was and when i
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 61 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 60 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -773,7 +773,7 @@ The language each person has chosen.
 - **how it works**: Today the profile holds the language only: chosen with the language switcher, or on the Users tab.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › profiles
 - **forms**: `UserForm`
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests_account_mail.py` and 57 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests_account_mail.py` and 56 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2224,7 +2224,7 @@ The species the farm keeps: names, codes, the water they live in and the farm’
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 52 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 53 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2483,7 +2483,7 @@ The units fish are held in: tanks, ponds and cages, with their measures, water a
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 164 more
+- **tests that mention it**: `core/test_database.py`, `core/test_datamap.py`, `core/test_languages.py` and 165 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2510,7 +2510,7 @@ The units fish are held in: tanks, ponds and cages, with their measures, water a
 | shape | varchar(20) |  |  | TankForm | farm/models | the read page of units |
 | material | varchar(20) |  |  | TankForm | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | diameter | numeric(7, 2) | yes |  | TankForm | farm/models | the read page of units |
-| length | numeric(7, 2) | yes |  | TankForm | core, core/database, core/widgets, crud, experiments, farm, farm/calculator, farm/models, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, sensors-ingest/src, templates | the read page of units, core, core/database, core/widgets, crud, experiments, farm, farm/calculator, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, templates |
+| length | numeric(7, 2) | yes |  | TankForm | core, core/database, core/widgets, crud, experiments, farm, farm/calculator, farm/models, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, sensors-ingest/src, templates, ui | the read page of units, core, core/database, core/widgets, crud, experiments, farm, farm/calculator, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, templates, ui |
 | width | numeric(7, 2) | yes |  | TankForm | farm, farm/calculator, farm/models, monitoring/widgets, sensors, sensors-ingest/src | the read page of units, farm, farm/calculator, monitoring/widgets, sensors |
 | stated_volume_m3 | numeric(13, 3) | yes |  | TankForm | farm/models, farm/resources | the read page of units, farm/resources |
 | depth | numeric(7, 2) |  |  | TankForm | core, farm, farm/models, farm/resources, hr, sensors-ingest/src | the read page of units, core, farm, farm/resources, hr |
@@ -2976,7 +2976,7 @@ One stretch of a person’s presence: from a clock-in to a clock-out, by the per
 - **edit**: attendance records tab (`/hr/time/attendance/<uuid:pk>/`); hr.views.punch (`/production/team/today/clock-<str:direction>/`, `/hr/today/clock-<str:direction>/`)
 - **delete**: attendance records tab (`/hr/time/attendance/<uuid:pk>/delete/`)
 - **read**: attendance records tab (`/hr/time/attendance/`, `/hr/time/attendance/<uuid:pk>/view/`); hr.views.today (`/production/team/`, `/hr/`); hr.views.on_site (`/hr/today/on-site/`, `/production/team/today/on-site/`)
-- **how it works**: A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Scheduling settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.
+- **how it works**: A person's own clock-in and clock-out are written by hr.services at the server's time; a clock-in left open longer than Shift planning settings' limit is a forgotten clock-out, closed on the Attendance page. The Attendance page's entries, corrections and voids are hr.services.enter_presence, correct_presence and void_presence.
 - **delete kind**: soft delete through the delete plan; not restored: not brought back on Deleted records: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › attendance_records (never shown: note)
 - **forms**: `AttendanceRecordForm`
 - **constraints**: chk_attendance_records_order (check); chk_attendance_records_via (check); chk_attendance_records_note (check); excl_attendance_employee_span (exclusion: employee, clock_in, clock_out)
@@ -3619,7 +3619,7 @@ The text of each page of the library’s PDF files, so that the library can be s
 - **edit**: none, by design: never edited: saving another file reads the pages again
 - **delete**: none, by design: replaced with the file: saving another file reads the pages again
 - **read**: knowledge.views.document_text (`/knowledge/library/<uuid:pk>/text/`)
-- **how it works**: Written when a file is saved on the Library tab; what the search finds and what AI agents will read.
+- **how it works**: Written when a file is saved on the Document library tab; what the search finds and what AI agents will read.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Knowledge › document_pages
 - **constraints**: uq_document_pages_number (unique: document, number); chk_document_pages_number (check)
 - **tests that mention it**: `knowledge/tests/test_documents.py`, `knowledge/tests/test_search.py`
@@ -3663,7 +3663,7 @@ The library’s articles, reports, books, guidelines and regulations: authors, y
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 13 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

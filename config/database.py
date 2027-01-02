@@ -155,6 +155,7 @@ VIEWER = Viewer(
         'withdrawal_case_steps': _('What was done about fish that left for food inside a medicine withdrawal: who was told and when, '
                                    'and what became of the fish.'),
         'withdrawal_cases': _('The harvests for food and live deliveries found inside a medicine withdrawal after the fish had left.'),
+        'prescription_copies': _('The copies of prescriptions kept with their treatments: the file, its name and its size, each kept for good.'),
         'treatment_effects': _('How a treatment worked, as somebody judged it: the result, injuries and the conclusion, each word kept.'),
         'treatment_moves': _('What was said of a course when its fish were moved in the middle of it: whether it goes on in the unit '
                              'they came to, and who goes on with it.'),

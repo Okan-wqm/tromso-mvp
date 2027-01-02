@@ -343,7 +343,7 @@ NO_SEA_LICE_COUNT_RECORDED_YET = _('No sea-lice count recorded yet')
 LICE_ARE_COUNTED_AT_LEAST_EVERY_7 = _('Lice are counted at least every 7 days at 4 °C or above, every 14 days '
                                       'below (lakselusforskriften § 6).')
 RUNNING = _('Running')
-PLANNED = _('Planned')
+COPY_OF_THE_PRESCRIPTION = _('Copy of the prescription')
 OVER_THE_LIMIT = _('Over the limit')
 ALL_METHODS = _('All methods')
 ALL_MEDICINES = _('All medicines')

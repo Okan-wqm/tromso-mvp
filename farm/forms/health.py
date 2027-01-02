@@ -14,7 +14,7 @@ from core.dates import on_clock_or_earlier
 from core.formsets import inlineformset_factory
 from core.widgets import EMPTY_CHOICE
 
-from ..health import cases, diseases, effect, read as health_read, services
+from ..health import cases, diseases, effect, prescriptions, read as health_read, services
 from ..models import (
     HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment, TreatmentEffect,
     WithdrawalCaseStep,
@@ -576,6 +576,22 @@ class WithdrawalCaseForm(ServiceErrors, BoundedModelForm):
 
     def save(self, user):
         return cases.record(user, self.operation, **{name: self.cleaned_data[name] for name in cases.FIELDS})
+
+
+class PrescriptionCopyForm(ServiceErrors, forms.Form):
+    """A copy of a treatment's prescription (farm.health.prescriptions.attach)."""
+
+    file = forms.FileField(
+        label=_('Copy of the prescription'), widget=forms.FileInput(attrs={'accept': '.pdf,.jpg,.jpeg,.png'}),
+        help_text=_('A PDF, or a photo of the paper (JPG or PNG), of up to 20 MB. It is kept for good: prescriptions are kept for at least '
+                    'five years (restkontrollforskriften § 8).'))
+
+    def __init__(self, *args, treatment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.treatment = treatment
+
+    def save(self, user):
+        return prescriptions.attach(user, self.treatment, self.cleaned_data['file'])
 
 
 class TreatmentEffectForm(ServiceErrors, BoundedModelForm):

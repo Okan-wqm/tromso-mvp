@@ -19,8 +19,9 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, ngettext
+from django.views.decorators.http import require_GET
 
-from core import already, dialogs, navigation, query
+from core import already, dialogs, navigation, query, sendfile, uploads
 from core.crud import done, render_page
 from core.dates import read_day
 from core.ui import is_next
@@ -28,19 +29,19 @@ from core.platform import unknown_withdrawal_days
 
 from .. import recording, words
 from ..forms.health import (
-    FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, TreatmentEffectForm, TreatmentForm, WithdrawalCaseForm,
+    FloorLiftForm, LastDayForm, LiceCountForm, PaperworkForm, PrescriptionCopyForm, TreatmentEffectForm, TreatmentForm, WithdrawalCaseForm,
 )
 from ..forms.stock import VoidForm
 from ..handling import passed
 from ..handling.withdrawal import harvest_from
-from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, StockOperation, Tank, Treatment, WithdrawalFloor
+from ..models import Batch, HealthEvent, LiceCount, Medicine, PrescriptionCopy, Site, StockOperation, Tank, Treatment, WithdrawalFloor
 from ..models.health import PLANNED_DAYS, MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, earliest_today, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.health import held_until
 from ..water import degree_days
-from . import cases, courses, dose, effect, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
+from . import cases, courses, dose, effect, lice, lice_due, notices, pages, prescriptions, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -118,7 +119,8 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 def _filtered_treatments(params, request):
     treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
-        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit', 'effects')
+        .prefetch_related('units__production_department__site', 'acknowledgements', 'moves__operation', 'moves__unit', 'effects',
+                          'prescription_copies')
     if params['voided'] != '1':
         params['voided'] = ''
         treatments = treatments.filter(is_deleted=False)
@@ -267,6 +269,10 @@ def treatments(request):
                'effect': effect.said(treatment), 'effect_due': effect.due(treatment),
                'effect_url': dialog_url('farm:treatment_effect', here, args=[treatment.pk])
                if can_change and effect.sayable(treatment) else '',
+               'copy_url': dialog_url('farm:treatment_copy', here, args=[treatment.pk])
+               if can_change and not treatment.is_deleted and prescriptions.takes_one(treatment) else '',
+               'copies': [(copy.file_name, reverse('farm:prescription_file', args=[copy.pk]))
+                          for copy in treatment.prescription_copies.all()],
                'past': past.get(treatment.pk, []), 'floors': [said for _floor, said in floors.get(treatment.pk, [])],
                'lift_urls': lift_urls(treatment)}
               for treatment in rows],
@@ -455,6 +461,39 @@ def treatment_effect(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_effect.html', {**context, 'form': TreatmentEffectForm(treatment=treatment)})
+
+
+@permission_required(prescriptions.RECORD, raise_exception=True)
+def treatment_copy(request, pk):
+    """The copies of a treatment's prescription: those kept, and another added (farm/health/prescriptions.py)."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine').prefetch_related('prescription_copies'), pk=pk)
+    if not prescriptions.takes_one(treatment):
+        raise Http404
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=_('Copy of the prescription'), back_url=back, treatment=treatment, submit=_('Save'),
+                       copies=treatment.prescription_copies.all())
+    if request.method == 'POST':
+        form = PrescriptionCopyForm(request.POST, request.FILES, treatment=treatment)
+        if form.is_valid():
+            try:
+                copy = form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The copy is kept with the treatment: %(name)s.') % {'name': copy.file_name})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_copy.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_copy.html', {**context, 'form': PrescriptionCopyForm(treatment=treatment)})
+
+
+@require_GET
+@permission_required(TREATMENTS['view'], raise_exception=True)
+def prescription_file(request, pk):
+    """A kept copy, to whoever may read its treatment, a voided one's too."""
+    copy = get_object_or_404(PrescriptionCopy, pk=pk)
+    response = sendfile.send(copy.file, copy.file_name, uploads.content_type(copy.file.name), download='download' in request.GET)
+    response['Cache-Control'] = 'private, no-cache'
+    return response
 
 
 @permission_required(cases.RECORD, raise_exception=True)

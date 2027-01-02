@@ -61,6 +61,7 @@ def declare_all():
     declare(m.HealthEvent.units.through, via=('healthevent',))
     declare(m.TreatmentMove, via=('treatment', 'operation'))
     declare(m.TreatmentEffect, via=('treatment',))
+    declare(m.PrescriptionCopy, via=('treatment',))
     declare(m.LiceCount, unit='unit', day='date')
     declare(m.WaterMeasurement, part='water', unit='point__unit', system='point__system', day='measured_at')
 

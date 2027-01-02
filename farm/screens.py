@@ -9,7 +9,7 @@ from .feeding import feeding_round, views as feeding
 from .forms import feeding as feeding_forms
 from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
-from .forms.health import FloorLiftForm, LastDayForm, LiceCountForm, TreatmentEffectForm, WithdrawalCaseForm
+from .forms.health import FloorLiftForm, LastDayForm, LiceCountForm, PrescriptionCopyForm, TreatmentEffectForm, WithdrawalCaseForm
 from .forms.water import MEASURED, DayAgainForm, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .handling import gone_past
@@ -229,6 +229,16 @@ SCREENS = {
         read=(health.treatments, health.treatment_effect),
         forms=(TreatmentEffectForm,),
         columns={'treatment': system('the treatment whose row opened the dialog')},
+    ),
+    'PrescriptionCopy': Screen(
+        part_of='farm.Treatment', create=('farm:treatment_copy',),
+        edit=no('append-only (a database trigger): a corrected prescription is another copy beside the first'),
+        delete=no('append-only (a database trigger): prescriptions are kept for at least five years (restkontrollforskriften § 8)'),
+        read=(health.treatments, health.treatment_copy, health.prescription_file),
+        forms=(PrescriptionCopyForm,),
+        columns={'treatment': system('the treatment whose row opened the dialog'),
+                 'file_name': computed("the uploaded file's own name"), 'file_size': computed("the uploaded file's size"),
+                 'digest': computed('of the uploaded file: the same one sent twice is one copy')},
     ),
     'TreatmentMove': Screen(
         create=('farm:stock_transfer', 'farm:stock_grading'),

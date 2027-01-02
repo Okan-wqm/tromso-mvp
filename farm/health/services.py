@@ -43,7 +43,7 @@ from core.softdelete import reaches_hidden
 from core.text import capfirst, lower
 from farm.feeding import read as feeding_read
 from farm.handling import check, withdrawal as registry
-from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, read as health_read, repeated, store, withdrawal
+from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, prescriptions, read as health_read, repeated, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
                          WithdrawalFloor)
@@ -472,6 +472,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             if replaced is not None:
                 courses.carry(user, replaced, treatment)
                 effect.carry(user, replaced, treatment)
+                prescriptions.carry(user, replaced, treatment)
                 _carry_floors(user, replaced, treatment)
             for assessment in checked.assessments:
                 if assessment.warnings:

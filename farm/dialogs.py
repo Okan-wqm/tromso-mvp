@@ -10,6 +10,7 @@ one source. A handling check's warnings, and the box to go on past them, are the
 farm.handling.check), never worked out here. A weighing's estimate (farm/_operation_lines.html) is drawn again as its
 fields change: the island posts the form as a draft (the fields' data-refresh, TabbedForm.refresh_on) and the view draws
 the page again with the estimate for what was entered, saving nothing."""
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core import dialogs, formpanels
@@ -119,6 +120,13 @@ def paperwork(request, context):
 @register('farm/treatment_effect.html')
 def treatment_effect(request, context):
     return _dialog(request, context, said(request, 'farm/_treatment_effect_intro.html', context), submit=_('Save'))
+
+
+@register('farm/treatment_copy.html')
+def treatment_copy(request, context):
+    """The copies of a prescription (farm/treatment_copy.html): those kept, each opened by its name, and another added."""
+    kept = [formpanels.link(reverse('farm:prescription_file', args=[copy.pk]), copy.file_name, 'file-text') for copy in context['copies']]
+    return _dialog(request, context, [*said(request, 'farm/_treatment_copy_intro.html', context), *kept], submit=_('Save'))
 
 
 @register('farm/withdrawal_case.html')

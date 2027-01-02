@@ -148,6 +148,8 @@ def treatments_props(request, context):
             if row['paperwork_url']:
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))
+            if row['copy_url']:
+                actions.append(L.link(row['copy_url'], str(words.COPY_OF_THE_PRESCRIPTION), 'plus', labelled=True))
             if row['effect_url']:
                 actions.append(L.link(row['effect_url'], str(words.EVALUATE_THE_EFFECT), 'check-circle', labelled=True))
             if row['last_day_url']:
@@ -158,6 +160,7 @@ def treatments_props(request, context):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         elif row['again_url']:
             actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
+        actions += [L.link(url, name, 'file-text', labelled=True) for name, url in row['copies']]
         held = any(part.held for part in row['batches'])
         days = _days(treatment, row['running'], row['last_day_open'], row['planned'])
         if treatment.is_deleted:

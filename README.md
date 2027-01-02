@@ -5318,6 +5318,13 @@ told of its withdrawal. Fish moved before it begins: the move asks whether it is
 (`farm/health/courses.py`). From its first day it counts as given; "Given as planned?" asks on its last day, and the sea-lice report
 warns of one nobody has said was given (`read.never_said_given`). One that was never given is voided.
 
+**The copy of a prescription** (the law review's L6; `farm/health/prescriptions.py`, table `prescription_copies`, farm 0104): a live
+treatment with a medicine has **Copy of the prescription**, for whoever completes its paperwork: a PDF or a photo (JPG, PNG: told by its first
+bytes, `core/uploads.py`), of up to 20 MB, stored under `MEDIA_ROOT` in `farm/prescriptions/` under a name of our own, as the library stores its
+files, and opened from the treatment's row by whoever may read treatments. Written once: a corrected prescription is another
+copy beside the first, a voided treatment keeps its copies and the one entered in its place has them too (restkontrollforskriften § 8: kept
+for five years). A missing copy is not marked: the law asks that the prescription is kept, not where.
+
 **Fish sedated for a sea-lice count or a weighing** (the vet's finding 14; `farm.health.services.sampled`): both dialogs have "Sedated with"
 (the active medicines of the kind Anaesthetic, "No sedative" chosen). Naming one records the treatment in the same save (method as
 the medicine is given, reason Sedation, that unit and day; `Treatment.sampled_for` says which sample), so the whole unit waits out its

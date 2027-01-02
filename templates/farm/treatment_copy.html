@@ -1,0 +1,3 @@
+{% extends "farm/health_form.html" %}
+{# The copies of a treatment's prescription (farm.health.views.treatment_copy). #}
+{% block intro %}{% include "farm/_treatment_copy_intro.html" %}{% for copy in copies %}<p><a href="{% url 'farm:prescription_file' copy.pk %}">{{ copy.file_name }}</a></p>{% endfor %}{% endblock %}

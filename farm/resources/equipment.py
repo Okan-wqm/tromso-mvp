@@ -171,7 +171,7 @@ class EquipmentResource(Resource):
             done = []
             if user.has_perm('farm.view_samplingpoint'):
                 done.append(L.link(f"{reverse('farm:samplingpoint_list')}?{urlencode({'equipment': equipment.pk})}",
-                                   _('Sampling points of %(name)s') % {'name': equipment.name}, 'droplet'))
+                                   _('Sampling points of %(name)s') % {'name': equipment.name}, 'droplet', word=_('Sampling points')))
             return done + L.edit_delete(view, context, equipment, equipment.name)
 
         def department(equipment):

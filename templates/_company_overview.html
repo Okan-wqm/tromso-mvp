@@ -29,7 +29,6 @@
   </section>{% endwith %}{% endif %}
   {% if board.alarms %}{% with block=board.alarms %}<section class="ui-plate" data-span="4" data-block="alarms">
     {% include "_plate_head.html" %}
-    {% if block.safety %}<p class="ui-notice" data-tone="warning">{% include "icons/_icon.html" with name="alert" %}<span class="ui-notice-body">{{ block.safety }}</span></p>{% endif %}
     {% if block.units %}<p class="ui-notice" data-tone="{{ block.units.tone }}" role="status">{% if block.units.tone == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<span class="ui-notice-body">{{ block.units.text }}</span></p>{% endif %}
     {% if block.empty %}{% include "_plate_empty.html" %}{% elif block.rows %}<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ block.title }}"><table class="ui-table">
       <thead><tr><th scope="col">{{ block.columns.severity }}</th><th scope="col">{{ block.columns.what }}</th></tr></thead>

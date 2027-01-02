@@ -66,8 +66,10 @@ class PageTests(AlarmsCase):
                 page = self.client.get(reverse('alarms:alarm_list'), {'ui': look, 'state': 'all'})
                 self.assertContains(page, f'As of {timezone.localtime(timezone=company_zone()):%d.%m.%Y}')
                 self.assertContains(page, f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
-        self.assertContains(self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk])),
-                            f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
+        detail = reverse('alarms:alarm_detail', args=[self.alarm.pk])
+        self.assertContains(self.client.get(detail, {'ui': 'classic'}), f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
+        # in the new look the line at the top of every page asks (core/ui.py `strip`), at any width
+        self.assertContains(self.client.get(detail, {'ui': 'next'}), f'data-poll="{reverse("core:ui_strip")}" data-poll-every="30"')
 
     def test_an_alarms_page_shows_its_history(self):
         self.client.force_login(self.desk)

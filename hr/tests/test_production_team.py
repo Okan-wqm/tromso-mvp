@@ -59,8 +59,9 @@ class RouteTests(PeopleTestCase):
         self.assertEqual(response.context['workspace']['key'], 'production')
         sections = {section['label']: [entry['label'] for group in section['groups'] for entry in group['entries']]
                     for section in response.context['rail_sections']}
-        self.assertEqual(sections['Team'], ['Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance',
-                                            'Team overview', 'Team list', 'Organization chart'])
+        self.assertEqual(sections['Team'], ['Production people today', 'Production shift schedule', 'Production leave requests',
+                                            'Production attendance records', 'Production planned hours', 'Production people',
+                                            'Production organization chart'])
         self.assertEqual(list(sections)[-1], 'Team')
 
 
@@ -138,11 +139,11 @@ class SplitTests(PeopleTestCase):
 
     def test_the_pages_are_headed_by_the_production_menu(self):
         page = self.client.get(reverse('hr:production_leaverequest_list'))
-        self.assertEqual((str(page.context['group']), str(page.context['title'])), ('Time & attendance', 'Leave requests'))
+        self.assertEqual((str(page.context['group']), str(page.context['title'])), ('Time & attendance', 'Production leave requests'))
         page = self.client.get(reverse('hr:production_employee_list'))
-        self.assertEqual((str(page.context['group']), str(page.context['title'])), ('People', 'Team list'))
+        self.assertEqual((str(page.context['group']), str(page.context['title'])), ('People', 'Production people'))
         page = self.client.get(reverse('hr:production_attendancerecord_list'))
-        self.assertEqual(str(page.context['title']), 'Attendance')
+        self.assertEqual(str(page.context['title']), 'Production attendance records')
         page = self.client.get(reverse('hr:leaverequest_list'))
         self.assertEqual(str(page.context['group']), 'Time & shifts')
 
@@ -201,22 +202,22 @@ class MenuLineTests(PeopleTestCase):
     def test_a_production_only_worker_has_no_company_hr_lines_and_their_pages_refuse_them(self):
         self.client.force_login(self.worker)
         company = labels(self.client.get(reverse('home')))
-        self.assertNotIn('Leave requests', company)
-        self.assertNotIn('Today & attendance', company)
+        self.assertNotIn('Office leave requests', company)
+        self.assertNotIn('Office people today', company)
         production = labels(self.client.get(reverse('hr:production_today')))
-        self.assertIn('Leave requests', production)
-        self.assertNotIn('Team overview', production)            # not a lead
+        self.assertIn('Production leave requests', production)
+        self.assertNotIn('Production planned hours', production)            # not a lead
         self.assertEqual(self.client.get(reverse('hr:leaverequest_list')).status_code, 403)   # as its menu line says
 
     def test_an_office_person_keeps_the_company_lines(self):
         office = user('cy', *WORKER, group='Office worker role')
         Employee.objects.filter(pk=self.in_fin.pk).update(user=office, first_name='', last_name='')
         self.client.force_login(office)
-        self.assertIn('Leave requests', labels(self.client.get(reverse('home'))))
+        self.assertIn('Office leave requests', labels(self.client.get(reverse('home'))))
 
     def test_a_lead_has_team_overview(self):
         self.client.force_login(self.lead_a)
-        self.assertIn('Team overview', labels(self.client.get(reverse('hr:production_today'))))
+        self.assertIn('Production planned hours', labels(self.client.get(reverse('hr:production_today'))))
 
     def test_a_punch_in_production_returns_to_production(self):
         self.client.force_login(self.worker)

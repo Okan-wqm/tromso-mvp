@@ -55,20 +55,33 @@ class NewLookTests(TestCase):
         html = self.client.get(reverse('home'), {'ui': 'next'}).content.decode()
         strip = html[html.index('<div class="ui-strip"'):]
         strip = strip[:strip.index('</div>')]
-        # polled whole while it is shown, stale after one failed answer; the alarms are being read, never "no alarms"
-        self.assertIn(f'data-poll="{reverse("core:ui_strip")}" data-poll-every="30" data-poll-state="loading" '
-                      'data-poll-stale-after="1" data-poll-if-shown data-unread-text="Not updated: the alarms cannot be read"',
-                      strip)
-        self.assertIn(f'<a class="ui-strip-item" href="{reverse("alarms:alarm_list")}" data-strip="alarms">Reading the alarms…</a>',
-                      strip)
+        # polled whole at every width, stale after one failed answer; the alarms are being read, never "no alarms"
+        self.assertIn(f'data-poll="{reverse("core:ui_strip")}" data-poll-every="30" data-poll-merge="data-strip" data-poll-state="loading" '
+                      'data-poll-stale-after="1" data-unread-text="Not updated: the alarms cannot be read"', strip)
+        self.assertRegex(strip, rf'<a class="ui-strip-item" href="{reverse("alarms:alarm_list")}" data-strip="alarms"[^>]*>'
+                                '<span class="ui-strip-words">Reading the alarms…</span></a>')
         self.assertNotIn('No open alarms', strip)
         self.assertIn('<p class="sr-only" id="ui-strip-said" role="status"></p><p class="sr-only" id="ui-strip-alert" role="alert"></p>',
                       html)
         fragment = self.client.get(reverse('core:ui_strip')).content.decode()
-        self.assertIn(f'href="{reverse("alarms:alarm_list")}" data-strip="alarms">No open alarms</a>', fragment)
+        self.assertRegex(fragment, rf'href="{reverse("alarms:alarm_list")}" data-strip="alarms"[^>]*>'
+                                   '<span class="ui-strip-words">No open alarms</span></a>')
         for part in (strip, fragment):                       # the clock and the muster count are polled with it (M3)
-            self.assertIn(f'href="{reverse("hr:today")}" data-strip="on_site">0 on site</a>', part)
-            self.assertRegex(part, r'data-strip="clock">\d\d\.\d\d\.\d{4}, \d\d:\d\d · Europe/Oslo</span>')
+            self.assertRegex(part, rf'href="{reverse("hr:today")}" data-strip="on_site"[^>]*><span class="ui-strip-words">0 on site</span></a>')
+            # the time; its day and its zone stand in its title, and on the line where there is room or the reader's clock is another
+            self.assertRegex(part, r'data-strip="clock" title="\d\d\.\d\d\.\d{4}, \d\d:\d\d · Europe/Oslo"><span class="ui-strip-whole">'
+                                   r'\d\d\.\d\d\.\d{4}, </span>\d\d:\d\d<span class="ui-strip-whole ui-strip-zone"> · Europe/Oslo</span></span>')
+
+    def test_the_page_says_at_once_what_was_read_of_the_alarms_in_the_last_seconds(self):
+        """A page drawn while the last reading is kept (ATTENTION_CACHE_SECONDS) says it, and does not read every unit's water again."""
+        from django.core.cache import cache
+        self.addCleanup(cache.clear)
+        with override_settings(ATTENTION_CACHE_SECONDS=15):
+            self.client.get(reverse('core:ui_strip'))
+            html = self.client.get(reverse('home'), {'ui': 'next'}).content.decode()
+        self.assertNotIn('Reading the alarms…', html)
+        self.assertNotIn('data-poll-state="loading" data-poll-stale-after="1" data-unread-text', html)
+        self.assertIn('No open alarms', html)
 
     def test_a_way_back_to_the_classic_look_in_the_user_menu(self):
         html = self.client.get(reverse('farm:site_list'), {'ui': 'next'}).content.decode()
@@ -162,15 +175,39 @@ class NewLookTests(TestCase):
         self.assertNotIn('data-strip="on_site"', html)
         self.assertIn('data-strip="clock"', html)
 
-    def test_the_menu_group_stands_over_the_title(self):
+    def test_the_way_to_the_page_stands_in_the_top_bar(self):
+        """Panel › group › line, from the menu (templates/core/_way.html); a page under its line leads back to the line's own page;
+        the group is said once where it is the panel."""
+        def parts(html):
+            way = re.search(r'<p class="eyebrow ui-way">(.*?)</p>', html, re.S).group(1)
+            return [re.sub(r'<[^>]+>', '', each).strip() for each in re.split(r'<span class="ui-way-sep" aria-hidden="true">›</span>', way)]
         html = self.client.get(reverse('farm:site_list'), {'ui': 'next'}).content.decode()
-        self.assertRegex(html, r'<span class="ui-head-group">Facility</span>')
-        self.assertIn('<p class="eyebrow">Company<span aria-hidden="true"> › </span>Facility<span aria-hidden="true"> › </span>'
-                      '<span class="ui-crumb-here">Sites</span></p>', html)
-        overview = self.client.get(reverse('home')).content.decode()                           # group = panel: said once
-        self.assertIn('<p class="eyebrow">Company<span aria-hidden="true"> › </span><span class="ui-crumb-here">Overview</span></p>', overview)
+        self.assertEqual(parts(html), ['Company', 'Facility', 'Sites'])
+        self.assertIn('<span class="ui-way-here">Sites</span>', html)
+        new = self.client.get(reverse('farm:site_create')).content.decode()
+        self.assertEqual(parts(new), ['Company', 'Facility', 'Sites'])
+        self.assertIn(f'<a class="ui-way-here" href="{reverse("farm:site_list")}">Sites</a>', new)
+        self.assertEqual(len(parts(self.client.get(reverse('home')).content.decode())), 2)
         classic = self.client.get(reverse('farm:site_list'), {'ui': 'classic'}).content.decode()
-        self.assertNotIn('ui-head-group', classic)
+        self.assertNotIn('ui-way', classic)
+
+    def test_the_heads_actions_are_drawn_from_one_context(self):
+        """`head` (templates/ui/_head_actions.html): the main action primary and last, up to two beside it as buttons."""
+        main = {'href': '/new/', 'label': 'Add site'}
+        others = [{'href': '/a/', 'label': 'Round', 'icon': 'repeat'}, {'post': '/b/', 'label': 'End', 'danger': True,
+                                                                       'fields': [{'name': 'x', 'value': '1'}]}]
+        html = render_to_string('ui/_head_actions.html', {'head': {'main': main, 'others': others}, 'csrf_token': 'token'})
+        self.assertEqual(html.count('data-variant="primary"'), 1)
+        self.assertLess(html.index('Round'), html.index('Add site'))
+        self.assertIn('<form method="post" action="/b/"><input type="hidden" name="csrfmiddlewaretoken" value="token">'
+                      '<input type="hidden" name="x" value="1"><button type="submit" class="ui-btn" data-variant="danger-text">End</button>',
+                      html)
+        self.assertEqual(render_to_string('ui/_head_actions.html', {}).strip(), '')
+
+
+def said(item):
+    """[(the words of a part as the line has them, where it leads)] of the strip's alarms item."""
+    return [(' · '.join(piece['text'] for piece in part['pieces']), part['url']) for part in item['parts']]
 
 
 class StripLinkTests(TestCase):
@@ -208,12 +245,15 @@ class StripLinkTests(TestCase):
     def test_units_only_lead_to_monitoring(self):
         item = ui.alarms_item(alarms_read.Attention(critical=1, warning=19), self.admin)
         self.assertEqual((item['url'], item['text'], item['status'], item.get('parts')),
-                         (self.monitor, '1 unit critical · 19 units with a warning', 'critical', None))
+                         (self.monitor, '1 unit critical · 19 units with a warning', 'critical', [{
+                             'what': ui.UNITS, 'url': self.monitor, 'pieces': [
+                                 {'text': '1 unit critical', 'short': '1 critical'}, {'text': '19 units with a warning', 'short': ''}]}]))
 
     def test_alarms_only_lead_to_the_alarms_page(self):
         item = ui.alarms_item(alarms_read.Attention(alarms=1, alarms_critical=1), self.admin)
         self.assertEqual((item['url'], item['text'], item['status'], item.get('parts')),
-                         (self.alarms, '1 open alarm', 'critical', None))
+                         (self.alarms, '1 open alarm', 'critical', [
+                             {'what': ui.ALARMS, 'url': self.alarms, 'pieces': [{'text': '1 open alarm', 'short': '1 alarm'}]}]))
 
     def test_nothing_says_no_open_alarms_and_leads_to_the_alarms_page(self):
         item = ui.alarms_item(alarms_read.Attention(), self.admin)
@@ -223,23 +263,31 @@ class StripLinkTests(TestCase):
         item = ui.alarms_item(alarms_read.Attention(alarms=1, critical=1, blind=2), self.admin)
         self.assertEqual(item['url'], '')
         self.assertEqual(item['text'], '1 open alarm · 1 unit critical · 2 units with no recent data')
-        self.assertEqual([(part['what'], part['text'], part['url']) for part in item['parts']],
-                         [(ui.ALARMS, '1 open alarm', self.alarms),
-                          (ui.UNITS, '1 unit critical · 2 units with no recent data', self.monitor)])
+        self.assertEqual(said(item), [('1 open alarm', self.alarms), ('1 unit critical · 2 units with no recent data', self.monitor)])
+
+    def test_more_than_one_lesser_rung_is_one_count_on_the_line_and_every_count_in_its_title(self):
+        item = ui.alarms_item(alarms_read.Attention(critical=1, warning=2, blind=3, unjudged=4, unreadable=5), self.admin)
+        self.assertEqual(said(item), [('1 unit critical · 14 more units need a look', self.monitor)])
+        self.assertEqual(item['text'], '1 unit critical · 5 units cannot be read · 2 units with a warning · 3 units with no recent data '
+                                       '· 4 units with no limit')
+        item = ui.alarms_item(alarms_read.Attention(warning=2, blind=3), self.admin)
+        self.assertEqual(said(item), [('5 units need a look', self.monitor)])
+        html = render_to_string('core/_strip.html', {'items': [item]})
+        self.assertIn('data-said="2 units with a warning · 3 units with no recent data"', html)
 
     def test_units_are_plain_words_for_a_person_who_may_not_open_monitoring(self):
         item = ui.alarms_item(alarms_read.Attention(critical=1), self.watcher)
         self.assertEqual((item['url'], item['text'], item['status']), ('', '1 unit critical', 'critical'))
         item = ui.alarms_item(alarms_read.Attention(alarms=1, critical=1), self.watcher)
-        self.assertEqual([(part['text'], part['url']) for part in item['parts']],
-                         [('1 open alarm', self.alarms), ('1 unit critical', '')])
+        self.assertEqual(said(item), [('1 open alarm', self.alarms), ('1 unit critical', '')])
         html = render_to_string('core/_strip.html', {'items': [item]})
-        self.assertIn(f'<a class="ui-strip-link" href="{self.alarms}" data-strip-part="alarms">1 open alarm</a>', html)
-        self.assertIn('<span data-strip-part="units">1 unit critical</span>', html)
+        self.assertRegex(html, rf'<a class="ui-strip-link" href="{self.alarms}" data-strip-part="alarms">.*?1 open alarm<.*?</a>')
+        self.assertRegex(html, r'<span data-strip-part="units"><span class="ui-strip-words"><span class="ui-strip-long">1 unit critical</span>')
         self.assertNotIn(self.monitor, html)
         html = render_to_string('core/_strip.html', {'items': [ui.alarms_item(alarms_read.Attention(critical=1),
                                                                                self.watcher)]})
-        self.assertIn('<span class="ui-strip-item" data-strip="alarms" data-status="critical">', html)
+        self.assertRegex(html, '<span class="ui-strip-item[^"]*" data-strip="alarms"[^>]* data-status="critical">')
+        self.assertNotIn('<a', html)
 
 
 @override_settings(ATTENTION_CACHE_SECONDS=0)
@@ -302,7 +350,7 @@ class StripAlarmsTests(AlarmsCase):
         self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)
         html = self.fragment()
         monitor = reverse('monitoring:monitor')
-        self.assertIn(f'<a class="ui-strip-item" href="{monitor}" data-strip="alarms" data-status="critical">', html)
+        self.assertRegex(html, rf'<a class="ui-strip-item" href="{monitor}" data-strip="alarms"[^>]* data-status="critical">')
         self.assertNotIn(reverse('alarms:alarm_list'), html)
         page = self.client.get(monitor, {'full': '1'}).content.decode()    # the cards as the server draws them
         self.assertIn(self.t1.code, page)
@@ -366,11 +414,11 @@ class StripAlarmsTests(AlarmsCase):
         self.assertNotIn('has no open alarm', listing)                      # the alarm is at T-01's point
         self.assertEqual(alarms_read.attention().unalarmed, 0)
         html = self.fragment()                                           # one item, one link per page
-        self.assertIn('class="ui-strip-item ui-strip-split" data-strip="alarms" data-status="critical"', html)
+        self.assertRegex(html, 'class="ui-strip-item ui-strip-split" data-strip="alarms"[^>]* data-status="critical"')
         self.assertRegex(html, rf'<a class="ui-strip-link" href="{reverse("alarms:alarm_list")}" data-strip-part="alarms">'
-                               r'\d open alarms?</a><span aria-hidden="true"> · </span>'
+                               r'.*?\d open alarms?<.*?</a><span aria-hidden="true"> · </span>'
                                rf'<a class="ui-strip-link" href="{reverse("monitoring:monitor")}" data-strip-part="units">'
-                               r'1 unit critical</a>')
+                               r'.*?1 unit critical<.*?</a>')
 
     def test_the_alarms_page_says_so_when_the_units_cannot_be_read(self):
         with mock.patch.object(alarms_read, 'attention', side_effect=RuntimeError('broken')):
@@ -444,7 +492,7 @@ class StripAlarmsTests(AlarmsCase):
         self.loop()
         self.loop(minutes=1)
         html = self.fragment()                                   # both, each a link to its own page
-        self.assertRegex(html, r'>\d open alarms?</a><span aria-hidden="true"> · </span><a [^>]*>1 unit critical</a>')
+        self.assertRegex(html, r'>\d open alarms?<.*?</a><span aria-hidden="true"> · </span><a [^>]*><span [^>]*><span [^>]*>1 unit critical<')
 
     def test_a_unit_that_cannot_be_read_is_counted_and_the_others_still_are(self):
         """Review M1: one unit whose water read fails made the whole strip answer 500; it is read on its own, as the

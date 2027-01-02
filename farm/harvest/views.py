@@ -10,7 +10,7 @@ entering a voided one again in its place, are the stock's. Who may do what: read
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import permission_required
-from django.db.models import prefetch_related_objects
+from django.db.models import F, prefetch_related_objects
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -55,14 +55,18 @@ def _context(**extra):
     return {'title': place.entry.label, 'eyebrow': f'{place.section.label} · {place.group.label}', **extra}
 
 
+SORTS = {'date': 'operation__date', 'unit': 'unit__code', 'batch': 'batch__code', 'fish': -F('count_delta')}     # taken out of the book
+
+
 def _filtered(params, request):
-    """The harvest lines the filters choose, newest first, voided ones only when asked for; and the filters'
-    choices. A value that names nothing is dropped (core.query.named)."""
+    """The harvest lines the filters choose, newest first, voided ones only when asked for; the filters'
+    choices; and the lines before the filters. A value that names nothing is dropped (core.query.named)."""
     every = StockMovement.objects.filter(kind=MovementKind.HARVEST)
     lines = every.order_by('-operation__date', '-operation__created_at')
     if params['voided'] != '1':
         params['voided'] = ''
         lines = lines.filter(operation__is_deleted=False)
+    everything = lines
     lookups = {'site': 'unit__production_department__site', 'department': 'unit__production_department',
                'unit': 'unit', 'batch': 'batch', 'species': 'batch__species',
                'facility': 'operation__harvest_record__facility'}
@@ -90,7 +94,7 @@ def _filtered(params, request):
         params[key] = day or ''          # a date: the input shows it as the language writes it
         if day:
             lines = lines.filter(**{lookup: day})
-    return lines, choices
+    return lines, choices, everything
 
 
 def _period(params):
@@ -121,15 +125,16 @@ def _links(request, rows):
 
 @permission_required(VIEW, raise_exception=True)
 def harvests(request):
-    """Operations › Harvest › Harvested: one row per harvest, the book against the scale, totals per batch
+    """Operations › Harvest › Harvests: one row per harvest, the book against the scale, totals per batch
     and per site of the rows the filters choose, in the last twelve months unless asked otherwise (`_period`)."""
     params = {key: request.GET.get(key, '').strip() for key in FILTERS}
-    every, choices = _filtered(params, request)
+    every, choices, everything = _filtered(params, request)
     since, period = _period(params)
     lines = every if since is None else every.filter(operation__date__gte=since)
     # The totals count every live harvest chosen (one fold); the page is cut in the database and only its rows are built.
     live, moved = read.summary(lines)
-    page = query.paged(read.with_related(lines), PAGE_SIZE, request.GET.get('page'))
+    sorting = query.Sorting(request, SORTS)
+    page = query.paged(sorting.applied(read.with_related(lines)), PAGE_SIZE, request.GET.get('page'))
     page.object_list = read.harvests(page.object_list, moved)
     grand = {total.for_food: total for total in read.totals(live, key=lambda row: 'all', label=lambda row: '')}
     links = _links(request, page.object_list)
@@ -139,8 +144,8 @@ def harvests(request):
     context = _context(
         rows=[{'harvest': row, **dict(zip(('void_url', 'again_url'), links.get(row.operation.pk, ('', ''))))}
               for row in page.object_list],
-        page=page, pager_query=urlencode(kept), params=params, choices=choices,
-        count_line=ngettext('%(count)d harvest', '%(count)d harvests', len(live)) % {'count': len(live)},
+        page=page, pager_query=urlencode(kept | sorting.kept), sorting=sorting, params=params, choices=choices,
+        there_are=everything.count(), count_line=ngettext('%(count)d harvest', '%(count)d harvests', len(live)) % {'count': len(live)},
         grand=grand.get(True), grand_not_food=grand.get(False),       # food and not for food, never added up together
         by_batch=read.totals(live, key=lambda row: row.batch.pk, label=lambda row: row.batch.code),
         by_site=read.totals(live, key=lambda row: row.site.pk if row.site else None,

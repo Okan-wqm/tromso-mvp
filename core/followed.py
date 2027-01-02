@@ -1,4 +1,4 @@
-"""A list that asks for itself again while somebody has it open (Company › Alarms › Alarms, Sensors › Live values), in both
+"""A list that asks for itself again while somebody has it open (Company › Alarms › Alarms, Sensors › Live sensor values), in both
 looks. frontend/poll.ts is the one poller: every `SECONDS` it asks the page's part (a view of its own, which draws the
 list and never the page around it) and merges the answer by key, so what is typed, open, scrolled or in focus stays
 (templates/crud/_followed.html). The part is asked at the page's own address, its filters and its page included, and in

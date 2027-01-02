@@ -789,7 +789,7 @@ class ListTests(FeedingTestCase):
                          [sea.pk, morning.pk, late.pk])
         response = self.client.get(reverse('farm:feeding_records'))
         self.assertContains(response, '3 records · 27 kg')
-        self.assertContains(response, '<h1>Records</h1>', html=True)
+        self.assertContains(response, '<h1>Feeding records</h1>', html=True)
 
     def test_record_feeding_from_the_list_goes_back_to_the_list(self):
         listing = f'{reverse("farm:feeding_records")}?unit={self.t1.pk}'

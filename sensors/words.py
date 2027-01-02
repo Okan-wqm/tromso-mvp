@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 LAST_MESSAGE = _('Last message')
 WHAT_EACH_CHANNEL_READ = _('What each channel read')
 MEASURED = _('Measured')
-DEAD_LETTERS = _('Dead letters')
+DEAD_LETTERS = _('Sensor messages not stored')
 LOADING = _('Loading…')
 CHANNELS = _('Channels')
 PLACEMENT = _('Placement')

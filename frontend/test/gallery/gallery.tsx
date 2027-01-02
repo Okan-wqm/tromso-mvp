@@ -106,7 +106,7 @@ function Gallery({ rows, errors }: GalleryProps) {
           <ServerForm action="#saved" csrfToken="test-token" label="Add site" formErrors={errors.__all__ ?? []} actions={<>
             <Button>Cancel</Button><Button variant="primary" type="submit">Add site</Button></>}>
             <TextField name="name" label="Name" help="At most 150 characters, unique among live sites." defaultValue="Test Site North" />
-            <TextField name="capacity" label="Capacity" unit="kg" numeric help="Cannot be negative." defaultValue="120,000" />
+            <TextField name="capacity" label="Capacity" unit="kg" keys="decimal" help="Cannot be negative." defaultValue="120,000" />
             <TextField name="organisation_number" label="Organisation number" errors={errors.organisation_number ?? []} defaultValue="98765" />
             <SelectField name="site" label="Site" options={[{ value: '1', label: 'Test Site North' }, { value: '2', label: 'Test Site South' }]} />
             <FixedField label="Site" value="Test Site North" help="Chosen once, at creation." />

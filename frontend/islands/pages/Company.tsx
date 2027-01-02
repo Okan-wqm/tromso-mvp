@@ -32,7 +32,7 @@ export interface CompanyProps {
   empty: { title: string; text: string } | null;
   today: { title: string; meta: string; tiles: TileData[]; how?: HowProps | null };
   sites: { title: string; link: Link; columns: Record<string, string>; rows: SiteRow[]; none: string; empty: string | null } | null;
-  alarms: { title: string; link: Link; safety: string | null; columns: Record<string, string>; rows: AlarmRow[];
+  alarms: { title: string; link: Link; columns: Record<string, string>; rows: AlarmRow[];
     more: string | null; empty: string | null;
     /** the stocked units' line (core.ui.attention_said) when one is flagged: said even when no alarm row is open */
     units: { tone: 'critical' | 'warning'; text: string } | null } | null;
@@ -87,7 +87,7 @@ export function Company({ empty, today, sites, alarms, people, upcoming, feed, m
       ) : null}
 
       {alarms ? (
-        <Plate title={alarms.title} link={alarms.link} safety={alarms.safety ?? undefined} span={4}
+        <Plate title={alarms.title} link={alarms.link} span={4}
           foot={alarms.more ? <a href={alarms.link.href}>{alarms.more}</a> : undefined}>
           {alarms.units ? <Notice tone={alarms.units.tone}>{alarms.units.text}</Notice> : null}
           {alarms.empty ? <EmptyState title={alarms.empty} /> : !alarms.rows.length ? null : (

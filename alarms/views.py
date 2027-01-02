@@ -273,13 +273,23 @@ def alarm_snoozes(request):
     page = paged(rows, PAGE_SIZE, request.GET.get('page'))
     in_force = {row.pk for row in read.snoozes([row.alarm_id for row in page.object_list], timezone.now()).values()}
     if ui.is_next(request):
-        # the shared list page (alarms/pages.py), under the classic page's {% alarm_watch %}, drawn by the server
+        # the shared list page (alarms/pages.py)
         return render_page(request, 'crud/list_next.html', {
-            'title': place.entry.label, 'group': place.heading, 'list_above': 'sensors/_alarm_watch.html',
+            'title': place.entry.label, 'group': place.heading,
             'props': pages.snoozes_props(request, page, in_force, place.entry.label)})
     return render_page(request, 'alarms/alarm_snoozes.html', {
         'title': place.entry.label, 'eyebrow': place.heading, 'page': page, 'snoozes': page.object_list,
         'in_force': in_force})
+
+
+def alarm_state(request):
+    """Whether the alarms are checked and sent, in full, and what to do: where the line at every page's top (core/ui.py
+    `watch_item`) leads a person who may not open the alarms themselves. Open to everyone signed in, as that line is; it
+    names no alarm and no person."""
+    if request.user.has_perm(READ):
+        return redirect('alarms:alarm_list')
+    return render_page(request, 'alarms/alarm_state.html', {
+        'title': _('The state of the alarms'), 'watch': watch.state(), 'connected': read.connected().get('push')})
 
 
 @permission_required(MONITORING, raise_exception=True)

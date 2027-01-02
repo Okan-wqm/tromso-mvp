@@ -6,6 +6,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
+{% block head_actions %}{% include "ui/_head_actions.html" with head=props.head %}{% endblock %}
 {% block content %}
 {% if list_above %}{% include list_above %}{% endif %}
 {% if follow %}{% include "crud/_followed.html" %}{% else %}{% trans "Loading the list…" as loading %}{% island "list-page" props label=loading %}{% endif %}

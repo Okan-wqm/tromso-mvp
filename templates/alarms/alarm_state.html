@@ -1,0 +1,13 @@
+{% extends base_template %}
+{% load dates i18n %}
+{% comment %} Whether the alarms are checked and sent, for a person who may not open the alarms (alarms.views.alarm_state): the whole of
+   what the line at every page's top says in a few words, and what to do until it is right. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{% trans "Alarms" %}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% if not watch.checked %}<div class="ui-notice" data-tone="critical" role="status">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body"><p>{{ watch.said }}</p>
+  <p>{% trans "Tell the person who leads the shift or runs the server now. Until it is right, look at the fish and read the meters yourself: no alarm calls anyone." %}</p></div></div>
+{% else %}<p>{% blocktrans trimmed with at=watch.last_pass_at|site_clock|date:"DATETIME_FORMAT" %}The alarms were last checked {{ at }}.{% endblocktrans %}</p>
+{% if not connected %}<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% trans "No alarm is sent to anyone yet. The alarms are found and listed, but nobody’s phone rings: someone must look at them. Ask the person who leads the shift who does." %}</div></div>{% endif %}{% endif %}
+{% endblock %}

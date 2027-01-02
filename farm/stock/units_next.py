@@ -48,14 +48,14 @@ WAS = {'critical': lambda: _('Stale, was critical'), 'warning': lambda: _('Stale
 
 
 def was_said(reading):
-    """What a stale value that was critical or a warning says beside its figure: the classic title's words (farm/
+    """What a stale value that was critical or a warning says beside its figure, the first of it in the row: the classic title's words (farm/
     _water_value.html: its status and what it was, the moment of its sample, how it was worked out, its provenance and
     note) but its age, which the origin line under it says already, so the line stays short in a narrow column."""
     parts = [WAS[reading.old_alert](), formats.date_format(sample_clock(reading.sample), 'DATETIME_FORMAT')]
     if reading.derived:
         parts.append(_('worked out from the sensors') if reading.sample.live else _('worked out from the sample'))
     parts += [str(each) for each in (reading.provenance, reading.note) if each]
-    return ' · '.join(str(part) for part in parts)
+    return [str(part) for part in parts]
 
 
 def value_cell(reading, latest=True, whole=False):
@@ -74,27 +74,30 @@ def value_cell(reading, latest=True, whole=False):
         return L.cell(_('no data') if latest else '–')
     figure = '?' if reading.value is None else str(reading_figure(reading))
     sub = [reading.measured or '', getattr(reading, 'last_own_said', '') if reading.last_own else '']
-    more = None
+    more, first = None, []          # `first`: what stands in the line under the value whatever else there is to say
     if whole and not reading.old_alert:
         if reading.status in (Status.UNEVALUATED, Status.NO_LIMIT):
-            sub.insert(0, str(status_label(reading.status)))
+            first.append(str(status_label(reading.status)))
         worked = ''
         if reading.derived:
             worked = _('worked out from the sensors') if reading.sample.live else _('worked out from the sample')
-        # how it was worked out or converted (`provenance`: a formula and its inputs, long) is closed under the value,
-        # opened by the words that say it was ("worked out from the sample", or what was measured)
+        # how it was worked out or converted (`provenance`: a formula and its inputs, long) is in the row's fold-out, under the
+        # words that say it was ("worked out from the sample", or what was measured)
         summary = worked or reading.measured
         if reading.provenance and summary:
             more = L.details(summary, [reading.provenance])
         else:
             sub += [str(each) for each in (worked, reading.provenance) if each]
         if reading.note:
-            sub.append(str(reading.note))           # why a "?" could not be worked out: always in sight
-    if latest:
-        said = source(reading)
-        sub.append(f"{said['origin']} · {said['age']}")
+            first.append(str(reading.note))           # why a "?" could not be worked out: always in sight
     if reading.old_alert:
-        sub.insert(0, was_said(reading))
+        was, *when = was_said(reading)
+        first.append(was)
+        sub = [' · '.join(when), *sub]
+    if latest:
+        said = source(reading)          # how old it is stands under it; where it came from, in the fold-out
+        first.append(str(said['age']))
+        sub.insert(0, str(said['origin']))
     # (a value whose status another fresh value decided keeps its own tone and says that value: the monitoring cards' and
     # the drawer's one rule, farm/templatetags/water.py decided; REVIEW-FINAL-3 F3-3), its point left to the drawer and
     # the reason, which name it, so a long point name never makes the row tall (REVIEW-FINAL-4 F4-7)
@@ -105,26 +108,24 @@ def value_cell(reading, latest=True, whole=False):
         alert = L.chip(VALUE_CHIP.get(seen.status, 'neutral'),
                        _('worst %(value)s · %(source)s') % {'value': seen.figure, 'source': seen.source})
     tone = VALUE_CHIP.get(seen.own if seen is not None else reading.status)
-    return (L.cell(chip=L.chip(tone, figure), sub=sub, more=more, alert=alert) if tone
-            else L.cell(figure, sub=sub, more=more, alert=alert))
+    said = {'sub': [*first, *sub], 'keep': len(first) or None, 'more': more, 'alert': alert}
+    return L.cell(chip=L.chip(tone, figure), **said) if tone else L.cell(figure, **said)
 
 
 def unit_cell(row):
     unit, stock = row['unit'], row['stock']
     department = unit.production_department
-    # the design's "name · department"; the classic page's "department, site" kept whole in it
-    sub = [f'{unit.name} · ' + department.name + (f', {department.site.name}' if department.site else '')]
-    chips = []
+    sub = [department.name + (f', {department.site.name}' if department.site else ''), unit.name]
+    chips, old = [], None
     if row['water']:
         water = row['water']
-        chips.append(L.chip(POINT_CHIP.get(water.status, 'neutral'), point_said(water)))
+        chips.append(L.chip(POINT_CHIP.get(water.status, 'neutral'), status_label(water.status)))
+        if water.old_alert:             # its values are old: a line of its own, in the status's tone
+            old = L.chip(POINT_CHIP.get(water.status, 'neutral'), _('no recent data'))
     for found in (mix_chips(stock.size_mixes if stock else ()), placement_chips(row['placements'])):
         chips += found[0]
         sub += found[1]
-    if row['withdrawal']:
-        chips.append(L.chip('hold', _('Withdrawal')))
-        sub += [f'{block.batch.code}: {harvest_from(block)}' for block in row['withdrawal']]
-    return L.cell(unit.code, href=row['href'], strong=True, sub=sub, chips=chips)
+    return L.cell(unit.code, href=row['href'], strong=True, sub=sub, keep=1, chips=chips, alert=old)
 
 
 def mix_chips(mixes):
@@ -170,14 +171,18 @@ def batch_cell(row):
     if stock.cleaner:
         sub.append(_('Cleaner fish: %(batches)s · %(fish)s fish') % {
             'fish': fish(stock.cleaner_stock.count), 'batches': join_codes(stock.cleaner_stock.batches)})
-    return L.cell(join_codes(stock.batches) if stock.batches else row['unit'].code, href=row['href'], sub=sub)
+    kept, chips = len(sub), []
+    if row['withdrawal']:               # the fish are held, not the unit: beside their batch, with when each may be harvested
+        chips.append(L.chip('hold', _('Withdrawal')))
+        sub += [f'{block.batch.code}: {harvest_from(block)}' for block in row['withdrawal']]
+    return L.cell(join_codes(stock.batches) if stock.batches else row['unit'].code, href=row['href'], sub=sub, keep=kept, chips=chips)
 
 
 def fish_cell(stock):
     """How many fish stand in the unit, the figure read first; under it their weight, biomass and survival here."""
     if stock is None:
         return L.cell(fish(None))
-    return L.cell(fish(stock.count), sub=[L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
+    return L.cell(fish(stock.count), keep=1, sub=[L.named(_('Avg. weight'), grams(stock.avg_weight_g)),
                                           L.named(_('Biomass'), kilos(stock.held_kg)),   # the estimate, as density's
                                           *survival_said(stock)])
 
@@ -187,7 +192,7 @@ def density_cell(stock):
         return L.cell('–')
     # the design's: the density, and under it the share of the unit's capacity as a gauge (the classic page's .ui-gauge:
     # the bar and the share in words, so the bar is never the only cue; over capacity also said by its chip)
-    share = _('%(percent)s of capacity') % {'percent': percent(stock.capacity)}
+    share = percent(stock.capacity)         # of the capacity, as the column's head says
     # at the estimate now where one was given, said with its age (REVIEW-06-08 M2)
     said = [stock.estimate.said] if stock.estimate is not None and stock.estimate.said else []
     return L.cell(density(stock.density), gauge=L.gauge(stock.capacity, share, 'critical' if stock.over_capacity else None),
@@ -209,7 +214,8 @@ def fed_cell(feeding):
     if not feeding:
         return L.cell('–')
     conversion = feeding.conversion
-    return L.cell(fed_on(feeding.last_fed, feeding.today), sub=[
+    # (what is said of the day itself stays under it, short; the bFCR waits in the fold-out, for the water beside it needs the room)
+    return L.cell(fed_on(feeding.last_fed, feeding.today), keep=int(bool(feeding.last_fed_hidden or feeding.last_fed_in)), sub=[
         str(FED_HIDDEN) if feeding.last_fed_hidden else
         _('in %(unit)s') % {'unit': feeding.last_fed_in.code} if feeding.last_fed_in else '',
         L.named(_('bFCR'), fcr(conversion.biological)), '' if conversion.biological else conversion.why_no_biological])
@@ -221,8 +227,9 @@ def units_props(request, context):
     params = context['params']
     # the fish, the dead, the water and the last feeding in sight on an office screen: the rest is said under them (core/listprops.py
     # named). The dead are said in words ("none recorded in 7 days"), which wrap: no column of figures
-    columns = [L.column('unit', _('Unit')), L.column('batch', _('Batch')), L.column('fish', _('Fish'), numeric=True, help=SURVIVAL_SAID),
-               L.column('dead', _('Dead fish'), help=DEAD_SAID), L.column('density', _('Density · capacity'))]
+    columns = [L.column('unit', _('Unit'), wide='long'), L.column('batch', _('Batch'), wide=False),
+               L.column('fish', _('Fish'), numeric=True, help=SURVIVAL_SAID), L.column('dead', _('Dead fish'), wide=False, help=DEAD_SAID),
+               L.column('density', _('Density · capacity'), phone=False)]
     if show_water:
         columns += [L.column('temperature', _('Temp. (°C)'), numeric=True), L.column('oxygen', _('O₂ (mg/L)'), numeric=True)]
     if show_feeding:
@@ -242,10 +249,10 @@ def units_props(request, context):
             readings = water.readings if water else {}
             cells['temperature'] = value_cell(readings.get('temperature_c'))
             cells['oxygen'] = value_cell(readings.get('oxygen_mg_l'))
-        actions = [L.link(row['href'], _('Open %(unit)s') % {'unit': unit.code}, 'search')]
+        actions = [L.link(row['href'], _('Open %(unit)s') % {'unit': unit.code}, 'search', word=_('Show'))]
         if can_edit:
             actions.append(L.link(reverse('farm:tank_edit', args=[unit.pk]), _('Edit %(name)s') % {'name': unit.code},
-                                  'pencil'))
+                                  'pencil', word=_('Edit')))
         status = 'critical' if water and water.status == 'critical' else (
             'warning' if (water and water.status == 'warning') or (stock and stock.over_capacity) else None)
         rows.append(L.row(unit.pk, cells, actions, status=status))
@@ -276,8 +283,7 @@ def units_props(request, context):
                          search={'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
                          keep=[('unit', params['unit'])] if params['unit'] else []),
         **L.over(()), 'lines': [], 'foot': [], 'how': L.explained(columns),
-        'table': {'label': _('Production units, scrolls sideways'), 'columns': columns, 'rows': rows,
-                  'actionsLabel': _('Actions')},
+        'table': L.table(_('Production units, scrolls sideways'), columns, rows),
         'empty': empty,
         'pager': None,
     }

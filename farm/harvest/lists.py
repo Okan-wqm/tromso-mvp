@@ -7,7 +7,7 @@ never left out. The strip of the Harvest group's pages stays the server's (farm/
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils import formats
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 
 from core import listprops as L
 
@@ -28,9 +28,13 @@ def _day(day):
     return formats.date_format(day, 'DATE_FORMAT') if day else DASH
 
 
-def _unit(unit):
+def _place(unit):
     department = unit.production_department
-    return L.cell(unit.code, strong=True, sub=[department.name + (f' · {department.site.name}' if department.site else '')])
+    return department.name + (f' · {department.site.name}' if department.site else '')
+
+
+def _unit(unit):
+    return L.cell(unit.code, strong=True, sub=[_place(unit)])
 
 
 def plan_filters(view, context):
@@ -48,30 +52,35 @@ def plan_filters(view, context):
 def _before(row):
     """What a plan asks before its handling: the fast, a medicine withdrawal on its day (or that it was not checked),
     the earliest suitable day when it decides, more planned that day than the slaughter facility takes, the plan's notes."""
-    item, lines, chips, worry = row['item'], [], [], None
+    item, text, held, lines, chips, worry = row['item'], None, [], [], [], None
     if row['fast']:
-        lines.append(str(row['fast'].why()))
+        text = str(row['fast'].brief())
+        if (why := str(row['fast'].why())) != str(row['fast'].first()):
+            lines.append(why)
     if row['withdrawal']:
         chips.append(L.chip('hold', _('Withdrawal')))
         worry = 'critical'
     for block in row['withdrawal'] or ():
-        lines.append(_('%(batch)s: medicine withdrawal, %(end)s') % {'batch': block.batch.code, 'end': harvest_from(block)})
+        # the plan's own batch stands in the row; another of the unit is named
+        held.append(harvest_from(block) if block.batch.pk == item.batch_id else
+                    _('%(batch)s: medicine withdrawal, %(end)s') % {'batch': block.batch.code, 'end': harvest_from(block)})
     if row['withdrawal'] is None and row['status'] not in (PlanStatus.DONE, PlanStatus.CANCELLED):
-        lines.append(str(words.MEDICINE_WITHDRAWAL_NOT_CHECKED))
+        chips.append(L.chip('warning', str(words.MEDICINE_WITHDRAWAL_NOT_CHECKED)))
         worry = worry or 'warning'
     earliest = row['earliest']
     if earliest is not None and (said := earliest.text()):
         lines.append(str(said))
         if earliest.holds(item.date):
             worry = worry or 'warning'
-    load = row['load']
+    load, over = row['load'], None
     if load is not None and load.text():
-        lines.append(load.text())
         if load.over:
-            worry = worry or 'warning'
+            over, worry = L.chip('warning', load.text()), worry or 'warning'
+        else:
+            lines.append(load.text())
     if item.notes:
         lines.append(item.notes)
-    return L.cell(lines[0] if lines else None, sub=lines[1:], chips=chips), worry
+    return L.cell(text, sub=held + lines, keep=len(held), chips=chips, alert=over), worry
 
 
 def plan_items(view, objects, context):
@@ -96,28 +105,24 @@ def plan_items(view, objects, context):
         target = item.facility.name if item.facility else (item.destination_unit.code if item.destination_unit else DASH)
         carrier = ' · '.join(part for part in ((item.transport.name if item.transport else ''), item.vessel) if part)
         rows.append(L.row(item.pk, {
-            'date': L.cell(_day(item.date), sub=[
+            'date': L.cell(_day(item.date), chips=[L.chip(STATUS_CHIP.get(row['status'], 'neutral'), row['status'].label)], sub=[
                 formats.time_format(item.time, 'TIME_FORMAT') if item.time else '',
-                _('slaughter %(day)s') % {'day': _day(item.slaughter_on)} if item.slaughter_on else '']),
+                _('slaughter %(day)s') % {'day': _day(item.slaughter_on)} if item.slaughter_on else '',
+                item.cancelled_reason or '']),
             'plan': L.title(view, context, item, item.get_kind_display(), sub=[L.named(str(words.GOES_TO), target, carrier)]),
-            'unit': _unit(item.unit),
-            'batch': L.cell(item.batch.code, sub=[item.batch.species.shown_name]),
+            'unit': L.cell(item.unit.code, strong=True, keep=1, sub=[f'{item.batch.code} · {item.batch.species.shown_name}', _place(item.unit)]),
             'planned': L.cell(_('%(fish)s fish') % {'fish': fish(item.planned_count)} if item.planned_count else DASH,
                               sub=[kilos(item.planned_kg) if item.planned_kg else '', L.named(str(words.ACTUAL), *(
                                   (_('%(fish)s fish') % {'fish': fish(row['actual_count'])}, kilos(row['actual_kg']))
-                                  if row.get('actual_count') is not None else (DASH,)))]),
-            'status': L.cell(chip=L.chip(STATUS_CHIP.get(row['status'], 'neutral'), row['status'].label),
-                             sub=[item.cancelled_reason or '']),
+                                  if row.get('actual_count') is not None else ()))]),
             'before': before,
         }, actions, status=None if row['status'] in (PlanStatus.DONE, PlanStatus.CANCELLED) else worry,
             voided=row['status'] == PlanStatus.CANCELLED))
-    transport = (context['plan_transport_url'], str(words.PLAN_TRANSPORT)) if context.get('can_add') else None
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('plan', str(words.PLAN)), L.column('unit', str(words.UNIT)),
-                    L.column('batch', str(words.BATCH)), L.column('planned', str(words.PLANNED), numeric=True),
-                    L.column('status', str(words.STATUS)), L.column('before', str(words.BEFORE_HANDLING))],
+                    L.column('planned', str(words.PLANNED), numeric=True), L.column('before', str(words.BEFORE_HANDLING))],
+        'others': [L.link(context['plan_transport_url'], str(words.PLAN_TRANSPORT), 'truck')] if context.get('can_add') else [],
         'how': L.hows(words.HARVEST_PLAN_ABOUT, figures=False),
-        'foot': [L.foot(_('Fish going to another unit are planned too:'), transport)] if transport else (),
         'rows': rows,
     }
 
@@ -143,10 +148,14 @@ def _forecast(row):
         return L.cell(DASH, sub=[_expected(row)])
     said = row['forecast_said']
     # a plan read at a stand-in temperature: a warning line of its own, in its tone (REVIEW-6 L-1)
-    note = str(forecast.stand_in_note)
-    return L.cell(grams(forecast.now_g), sub=[*(line for line in said['lines'] if line != note), _expected(row)],
+    # in the row what to doubt it for, in a few words; the whole of each in its fold-out
+    doubts = [_('stand-in temperature') if forecast.stand_in_note else '', _('old temperature') if forecast.stale else '',
+              ngettext('%(count)s plan not counted', '%(count)s plans not counted', len(forecast.not_counted))
+              % {'count': len(forecast.not_counted)} if forecast.not_counted else '']
+    doubts = ' · '.join(doubt for doubt in doubts if doubt)
+    return L.cell(grams(forecast.now_g), sub=[*said['lines'], _expected(row)],
                   chips=[L.chip('ok', str(words.TARGET_REACHED))] if said['reached_already'] else (),
-                  alert=L.chip('warning', note) if note else None)
+                  alert=L.chip('warning', doubts) if doubts else None)
 
 
 def forecast_said(forecast, outside=''):
@@ -193,15 +202,18 @@ def forecast_said(forecast, outside=''):
 
 
 def _withdrawal(row):
-    """The fish's withdrawal today, in the server's words: Not checked, the blocks (each with its end), or None."""
+    """The fish's withdrawal today, in the server's words: Not checked, the blocks (each with its end), or None: the chip and the lines
+    that stand beside the fish (every end: one of two told alone would let fish go too early), and the whole of it for the fold-out."""
     said = row['earliest'].text() if row['earliest'] is not None else ''
     earliest = [str(said)] if said else []
     if row['withdrawal'] is None:
-        return L.cell(str(words.NOT_CHECKED), sub=earliest)
+        return [L.chip('warning', str(words.MEDICINE_WITHDRAWAL_NOT_CHECKED))], [], L.cell(str(words.NOT_CHECKED), sub=earliest)
     if row['withdrawal']:
-        said = [f'{block.batch.code}: {harvest_from(block)}' for block in row['withdrawal']]
-        return L.cell(said[0], chips=[L.chip('hold', _('Withdrawal'))], sub=said[1:] + earliest)
-    return L.cell(str(words.NONE), sub=earliest)
+        # the row's own batch is named in it already
+        said = [harvest_from(block) if row['share'] is not None and block.batch.pk == row['share'].batch.pk
+                else f'{block.batch.code}: {harvest_from(block)}' for block in row['withdrawal']]
+        return [L.chip('hold', _('Withdrawal'))], said, L.cell(said[0], sub=said[1:] + earliest)
+    return [], [], L.cell(str(words.NONE), sub=earliest)
 
 
 def production_plans(view, objects, context):
@@ -227,26 +239,27 @@ def production_plans(view, objects, context):
         if target is None:
             target = L.cell(str(words.SET_TARGET), href=f"{reverse('farm:productionplan_create')}?batch={batch.pk}") \
                 if can_add else L.cell(DASH)
+        held, ends, withdrawal = _withdrawal(row)
         weighed = weighed_said(share)            # 7-G3: a stocking's mean weight is said with its day, "as stocked"
         actions = [L.link(row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
         if row['plan_harvest_url']:
             actions.append(L.link(row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
         rows.append(L.row(f"{row['unit'].pk}-{batch.pk}", {
             'unit': _unit(row['unit']),
-            'batch': L.cell(batch.code, href=row['batch_plan_url'], sub=[
-                batch.species.shown_name, _('%(fish)s fish') % {'fish': fish(share.count)},
+            'batch': L.cell(batch.code, href=row['batch_plan_url'], chips=held, keep=len(ends) or 2, sub=[
+                *ends, batch.species.shown_name, _('%(fish)s fish') % {'fish': fish(share.count)},
                 L.named(str(words.AVG_WEIGHT), grams(share.avg_weight_g)), weighed]),
             'target': target,
             'forecast': _forecast(row),
             'fed': L.cell(fed_on(row['last_fed'], row['today']), sub=[str(FED_HIDDEN) if row['last_fed_hidden'] else '']),
-            'withdrawal': _withdrawal(row),
+            'withdrawal': withdrawal,
         }, actions + delete, status='critical' if row['withdrawal'] else None))
     return {
         'columns': [L.column('unit', str(words.UNIT)), L.column('batch', str(words.BATCH)),
                     L.column('target', str(words.TARGET_WEIGHT), numeric=True),
                     L.column('forecast', str(words.ESTIMATED_NOW_TARGET_REACHED), help=words.ESTIMATED_NOW_HELP),
                     L.column('fed', str(words.LAST_FED)),
-                    L.column('withdrawal', str(words.MEDICINE_WITHDRAWAL))],
+                    L.column('withdrawal', str(words.MEDICINE_WITHDRAWAL), folded=True)],
         'how': [*L.hows(words.PLANS_HOW), L.how(words.EXPECTED_HARVEST_HELP, words.EXPECTED_HARVEST)],
         # the feed these batches will eat, against the store (inventory/feed_plan.py), for who may read it
         'foot': [L.foot(_('Which feed every batch will eat, when it runs out and when to order it:'),

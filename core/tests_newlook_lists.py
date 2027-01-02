@@ -11,6 +11,7 @@ import re
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from core.test_world import MOMENT, world
 from core.testing import FrozenClock, LookPages
@@ -76,12 +77,13 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                              ('table', reverse('core:database_table', args=[table.name]))):
             for language in LANGUAGES:
                 with self.subTest(page=key, language=language):
-                    self.assert_page_says_all(address, language=language, keep=f'admin-{key}-{language}')
+                    with translation.override(language):        # "Clear" stands there once there is something to clear
+                        nothing_set = {address, translation.gettext('Clear')} if key == 'activity' else ()
+                    self.assert_page_says_all(address, language=language, keep=f'admin-{key}-{language}', ignore=nothing_set)
 
     def test_the_activity_log_names_each_filter_visibly(self):
         """Review 1, R1-1: the two day boxes read alike (the same example in each), so From and To stand visibly above
         them, as every filter's name does on the classic page; never a name for a screen reader only."""
-        from django.utils import translation
         for language in LANGUAGES:
             with self.subTest(language=language):
                 _old, new = self.look_pages(reverse('core:activity_log'), language=language)
@@ -89,7 +91,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     for name, word in (('from', 'From'), ('to', 'To'), ('user', 'Person'), ('type', 'Record type'),
                                        ('action', 'Action'), ('severity', 'Severity')):
                         said = re.escape(translation.gettext(word))
-                        self.assertRegex(new, rf'<label><span>{said}</span>\s*<(?:select|input)[^>]*name="{name}"')
+                        self.assertRegex(new, rf'<label(?: data-often)?><span>{said}</span>\s*<(?:select|input)[^>]*name="{name}"')
                 start = new.index('class="ui-list-filters"')
                 filters = new[start:new.index('</form>', start)]
                 # the search's own frame names it for a screen reader (its example says what to type); no filter after it
@@ -126,7 +128,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     props = self.assert_page_says_all(reverse(ISLANDS[key]), language=language, island='list-page')
                     self.assertTrue(props['table']['rows'])
                     self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
-                    self.assertIsNone(props['toolbar']['add'])
+                    self.assertIsNone(props['head']['main'])
                     first = next(iter(props['table']['rows'][0]['cells'].values()))
                     self.assertRegex(first['href'], r'/view/')
 
@@ -149,12 +151,14 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                 props = self.assert_page_says_all(reverse('core:user_list'), language=language, island='list-page')
                 self.assertTrue(props['table']['rows'])
                 self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
-                self.assertIsNone(props['toolbar']['add'])
+                self.assertIsNone(props['head']['main'])
                 # the name opens the person's read page, never the form
                 self.assertTrue(all(row['cells']['username']['href'].endswith('/view/') for row in props['table']['rows']))
 
     def test_the_activity_log_filtered_to_nothing_says_so_in_the_empty_state(self):
-        main = self.assert_page_says_all(reverse('core:activity_log'), {'q': 'zz-no-such-record'})
+        address = reverse('core:activity_log')
+        main = self.assert_page_says_all(address, {'q': 'zz-no-such-record'}, ignore={address})
+        self.assertIn('<a class="ui-in-force-clear" href="?">Clear</a>', main)         # the same page without them
         self.assertIn('class="ui-empty"', main)
         self.assertIn('No changes match these filters.', main)
 
@@ -202,8 +206,8 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                                           ignore=said_otherwise('en'))
         self.assertEqual([row['cells']['state']['chip']['text'] for row in props['table']['rows']], ['In force'])
         props = self.assert_page_says_all(reverse('alarms:alarm_list'), island='list-page')
-        self.assertTrue(any(sub.startswith('Snoozed until ') for row in props['table']['rows']
-                            for sub in row['cells']['what']['sub']))
+        # a line of its own in the row, never one that is folded away
+        self.assertTrue(any(row['cells']['what'].get('alert', {}).get('text', '').startswith('Snoozed until ') for row in props['table']['rows']))
 
     def test_alarms_say_the_worker_a_flood_and_units_that_could_not_be_read_as_the_classic_page_does(self):
         """Every safety line of the classic Alarms page, each in both looks in the same words: the alarm worker's state, a

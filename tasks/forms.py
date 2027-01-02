@@ -12,7 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
-from core import platform
+from core import asking, platform
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import LinesField, WithheldField
 from core.formsets import inlineformset_factory
@@ -58,6 +58,8 @@ class PersonChoice(forms.ModelMultipleChoiceField):
 class PlaceForm(TabbedForm):
     """The Site and Location fields and the people of a task or a recurring task (see the module)."""
 
+    mine = 'site'
+
     site = forms.ChoiceField(label=_('Site'), help_text=_('Narrows the places offered under Location. “Without a '
                                                           'site” offers the production departments that have none '
                                                           'and what is in them.'))
@@ -87,8 +89,8 @@ class PlaceForm(TabbedForm):
             if places.token(chosen) in belongs:
                 self.initial['location'] = places.token(chosen)
             else:
-                self.fields['location'].help_text = gettext('Its place, %(place)s, is deleted: choose another.') % {
-                    'place': places.label(chosen)}
+                asking.remark(self, 'location', gettext('Its place, %(place)s, is deleted: choose another.') % {
+                    'place': places.label(chosen)})
         elif len(sites) == 1 and not without:
             self.initial['site'] = sites[0][0]
 
@@ -154,6 +156,9 @@ def stocked_batches():
 class TaskForm(PlaceForm):
     """A task: what, where (and which fish), when and for whom. Its checklist is a list of its own (TaskChecklist)
     once the task exists."""
+
+    rare = ('record_kind', 'priority', 'batch', 'due_time')
+    again = ('category', 'site', 'location', 'due_date', 'assignees')
 
     tabs = TASK_TABS
     batch = BatchChoice(label=_('Batch'), queryset=Batch.objects.none(), required=False,
@@ -279,6 +284,8 @@ EVERY = {
 class TaskSeriesForm(PlaceForm):
     """A recurring task: the task it plans, where, the rule, and for whom. Changing how often it repeats renders
     the form again with the fields of that rule (TabbedForm.refresh_on)."""
+
+    rare = ('record_kind', 'priority', 'ends_on', 'is_active')
 
     tabs = SERIES_TABS
     refresh_on = ('frequency',)

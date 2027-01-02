@@ -7,7 +7,7 @@ the list). The props are kept for the browser test (frontend/test/prodrest.pages
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from django.utils import translation
@@ -93,3 +93,22 @@ class HealthPagesNextTests(FrozenClock, TestCase):
         self.assertEqual(week['status'], 'critical')
         self.assertIn({'kind': 'critical', 'text': 'Over the limit'}, week['cells']['adult']['chips'])
         self.assertEqual(week['cells']['adult']['text'], '0.60')
+
+
+class HeldBatchesTests(SimpleTestCase):
+    """A treatment's batches name their units before the day their fish may be harvested from: the day is never what a long line loses."""
+
+    def test_the_end_of_a_withdrawal_stands_in_the_row_however_many_units_come_before_it(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from ..health import pages
+
+        def part(code):
+            return SimpleNamespace(code=code, where=[f'TT-{number:02}' for number in range(20)], shared=True, held=True, withdrawal=object())
+        with mock.patch.object(pages, 'held_until', return_value='until 13.12.2026 (harvest from 14.12.2026)'), \
+                mock.patch.object(pages, 'withdrawal_reason', return_value='500 degree-days'):
+            cell = pages._batches([part('B-1'), part('B-2')])
+        self.assertTrue(cell['text'].endswith('harvest from 14.12.2026)'), cell['text'])
+        self.assertEqual(cell['keep'], 1)
+        self.assertTrue(cell['sub'][0].endswith('harvest from 14.12.2026)'), cell['sub'])

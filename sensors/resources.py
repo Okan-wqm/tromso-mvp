@@ -36,6 +36,7 @@ class ConnectionResource(Resource):
     page_size = 50
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'connection': 'name', 'broker': 'host', 'devices': 'device_count', 'state': 'is_active'}
     list_rows = staticmethod(lists.connections)
     search_placeholder = _('Search by name, host or client id')
     empty_text = _('A connection is a message server the sensor service listens to. Its devices say which topics.')
@@ -78,6 +79,8 @@ class DeviceResource(Resource):
     page_size = 50
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'device': 'name', 'topic': 'topic', 'connection': 'connection__name', 'site': 'site__name',
+                  'channels': 'channel_count', 'state': 'is_active'}
     list_rows = staticmethod(lists.devices)
     list_filters = staticmethod(lists.device_filters)
     search_placeholder = _('Search by code, name, topic or model')
@@ -220,6 +223,7 @@ class ChannelResource(Resource):
     page_size = 100
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'channel': 'code', 'device': 'device__code', 'quantity': 'quantity'}
     list_rows = staticmethod(lists.channels)
     list_filters = staticmethod(lists.channel_filters)
     search_placeholder = _('Search by code, name or device')
@@ -325,6 +329,7 @@ class CredentialResource(Resource):
     create_view = CredentialCreateView
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'user': 'username', 'made': 'rotated_at', 'devices': 'device_count'}
     list_rows = staticmethod(lists.credentials)
     search_placeholder = _('Search by user name')
     empty_text = _('A credential is the name and secret a device or gateway signs in to the message server with. The secret '
@@ -417,6 +422,7 @@ class BindingResource(Resource):
     page_size = 100
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'channel': 'channel__code', 'role': 'role'}
     list_rows = staticmethod(lists.bindings)
     search_placeholder = _('Search by channel, device or place')
     empty_text = _("A binding says where a channel's values belong from a moment on: a sampling point or a system for a "
@@ -488,8 +494,8 @@ class AlarmRuleResource(Resource):
     page_size = 100
 
     # The new look's list (sensors/lists.py, core/listprops.py): the classic template's words.
+    list_sorts = {'severity': 'severity', 'state': 'is_active'}
     list_rows = staticmethod(lists.alarm_rules)
-    list_above_next = 'sensors/_alarm_watch.html'     # the classic list's {% alarm_watch %}, drawn by the server
     search_placeholder = _('Search by channel or quantity')
     empty_text = _('A rule says when a channel needs a look: no fresh value, its device offline, a value above or below '
                    'a threshold, or a change too fast.')

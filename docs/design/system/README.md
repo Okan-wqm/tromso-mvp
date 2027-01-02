@@ -141,10 +141,10 @@ Gradients belong to **brand surfaces** only — the rail, the monitoring wall, r
 
 ## Shell
 
-- Rail `rail-w` 240px from a 1280px viewport; `rail-w-compact` 72px (icons, label on focus) from 1024 to 1279px; below that a 56px bottom bar (Meals, Water, Units, Storage, More).
-- The rail carries `stripe-rail` (3px brand accent on top), the logo disc and wordmark, a Company / Production panel switch, then groups in daily order: Overview, Operations, Feeding, Harvest, Health, Reports, Communication, Team, and Setup collapsed last.
+- Rail `rail-w` 240px from a 1280px viewport; `rail-w-compact` 72px (icons, label on focus) from 1024 to 1279px; below that a 56px bottom bar (Meals, Water, Units, Storage, Tasks, More).
+- The rail carries `stripe-rail` (3px brand accent on top), the logo disc and wordmark, a Company / Production panel switch, the menu's search (Ctrl+K), then the parts in the order of a day's work: Overview, Operations, Feeding, Health, Harvest, Messages, Team, Research, Reports and Setup. Each part folds and stays as the person left it; a name takes a second line before it is cut.
 - The active item is a light fill with a 4px `brand` bar — never red. A rail badge is a 20px pill; red (`crit`) only for a critical count.
-- Top bar `topbar-h` 56px on `surface-canvas`: breadcrumb, the EN / TR / NB switch, user menu.
+- Top bar `topbar-h` 56px on `surface-canvas`, always one line: the trail, the line of state (alarms not checked or not sent, open alarms, critical units, people on site, clock), the EN / TR / NB switch, user menu. On a phone the line of state is a row of its own under the bar and stays when the page is scrolled; the language is in the user menu.
 - Page head: the area chip (the page's menu icon in its area hue), `h1`, one line of status chips, the single primary
   action at right.
 - The rail's icons take their line's area hue (`area-*-rail`); the label stays `text-on-rail`.
@@ -186,10 +186,9 @@ behind `?ui=next` (`core/ui.py`, `<html data-ui="next">`) until the owner switch
 - **Density.** Controls `--h` 40 (48 on a coarse pointer, 56 on the wall); cells 7 × 12 px; plates 16 px apart; the page's
   gutter `--edge` 32 (24 under 1100 px, 16 on a phone, 48 on the wall); table rows 44 · 56 · 64.
 - **Shell.** The rail is the flat `surface-rail` with the brand stripe; its icons take the rail's ink (the area hue stays
-  on the page head); the active line is the rail-active fill with a 3 px brand bar. The top bar adds the status strip
-  (the alarms and the water as the engine judges it, filled critical when one is critical; people on site; the company's
-  clock) from 1100 px, and the trail Panel › Group › Page. Over the title,
-  the menu group (Facility, Operations); the page icon in a 40 px hairline square.
+  on the page head); the active line is the rail-active fill with a 3 px brand bar. The top bar adds the line of state
+  (the alarms and the water as the engine judges it; the worst filled, a second critical one on its tint) on every width, and the
+  trail Panel › Group › Page, which shortens first. The page's head is one line: the page icon in a 40 px hairline square.
 - **Patterns added for it** (`ds.css`, and the same classes in the islands, `frontend/islands/ui`): `ui-plate` and
   `ui-plates` (a 12-column grid, `data-span` 4, 6, 8, 12), `ui-tile` and `ui-tiles` (a stat tile: label, figure, sub-line,
   source; a 4 px edge and a glyph only when abnormal), `ui-notice` (safety, flash, error), `ui-notices` (a page's notices: two in sight, the others behind `ui-notices-more`), `ui-how` and

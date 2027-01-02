@@ -132,6 +132,8 @@ class SamplingPointResource(WithdrawalInput, Resource):
             L.choice('kind', _('Kind'), context['chosen_kind'], [('', _('All kinds')), *context['kinds']]),
         ]
 
+    list_sorts = {'kind': 'kind', 'flow': 'flow_m3_h', 'share': 'flow_share_pct', 'depth': 'depth_m'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat

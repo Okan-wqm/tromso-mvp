@@ -134,6 +134,10 @@ class DeviceForm(CodedFormMixin, TabbedForm):
     readings stay with it). Its site is where it is: while it is placed, the site of its place, which a move
     changes (sensors/bindings.py `move_device`), never this form."""
 
+    rare = ('manufacturer', 'model', 'note', 'is_simulated')
+    again = ('connection', 'site', 'manufacturer', 'model', 'payload_format', 'expected_interval_s')
+    mine = 'site'
+
     tabs = DEVICE_TABS
     fixed_after_creation = ('connection',)
 
@@ -227,6 +231,9 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
     of that device. A new channel's empty reduction fields take the quantity's defaults, and choosing the quantity shows
     them. Values fresh for longer than they were and than the quantity's default asks (AsksLongerFresh); fresh for so
     short that a normal delay leaves a gap is said, never refused (words.fresh_short)."""
+
+    rare = ('item_name', 'note', 'unit_factor', 'unit_offset', 'deadband', 'heartbeat_s', 'fresh_heartbeats')
+    again = ('device',)
 
     tabs = CHANNEL_TABS
     longer_fresh_tab = 'reduction'
@@ -520,6 +527,8 @@ class BindForm(AsksClosedDays, TabbedForm):
     `target`, that fills the column of its kind). The channel's open binding ends at that moment (sensors/bindings.py).
     The moment is typed on the clock of the place's site (sensors/bindings.py `clock`)."""
 
+    rare = ('note',)
+
     tabs = BIND_TABS
     target = forms.ChoiceField(label=gettext_lazy('Bound to'))
     valid_from = forms.DateTimeField(label=gettext_lazy('From'),
@@ -631,6 +640,8 @@ class DeviceMoveForm(AsksClosedDays, forms.Form):
     equipment, or out of the water, from a moment typed on the clock of the place's site (sensors/bindings.py
     `move_device`, `clock`). Choosing the device, the place or the role renders the dialog again with where each channel
     will land (`refresh_on`, saving nothing)."""
+
+    rare = ('note',)
 
     refresh_on = ('device', 'target', 'role')
     device = forms.ModelChoiceField(label=gettext_lazy('Device'), queryset=Device.objects.none())

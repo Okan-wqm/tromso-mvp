@@ -194,7 +194,7 @@ class ConstraintTests(OfficeDepartmentTestCase):
 
 
 class OfficeOnlyTests(OfficeDepartmentTestCase):
-    """Company › HR › Departments lists the office departments only: the production departments are the farm's, under
+    """Company › HR › Office departments lists the office departments only: the production departments are the farm's, under
     Production (Setup › Production departments, and Production › Team's chart), never a second list here."""
 
     def rows(self, **query):

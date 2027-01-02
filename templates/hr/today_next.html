@@ -1,25 +1,25 @@
 {% extends base_template %}
 {% load i18n crud hr readpage %}
-{% comment %} Today & attendance in the new look (hr.views.today behind ?ui=next): drawn by the server with the design system's
+{% comment %} People today in the new look (hr.views.today behind ?ui=next): drawn by the server with the design system's
    classes (ui-tiles, ui-table, ui-chip, the stacked bar), so the one poll (frontend/poll.ts) draws the board again every 30 s
    as it does the classic one (hr/_board_next.html, hr.views.today_board). The words are the classic page's
    (hr/today.html, hr/_board.html). {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
+{% block head_status %}{% if own and not forgotten and open_punch %}<div class="ui-head-status"><span class="ui-chip" data-status="ok">{% include "icons/_icon.html" with name="check" %}<span>{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span></span></div>{% endif %}{% endblock %}
+{% block head_actions %}<div class="ui-head-actions ui-screen-only">
+  <a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% include "icons/_icon.html" with name="users" %}{% trans "People on site" %}</a>
+  {# who only clocks themselves in and out has that as the page's main action; who also enters others' presence has Mark present #}
+  {% if own and not forgotten %}<form method="post" action="{% url 'hr:punch'|mounted:request 'out' %}" {% if not open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="ui-btn"{% if not can_enter %} data-variant="primary"{% endif %}>{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock out" %}</button></form>
+  <form method="post" action="{% url 'hr:punch'|mounted:request 'in' %}" {% if open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="ui-btn"{% if not can_enter %} data-variant="primary"{% endif %}>{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock in" %}</button></form>{% endif %}
+  {% if can_enter %}<a class="ui-btn" data-variant="primary" href="{% url 'hr:attendancerecord_create'|mounted:request %}">{% include "icons/_icon.html" with name="plus" %}{% trans "Mark present" %}</a>{% endif %}
+</div>{% endblock %}
 {% block content %}
-<div class="ui-toolbar">
-  {% if own and forgotten %}
+{% if own and forgotten %}<div class="ui-toolbar">
   <div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{{ forgotten }}{% if said_left is not None %} <strong>{% blocktrans trimmed with left=said_left|on_clock:open_zone|date:"DATETIME_FORMAT" %}You gave {{ left }} as the time you left. Your lead, or whoever keeps attendance for you, has it to confirm.{% endblocktrans %}</strong>{% endif %}</div></div>
   <a class="ui-btn" href="{% url 'hr:clock_out_give'|mounted:request %}">{% include "icons/_icon.html" with name="clock" %}{% if said_left is not None %}{% trans "Change the time you gave" %}{% else %}{% trans "Give the time you left" %}{% endif %}</a>
-  {% elif own %}
-  <form method="post" action="{% url 'hr:punch'|mounted:request 'out' %}" {% if not open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock out" %}</button></form>
-  <form method="post" action="{% url 'hr:punch'|mounted:request 'in' %}" {% if open_punch %}hidden{% endif %}>{% csrf_token %}<button type="submit" class="ui-btn">{% include "icons/_icon.html" with name="user-check" %}{% trans "Clock in" %}</button></form>
-  {% if open_punch %}<span class="ui-cell-sub">{% blocktrans trimmed with since=open_punch.clock_in|on_clock:open_zone|date:"TIME_FORMAT" %}Clocked in since {{ since }}.{% endblocktrans %}</span>{% endif %}
-  {% endif %}
-  {% if can_enter %}<a class="ui-btn" data-variant="primary" href="{% url 'hr:attendancerecord_create'|mounted:request %}">{% include "icons/_icon.html" with name="plus" %}{% trans "Mark present" %}</a>{% endif %}
-  <a class="ui-btn" href="{% url 'hr:on_site'|mounted:request %}">{% include "icons/_icon.html" with name="users" %}{% trans "People on site" %}</a>
-</div>
+</div>{% endif %}
 <div data-poll="{% url 'hr:today_board'|mounted:request %}" data-poll-every="30">{% include "hr/_board_next.html" %}</div>
 {% how board_how %}
 {% endblock %}

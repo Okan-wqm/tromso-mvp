@@ -51,6 +51,9 @@ class SlaughterFacilityResource(Resource):
             L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']]),
         ]
 
+    list_sorts = {'facility': 'name', 'operator': 'operator__name', 'place': 'municipality',
+                  'capacity': 'capacity_tonnes_per_day', 'status': 'status'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from django.template.defaultfilters import floatformat

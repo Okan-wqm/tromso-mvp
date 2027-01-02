@@ -39,18 +39,15 @@ ADDRESS_IN_PROPS = re.compile(r'"([/?][^"\s]*)"')
 NEW_BODY = re.compile(r'data-island="|class="(?:[^"]*\s)?ui-(?:plates|plate|empty)[\s"]')
 NEW_SHELL = re.compile(r'<html[^>]*\sdata-ui="next"')
 
-# What closes each gap (COVERAGE.md's components): C2 a dialog island (branch 4: the water dialogs; the store's count, its
-# two lists, a branch of its own). Branch 3 closed C4 (the read pages), C5 (the sign-in frame, walked signed out below)
-# and C6 (the error pages, core/tests_newlook_auth.py: they are not routes); branch 2 the store's, Messages', Regulatory
-# reports' and Sensors' dialogs and pages (C2, C3, C4 in those apps).
-WATER = 'C2: the water dialogs (farm/water/views.py, after wip/ui-big-card: branch 4)'
+# What closes each gap (COVERAGE.md's components): C2 a dialog island (the store's count, its two lists, a branch of its own).
+# Branch 3 closed C4 (the read pages), C5 (the sign-in frame, walked signed out below) and C6 (the error pages,
+# core/tests_newlook_auth.py: they are not routes); branch 2 the store's, Messages', Regulatory reports' and Sensors' dialogs
+# and pages (C2, C3, C4 in those apps).
 COUNT = ("own branch: multi-grid count (the book's lots with their read-only cells and the lots found: two lists in "
          'one dialog)')
 DESIGNER = 'owner decision: port the card designer or accept it as a tool page'
 
 GAPS = {
-    'farm:water_record': WATER,
-    'farm:water_void': WATER,
     'inventory:count': COUNT,
     'monitoring:cardtemplate_create': DESIGNER,
     'monitoring:cardtemplate_edit': DESIGNER,
@@ -77,6 +74,7 @@ UNREACHED = {
     'alarms:alarm_note': POST,
     'alarms:alarm_list_part': FRAGMENT,
     'alarms:alarm_watch_notice': FRAGMENT,
+    'alarms:alarm_state': 'where the line of state leads a person who may not open Alarms: the walk’s person may (alarms/tests/test_deadman.py opens it)',
     'core:control_board': FRAGMENT,
     'core:database_export': FILE,
     'core:recorded': 'the link of the flash a create form sent twice is answered with (core.already): the walk sends no form twice',
@@ -85,6 +83,7 @@ UNREACHED = {
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
     'core:server_now': FRAGMENT,
+    'core:menu_lines': FRAGMENT,
     'core:ui_strip': FRAGMENT,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,

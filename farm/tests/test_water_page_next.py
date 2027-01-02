@@ -26,6 +26,7 @@ from ..water.evaluate import Status
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 TITLE = re.compile(r'class="(?:num )?wq wq-[^"]*" title="([^"]*)"')
 MOMENT_SAID = re.compile(r'\d{2}\.\d{2}\.\d{4}')
+ORIGIN = re.compile(r'<span class="wq-origin">([^<]*)</span>')
 
 
 def titles(old):
@@ -100,12 +101,12 @@ class WaterPageNextTests(FrozenClock, TestCase):
             tank = reverse('farm:tank_water', args=[unit])
             self.assertTrue(any(row['cells']['point']['href'] == tank for row in props['table']['rows']), href)
             found.add(href)
-        # a value's origin and age are one line ("lab · 4 d ago", as Production units says them): a short origin is
-        # carried as that line's start
+        # how old a value is stands under it; where it came from ("lab", too short to be looked for in a sentence) is a line of its
+        # own in the row's fold-out
         carried = strings(props)
-        for origin in set(re.findall(r'<span class="wq-origin">([^<]*)</span>', old)):
+        for origin in set(ORIGIN.findall(old)):
             origin = htmllib.unescape(origin)
-            self.assertTrue(any(each.startswith(f'{origin} · ') for each in carried), origin)
+            self.assertTrue(origin in carried, origin)
             found.add(origin)
         return found | {'?*'}
 
@@ -132,9 +133,11 @@ class WaterPageNextTests(FrozenClock, TestCase):
 
     def test_the_safety_line_and_the_states_are_the_servers(self):
         old, new, props = self.held('en', {})
-        # the alarms' safety line, as the classic page draws it ({% alarm_watch promise=True %}), above the table
+        # what a critical value does, in "How values are judged" above the table; whether the alarms are checked and sent is said by
+        # the line at the top of the page (core/ui.py)
         self.assertIn('A warning or a critical value raises an alarm (Company › Alarms).', new)
-        self.assertLess(new.index('ui-safety'), new.index('data-island="list-page"'))
+        self.assertLess(new.index('raises an alarm'), new.index('data-island="list-page"'))
+        self.assertIn('data-strip="watch"', new)
         rows = {row['cells']['point']['text']: row for row in props['table']['rows']}
         tm = rows['TM-01']
         # TM-01's oxygen: the company world's critical 5 mg/L (the voided sample is not it), critical or, once past its
@@ -145,7 +148,9 @@ class WaterPageNextTests(FrozenClock, TestCase):
         self.assertIn(oxygen['chip']['kind'], ('critical', 'stale'))
         if oxygen['chip']['kind'] == 'stale':
             self.assertTrue(oxygen['sub'][0].startswith('Stale, was critical'), oxygen['sub'])
-        self.assertRegex(oxygen['sub'][-1], r'^.+ · .+ ago$')                          # its origin and age
+        self.assertRegex(oxygen['sub'][oxygen['keep'] - 1], r'^.+ ago$')               # its age, in the row
+        self.assertEqual(len([each for each in oxygen['sub'][oxygen['keep']:] if each in map(htmllib.unescape, ORIGIN.findall(old))]), 1,
+                         oxygen['sub'])    # and where from
 
     def test_the_history_strikes_a_voided_sample_and_offers_void_only_on_the_others(self):
         _old, _new, props = self.held('en', {'view': 'history'})
@@ -187,7 +192,8 @@ class ValueCellTests(SimpleTestCase):
             cell = value_cell(self.reading(status='unevaluated', derived=True, note='Test: past the core’s range'),
                               latest=False, whole=True)
         self.assertEqual(cell['chip'], {'kind': 'warning', 'text': '?'})
-        self.assertEqual(cell['sub'], ['Cannot be evaluated', 'worked out from the sample', 'Test: past the core’s range'])
+        self.assertEqual(cell['sub'], ['Cannot be evaluated', 'Test: past the core’s range', 'worked out from the sample'])
+        self.assertEqual(cell['keep'], 2, 'its words and its reason stand in the row; what it was worked out from, in the fold-out')
 
     def test_a_stale_value_keeps_its_stale_chip_and_a_sample_with_no_value_is_a_dash(self):
         from ..stock.units_next import value_cell

@@ -1,4 +1,4 @@
-"""Company › Knowledge › Library: every field and action through the pages, checked against the stored rows; the
+"""Company › Knowledge › Document library: every field and action through the pages, checked against the stored rows; the
 file's rules, storage and serving; the delete plan; the activity log; the citation."""
 import os
 import re
@@ -488,7 +488,7 @@ class AccessTests(DocumentTestCase):
     def test_the_library_sits_in_the_company_panel_under_knowledge(self):
         place = navigation.place('knowledge.view_document')
         self.assertEqual((str(place.workspace.label), str(place.group.label), str(place.entry.label)),
-                         ('Company', 'Knowledge', 'Library'))
+                         ('Company', 'Knowledge', 'Document library'))
         self.assertEqual(str(place.path), 'Company · Knowledge')
         areas = {area.model: area.actions for area in access.areas()}
         self.assertEqual(areas['knowledge.Document'], ('view', 'add', 'change', 'delete'))

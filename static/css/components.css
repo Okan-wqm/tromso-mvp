@@ -385,6 +385,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   border-radius: var(--radius-control);
 }
 .notice .icon { width: 20px; height: 20px; }
+[data-ui="next"] .alarm-watch > .notice { padding: 10px 14px; box-shadow: inset 4px 0 0 var(--crit); font-size: var(--fs-small); }
 [data-ui="next"] .notice { max-width: none; }      /* it ends where the cards and the lists under it end */
 .notice:has(> ul, > ol) { flex-wrap: wrap; }
 .notice > :is(ul, ol) { flex-basis: 100%; }
@@ -484,6 +485,7 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
   .places-table.ui-table[data-cards][data-cards] > tbody > tr > td.field:not(.places-remark) { grid-column: auto; }
   .places-table .places-remark { grid-column: 1 / -1; }
   .round-table .places-remark { grid-column: 1 / -1; }                 /* a point's figures two and two, its note under them */
+  :is(.places-table, .round-table)[data-cards] > tbody > tr > td.places-remark[data-label]::before { content: none; }   /* its own press names it */
   .feeding-shared > .field > input:not([type="hidden"]) { min-width: 0; padding-inline: .5rem; }
   .feeding-shared > .field.has-error { grid-column: 1 / -1; }          /* what is wrong is read across, not down */
 }
@@ -762,7 +764,7 @@ polygon.deffeyes-arrow.deffeyes-reagent-hcl { fill: var(--chart-s3); }
   min-width: 0; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line-hair); }
 [data-ui="next"] .calc-fields > .field > :not(label, input, .field-head, .ui-sign) { grid-column: 1 / -1; }
 [data-ui="next"] .calc-fields > .field > label { margin: 0; font-size: var(--fs-label); }
-[data-ui="next"] .calc-fields > :is(.field, .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 34px; padding: 0 8px; text-align: right;
+[data-ui="next"] :is(.calc-fields > .field, .calc-fields > .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 34px; padding: 0 8px; text-align: right;
   font-weight: 700; font-variant-numeric: tabular-nums; }
 [data-ui="next"] .calc-fields > .field:has(> select) { grid-template-columns: minmax(0, 1fr); }
 [data-ui="next"] .calc-fields > .field-set { display: block; grid-column: 1 / -1; }

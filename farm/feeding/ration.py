@@ -519,8 +519,8 @@ class ProfileGap:
     profile: object
 
     def why(self):
-        return _('The temperature profile %(profile)s has no points: give its points (Operations › Feeding › '
-                 'Temperature profiles).') % {'profile': self.profile.name}
+        return _('The temperature profile %(profile)s has no points: give its points (Setup › Feeding rules › '
+                 'Water temperature profiles).') % {'profile': self.profile.name}
 
 
 @dataclass

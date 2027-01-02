@@ -112,8 +112,8 @@ class FeedingPagesNextTests(FrozenClock, TestCase):
         self.assertFalse(any(row['voided'] for row in props_of(hidden, 'list-page')['table']['rows']))
         filters = {each['name']: each for each in props['toolbar']['filters']}
         self.assertEqual(filters['voided'], {'kind': 'check', 'name': 'voided', 'label': 'Show voided', 'value': '1',
-                                             'options': [], 'groups': []})
-        self.assertEqual(props['toolbar']['add']['label'], 'Record feeding')
+                                             'options': [], 'groups': [], 'often': False})
+        self.assertEqual(props['head']['main']['label'], 'Record feeding')
 
     def test_records_by_unit_and_day_keep_the_view_in_the_filter_form(self):
         _old, new = self.pages('farm:feeding_records', view='days')

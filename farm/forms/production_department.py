@@ -7,6 +7,9 @@ from ..models import ProductionDepartment, Site
 
 
 class ProductionDepartmentForm(CodedFormMixin, TabbedForm):
+    rare = ('manager', 'capacity', 'notes')
+    again = ('type', 'site')
+    mine = 'site'
     tabs = [('details', _('Details'), ['name', 'code', 'type', 'site', 'manager', 'status', 'capacity', 'notes'])]
     fixed_after_creation = ('site',)
 

@@ -27,7 +27,7 @@ function entry(name: string): { file: string; css: string[] } {
 export const TEXTS = { unsaved: 'No answer to the save.', undrawn: 'Still the earlier choice.', retry: 'Try again', updating: 'Updating…',
   changed: 'Look at it, then save.', unkept: 'Not in the form any more:', saving: 'Saving…', offline: 'No network, not saved.',
   resend: 'No answer; save it again.', refused: 'The server did not accept this.', forbidden: 'Not permitted.',
-  signedout: 'Signed out, not saved.', signin: 'Sign in' };
+  signedout: 'Signed out, not saved.', signin: 'Sign in', search: 'Search', nothing: 'Nothing fits what you typed.', close: 'Close' };
 
 /** What the server writes beside every island, as its template says it (core/templatetags/assets.py), with the ways left given. */
 export function lost(ways: { href: string; label: string }[] = []): string {

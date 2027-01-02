@@ -128,13 +128,13 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(field, /^<div class="field has-error">/);
   assert.match(field, /aria-invalid="true"/);
   const id = /<input id="([^"]+)"/.exec(field)?.[1] ?? '';
-  assert.match(field, new RegExp(`aria-describedby="${id}-help ${id}-errors"`));
+  assert.match(field, new RegExp(`aria-describedby="${id}-errors ${id}-help"`));
   assert.match(field, /<ul class="errorlist" id="[^"]+-errors"><li class="ui-field-error"><svg[^>]*>.*<\/svg>Enter nine digits\.<\/li><\/ul>/);
   assert.doesNotMatch(html(<TextField name="n" label="Name" />), /aria-invalid|has-error/);
-  assert.match(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
+  assert.match(html(<TextField name="c" label="Capacity" unit="kg" keys="decimal" />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
   // a figure that may be below 0 has its ± inside the unit's frame too; any other has none (FBK-4)
-  assert.match(html(<TextField name="o" label="Offset" unit="°C" numeric sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
-  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /ui-sign/);
+  assert.match(html(<TextField name="o" label="Offset" unit="°C" keys="decimal" sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
+  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" keys="decimal" />), /ui-sign/);
   assert.match(html(<SelectField name="s" label="Site" options={[{ value: '1', label: 'Test Site North' }]} />), /<select[^>]*><option value="1">Test Site North<\/option><\/select>/);
   assert.match(html(<CheckboxGroup name="x" label="Supplies" options={[{ value: 'f', label: 'Feed' }]} />), /^<fieldset class="field field-set"><legend>Supplies<\/legend>/);
   const form = html(<ServerForm action="/save/" csrfToken="t0k" formErrors={['Two people changed it.']} actions={<Button type="submit">Save</Button>}>x</ServerForm>);
@@ -238,11 +238,12 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   assert.match(wide, /<table class="ui-table grid-table" data-cards="">/);
   assert.ok(wide.includes('<td data-label="Feed"><input name="l-0-a"/></td>'), 'a cell named by its column');
   assert.ok(wide.includes('<td data-label="Cost"><input name="l-0-e"/></td>'));
-  // ... and at every width when its rows are many fields long (a delivery's line of ten): no table holds them side by side
-  const long = html(<RowGrid prefix="d" management={[{ name: 'd-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null} labelled
-    rows={[{ head: null, hidden: [], errors: [], cells: [<input key="a" name="d-0-a" />] }]} columns={['Product']} legend="Delivered" emptyText="" errors={[]} />);
-  assert.match(long, /<table class="ui-table grid-table" data-cards="always">/);
-  assert.ok(long.includes('<td data-label="Product"><input name="d-0-a"/></td>'));
+  // a row of many fields (a delivery's line of ten) is no row of a table: a group of its own, named by its number, its fields drawn
+  // as the form's own, those asked now and then folded last
+  const long = html(<RowGrid prefix="d" management={[{ name: 'd-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null} labelled rowName="Row %(number)s"
+    rows={[{ head: null, hidden: [{ name: 'd-0-id', value: '7' }], errors: ['Test line error.'], cells: [<input key="a" name="d-0-a" />], more: <input name="d-0-rare" /> }]} columns={['Product']} legend="Delivered" emptyText="" errors={[]} />);
+  assert.match(long, /<fieldset class="ui-form-card"><legend>Row 1<\/legend><input type="hidden" name="d-0-id" value="7"\/><div class="ui-form-grid"><ul class="errorlist row-error"[^>]*><li>Test line error\.<\/li><\/ul><input name="d-0-a"\/><input name="d-0-rare"\/><\/div><\/fieldset>/);
+  assert.doesNotMatch(long, /<table/);
   assert.doesNotMatch(box + radios + file + ack + matrix + links + rows + wide + long, /style=/);
 });
 
@@ -263,18 +264,28 @@ test('a list page: one GET form for the search and the filters, the table with i
   assert.match(page, /<optgroup label="Production departments"><option value="p:1">Hatchery A<\/option><\/optgroup>/);
   assert.match(page, /<option value="current" selected="">Working here<\/option>/);
   assert.match(page, /<a class="ui-tab" href="\?tab=pending" aria-current="page">Pending<span class="ui-count">2<\/span><\/a>/);
-  assert.match(page, /<a class="ui-btn" data-variant="primary" href="\/hr\/team\/new\/">/);
+  assert.doesNotMatch(page, /<a class="ui-btn" data-variant="primary"/, 'the main action is the page head\'s');
+  // the two filters used most beside the search, the third behind the button that says how many there are in force; each chip takes its own off
+  const [line = '', behind = ''] = page.split('<div class="ui-filters-more">');
+  assert.match(line, /name="department"[^]*name="status"/);
+  assert.doesNotMatch(line, /name="from"/);
+  assert.match(behind, /name="from"[^]*<label class="ui-sort-choice">[^]*<option value="-days" selected="">Days ↓<\/option>/);
+  assert.match(page, /<details class="ui-filters-button"><summary class="ui-btn"><span class="ui-filters-rest">Filters<\/span><span class="ui-filters-all">Filters \(1\)<\/span>/);
+  assert.match(page, /<li><a href="\?tab=pending&amp;status=current" title="Take off"><span class="sr-only">Take off: <\/span>Search: Alfa/);
+  assert.match(page, /<li><span>Status: Working here<\/span><\/li>/, 'what the page sets by itself is said, with nothing to press');
+  assert.match(page, /<p class="ui-list-count" data-left="">Showing 2 of 3 \(1 filtered away\)<\/p>/);
   assert.doesNotMatch(page, /data-modal/, 'a list link opens the record\'s page, never the classic dialog');
   assert.match(page, /<span class="ui-cell-strong"><a href="\/hr\/team\/1\/">Ann Alfa<\/a><\/span><span class="ui-cell-sub"><span class="ui-whole">E-1<\/span><\/span>/);
   assert.match(page, /<tr data-status="warning">/);
   assert.match(page, /<td class="num" data-label="Days"><span>0\.5<\/span><\/td>/);
-  assert.match(page, /<form action="\/hr\/leave\/1\/cancel\/" method="post"><input type="hidden" name="csrfmiddlewaretoken" value="test-token"\/><input type="hidden" name="next" value="\/hr\/leave\/"\/><button type="submit" class="icon-button icon-button-danger" aria-label="Cancel the request"/);
-  assert.match(page, /<a class="icon-button" href="\/hr\/team\/1\/view\/" aria-label="Show Ann Alfa"/);
+  const [, menu = ''] = page.split('<div class="ui-row-actions">');
+  assert.match(menu, /href="\/hr\/team\/1\/view\/"[^]*?Show Ann Alfa[^]*?<form[^>]*action="\/hr\/leave\/1\/cancel\/"[^]*?name="csrfmiddlewaretoken" value="test-token"\/><input type="hidden" name="next" value="\/hr\/leave\/"\/><button [^>]*data-danger=""[^>]*type="submit"[^]*?Cancel the request/, 'every action in words, what voids last');
+  assert.doesNotMatch(menu, /icon-button/, 'no row of bare icons');
   assert.match(page, /<nav class="pager list-pager" aria-label="Pages"><span>51–100 of 120<\/span>/);
   assert.match(page, /href="\?q=Alfa&amp;page=3"/);
   assert.match(page, /role="status"[^>]*>.*Two people have no department\./);
   assert.doesNotMatch(page, /style=/);
-  const empty = html(<ListPage {...LIST_PROPS} table={{ ...LIST_PROPS.table, rows: [] }} />);
+  const empty = html(<ListPage {...LIST_PROPS} toolbar={{ ...LIST_PROPS.toolbar, count: null }} table={{ ...LIST_PROPS.table, rows: [] }} />);
   assert.match(empty, /<div class="ui-empty"><p class="ui-empty-title">No employees match “Zed”<\/p><p class="ui-empty-text">Try another search\.<\/p><a class="ui-btn" href="\/hr\/team\/">Show all employees<\/a><\/div>/);
   assert.doesNotMatch(empty, /ui-table|list-pager|Showing 2 of 3/, 'no table, pager or line over an empty list');
 });
@@ -302,14 +313,39 @@ test('a list cell with pips draws them before its text; a check filter is a tick
   const { LIST_PROPS } = await import('../../test/pages/list-props.js');
   const rows = [{ key: '1', cells: { name: { text: 'TT-01', strong: true },
     today: { text: '0.40 kg left', pips: { states: ['done' as const, '' as const], label: '1 meal done, 2 planned' } } }, actions: [] }];
-  const toolbar = { ...LIST_PROPS.toolbar, filters: [{ kind: 'check' as const, name: 'voided', label: 'Show voided', value: '1', options: [] }] };
+  const toolbar = { ...LIST_PROPS.toolbar, filters: [{ kind: 'check' as const, name: 'voided', label: 'Show voided', value: '1', options: [], often: true }] };
   const page = html(<ListPage {...LIST_PROPS} toolbar={toolbar} table={{ ...LIST_PROPS.table, rows,
     columns: [{ key: 'name', label: 'Unit' }, { key: 'today', label: 'Today' }] }} />);
   const big = html(<ListPage {...LIST_PROPS} table={{ ...LIST_PROPS.table, columns: [{ key: 'next', label: 'Next meal' }],
     rows: [{ key: '1', cells: { next: { text: '0.40 kg', figure: true, sub: ['TF-3, 3 mm'] } }, actions: [] }] }} />);
   assert.match(big, /<span><span class="ui-readout">0\.40 kg<\/span><\/span><span class="ui-cell-sub"><span class="ui-whole">TF-3<\/span>, <span class="ui-whole">3 mm<\/span><\/span>/);
   assert.match(page, /<td><span class="ui-pips" role="img" aria-label="1 meal done, 2 planned">[^]*?<\/span><span><span class="ui-whole">0\.40 kg<\/span> left<\/span><\/td>/);
-  assert.match(page, /<label class="ui-check"><input type="checkbox" name="voided" checked="" value="1"\/> Show voided<\/label>/);
+  assert.match(page, /<label class="ui-check"[^>]*><input type="checkbox" name="voided" checked="" value="1"\/> Show voided<\/label>/);
+});
+
+test('a row\'s fold-out holds what its cells keep for it, each under its column\'s name; what must be seen stands in the row', async () => {
+  const { ListPage } = await import('./index.js');
+  const { LIST_PROPS } = await import('../../test/pages/list-props.js');
+  const columns = [{ key: 'name', label: 'Unit' }, { key: 'water', label: 'Water', wide: 'long' as const, sort: { href: '?sort=-water', direction: 'ascending' as const } },
+    { key: 'plan', label: 'Plan', folded: true }];
+  const rows = [{ key: '1', later: ['water'], status: 'critical' as const, cells: {
+    name: { text: 'TT-01', strong: true, chips: [{ kind: 'critical' as const, text: 'Critical' }], keep: 1, sub: ['Hall A', 'Site North'] },
+    water: { text: 'A question whose start stands…', whole: 'A question whose start stands here and whose end is in the fold-out', alert: { kind: 'warning' as const, text: 'Old' } },
+    plan: { text: 'TF-3', href: '/plan/', sub: ['3 mm'], gauge: null },
+  }, actions: [] }, { key: '2', cells: { name: { text: 'TT-02' }, plan: { text: '–' } }, actions: [] }];
+  const table = { ...LIST_PROPS.table, columns, rows, openLabel: 'Details', moreLabel: 'More' };
+  const page = html(<ListPage {...LIST_PROPS} table={table} />);
+  const [row = '', fold = ''] = page.slice(page.indexOf('<tbody')).split('class="ui-row-fold"');
+  assert.match(row, /<span class="ui-cell-sub"><span class="ui-whole">Hall A|Hall A/);
+  assert.doesNotMatch(row, /Site North|end is in the fold-out|TF-3/, 'what the row keeps for the fold-out does not stand in it');
+  assert.match(row, /Critical[^]*Old/);
+  assert.match(row, /<button[^>]*aria-expanded="false"[^>]*>/);
+  assert.match(fold, /Unit[^]*Site North[^]*Water[^]*A question whose start stands here and whose end is in the fold-out[^]*Plan[^]*<a href="\/plan\/">TF-3<\/a>[^]*3 mm/);
+  assert.match(page, /<th[^>]*data-wide="long"[^>]*aria-sort="ascending"|<th[^>]*aria-sort="ascending"[^>]*data-wide="long"/);
+  assert.match(page, /<a class="ui-sort"[^>]*href="\?sort=-water"/);
+  assert.equal(page.split('aria-expanded="false"').length - 1, 1, 'a row with nothing more to say has no arrow');
+  assert.doesNotMatch(page, /<th[^>]*>(?:<[^>]*>)*Plan/, 'a folded column has no head');
+  assert.equal(page.match(/Critical/g)?.length, 1, 'the row says its status once');
 });
 
 test('a list cell with a gauge draws its text and sub-lines, then the gauge under them', async () => {
@@ -404,7 +440,7 @@ test('a list cell may be a closed disclosure; a labelled action shows its word b
   assert.match(page, /<details class="ui-cell-details"><summary>\{&quot;ts&quot;:17954…<\/summary><span class="ui-cell-sub">\{&quot;ts&quot;:1795440480000\}<\/span><span class="ui-cell-sub">7b227473<\/span><span class="ui-cell-sub">21 bytes<\/span><\/details>/);
   assert.doesNotMatch(page, /<details[^>]* open/, 'closed');
   assert.match(page, /<button type="submit" class="ui-btn"><svg[^]*?<\/svg>Resolve<\/button>/);
-  assert.match(page, /<a class="icon-button" href="\/x\/" aria-label="Edit x"/, 'an unlabelled action is the icon button as before');
+  assert.match(page, /Resolve<\/button><\/form>[^]*ui-menu[^]*?href="\/x\/"[^]*?Edit x/, 'an unlabelled action stands in the menu, in words');
 });
 
 test('a timeline: a lane per place, each span placed in % and said in words, the lane a named picture, no style', async () => {
@@ -531,7 +567,7 @@ test('a list page as cards: a card per row of one grid, its title and chip, its 
   assert.match(cards[0] ?? '', /<dt>Type<\/dt><dd><span>Sea<\/span><\/dd><\/div><div><dt>Contact<\/dt><dd><span>a@example\.com<\/span><\/dd>/);
   assert.doesNotMatch(cards[1] ?? '', /<dt>Contact<\/dt>/, 'a fact with nothing to say is left out');
   assert.doesNotMatch(cards[0] ?? '', /<dt>Created<\/dt>|<dt>Status<\/dt>/, 'the chip and the foot are not facts');
-  assert.match(cards[0] ?? '', /<div class="ui-list-card-foot"><span><span>Created 14\.03\.2026<\/span><\/span><span class="ui-list-card-actions"><a class="icon-button" href="\/sites\/1\/edit\/" aria-label="Edit Site 1"/);
+  assert.match(cards[0] ?? '', /<div class="ui-list-card-foot"><span><span>Created 14\.03\.2026<\/span><\/span><span class="ui-list-card-actions">[^]*?<a class="ui-menu-item" href="\/sites\/1\/edit\/">[^]*?<span>Edit Site 1<\/span>/);
   assert.doesNotMatch(page, /style=/);
 });
 

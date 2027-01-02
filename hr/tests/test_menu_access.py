@@ -78,7 +78,7 @@ class MenuAgreesWithAccessTests(PeopleTestCase):
             refused = navigation.refused(self.worker, address)
             if refused:
                 self.assertEqual(status, 403, address)
-            if ':production_' in name and 'overview' not in name:     # Team overview is for leads, on both mounts
+            if ':production_' in name and 'overview' not in name:     # Planned hours is for leads, on both mounts
                 self.assertFalse(refused, address)
             checked.append((name, refused))
         self.assertIn(('hr:leaverequest_detail', True), checked)
@@ -89,11 +89,11 @@ class MenuAgreesWithAccessTests(PeopleTestCase):
 
     def test_the_role_matrix_says_where_a_line_is_shown_only_to_some(self):
         """The role matrix names, under an area, the menu lines a person is not offered whatever the role (show_when):
-        the Company HR pages for a person whose HR is all in Production, Team overview for one who leads nobody."""
+        the Company HR pages for a person whose HR is all in Production, Production planned hours for one who leads nobody."""
         self.client.force_login(self.admin)
         page = self.client.get(reverse('core:group_edit', args=[Group.objects.get(name='Production worker').pk]))
-        self.assertContains(page, 'Company · HR · Shift schedule: not for a person whose HR is all in Production')
-        self.assertContains(page, 'Production · Team · Team overview: only for a person who leads production people')
+        self.assertContains(page, 'Company · HR · Office shift schedule: not for a person whose HR is all in Production')
+        self.assertContains(page, 'Production · Team · Production planned hours: only for a person who leads production people')
 
     def test_a_production_worker_is_refused_team_overview_like_its_menu_line(self):
         self.client.force_login(self.worker)

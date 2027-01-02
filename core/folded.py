@@ -46,9 +46,46 @@ def filters(each, address):
     if not each:
         return None
     said = in_force(each)
-    return {'label': _('Filters (%(count)s)') % {'count': len(said)} if said else _('Filters'),
+    return {'label': _named(len(said)),
             'open': any(address.get(name) for name, _words in said), 'said': _words(said),
             'covered': _words(in_force(each, whole=True))}
+
+
+def _named(count):
+    return _('Filters (%(count)s)') % {'count': count} if count else _('Filters')
+
+
+def often(each):
+    """The filters `each` with `often` said of every one: whether it stands in the toolbar's one line beside the search, or behind
+    "Filters". A list names its two or three (core.listprops `choice`, `often`); one that names none has all of them there when they are
+    two at most, else its first two choices, which a list gives in the order of their use."""
+    if not any(one.get('often') for one in each):
+        first = each if len(each) <= 2 else [one for one in each if one['kind'] == 'select' and one.get('often') is not False][:2]
+        each = [{**one, 'often': one in first and one.get('often') is not False} for one in each]
+    return [{**one, 'often': bool(one.get('often'))} for one in each]
+
+
+def toolbar(each, address, search=None):
+    """What a toolbar says of its filters `each` (`often`) and its `search` ({name, value, label}): the name of the button the filters
+    stand behind on a phone (`label`, with the number in force), and of the one the less used stand behind on a desk (`rest`, None without
+    any); what is in force as `chips`, each with the address that takes it off (None for what the page sets by itself: a period), and
+    the address without any of it (`clear`); and what the list covers, for paper. None for a list with nothing to filter."""
+    if not each and not search:
+        return None
+
+    def without(*names):
+        left = address.copy()
+        for name in (*names, 'page', 'ui'):
+            left.pop(name, None)
+        return f'?{left.urlencode()}'
+    said, rest = in_force(each), [one for one in each if not one['often']]
+    chips = [{'label': words, 'href': without(name) if address.get(name) else None} for name, words in said]
+    if search and search['value']:
+        chips.insert(0, {'label': f"{_('Search')}: {search['value']}", 'href': without(search['name'])})
+    taken = [name for name, _words in said] + ([search['name']] if search else [])
+    return {'label': _named(len(said)) if each else None, 'rest': _named(len(in_force(rest))) if rest else None, 'chips': chips,
+            'clear': {'href': without(*taken), 'label': _('Clear')} if any(chip['href'] for chip in chips) else None,
+            'takeOff': _('Take off'), 'covered': _words(in_force(each, whole=True))}
 
 
 def intro(text):
@@ -64,7 +101,7 @@ class _Controls(HTMLParser):
 
     def __init__(self, html):
         super().__init__(convert_charrefs=True)
-        self.found, self.named, self.ids = [], {}, {}
+        self.found, self.named, self.ids, self.search = [], {}, {}, None
         self.label = self.select = self.links = self.option = None
         self.feed(html)
         self.close()
@@ -105,6 +142,8 @@ class _Controls(HTMLParser):
             self.select['options'].append(self.option)
             if 'selected' in said:
                 self.select['value'] = said.get('value')
+        elif tag == 'input' and said.get('type') == 'search':
+            self.search = {'name': said.get('name') or '', 'value': said.get('value') or ''}
         elif tag == 'input' and said.get('type', 'text') not in self.NOT_FILTERS:
             if said.get('type') == 'checkbox':
                 self.add('check', said, '1' if 'checked' in said else '')
@@ -143,3 +182,8 @@ class _Controls(HTMLParser):
 def read(html):
     """The filters of a form the server drew."""
     return _Controls(html).found
+
+
+def read_search(html):
+    """The search of a form the server drew: {name, value}, None without one."""
+    return _Controls(html).search

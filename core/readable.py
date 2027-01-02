@@ -6,7 +6,7 @@ list of a record's fields: a field a form gets is on the read page the same day.
 What a page never shows here: a field the log keeps private (Resource.private_fields: a person's own words) says
 "Private text" when it is filled, unless the tab says that who may read the record may read it (Resource.read_private:
 the phone of a site's contact); a password box, a hidden field and a page's own question are left out. An empty value is
-said as "–", never left out: what nobody filled in is seen too. Records of a confidential cell are kept out where every
+said as "–", and left out only when the person asks for it (`empties`): what nobody filled in is seen too. Records of a confidential cell are kept out where every
 page keeps them out, by the managers the form and the row lists read through (core.sealing).
 
 A tab whose field has no value to say in one line (a card template's layout) words it itself (Resource.read_words), and
@@ -216,6 +216,17 @@ def _tabs(form):
     if hasattr(form, 'tab_list'):
         return form.tab_list()
     return [{'key': 'form', 'label': '', 'fieldsets': [{'label': '', 'fields': form.visible_fields()}]}]
+
+
+# A record with fewer empty fields is read whole: nothing is offered to leave them out.
+FEW_EMPTY = 4
+
+
+def empties(found):
+    """How many fields of a read page's parts are empty, 0 for a few: the page then offers to leave them out (its own press,
+    crud/record.html: nothing is left out unasked)."""
+    count = sum(fact['value']['empty'] for each in found for block in each['blocks'] for fact in block.get('facts') or ())
+    return count if count >= FEW_EMPTY else 0
 
 
 def parts(resource, request, obj, only=None):

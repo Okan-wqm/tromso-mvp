@@ -1,4 +1,4 @@
-"""Temperature profiles and where they apply (Operations › Feeding › Temperature profiles and Profile assignments; owner
+"""Temperature profiles and where they apply (Setup › Feeding rules › Water temperature profiles and Temperature profile assignments; owner
 decisions 15–17 of 2026-11-26).
 
 A profile is reference data for one species, like a feeding protocol: the water temperature the fish are expected to

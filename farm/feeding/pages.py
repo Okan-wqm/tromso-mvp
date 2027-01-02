@@ -50,15 +50,15 @@ def _next_meal(line):
         return L.cell(str(words.CLEANER_FISH_NO_FEEDING_TABLE_OF_THEIR))
     if line['why']:
         chips = [L.chip('hold', str(words.FASTING))] if line['fasting'] else ()
-        return L.cell(str(line['why']), chips=chips, sub=[str(line['feed_until'])] if line['feed_until'] else ())
+        return L.cell(str(line['why']), chips=chips, sub=[str(line['feed_until'])] if line['feed_until'] else (), keep=1)
     if share.next_meal_kg is not None:
         band = basis.band
         sub = [feed_said(band.feed)] if band else []
         if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
-            sub = [*sub, str(line['feed_until'])]
+            sub = [str(line['feed_until']), *sub]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
         alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
-        return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
+        return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, keep=len(sub), alert=alert)
     if share.ration_kg is not None:            # nothing left of the day's ration (ShareDay.left_kg, 8-G4)
         return L.cell(str(words.RATION_GIVEN))
     return L.cell(str(words.NO_DATA))
@@ -104,21 +104,22 @@ def _batch(line):
     share = line['share']
     said = measured_said(share)                 # 7-G3: a stocking's mean weight is said with its day, "as stocked"
     chips = [L.chip('neutral', str(words.CLEANER_FISH))] if line['cleaner'] else []
-    days = line['estimate_days']
+    days, why = line['estimate_days'], ''            # what to do, in the chip; why, in the row's fold-out
     if line['drift'] == 'now':
-        chips.append(L.chip('critical', _('Weigh now: the estimate is not reliable') if days is None else ngettext('Weigh now: the estimate is %(days)s day old',
-                                                 'Weigh now: the estimate is %(days)s days old', days) % {'days': days}))
+        chips.append(L.chip('critical', _('Weigh now')))
+        why = _('Weigh now: the estimate is not reliable') if days is None else ngettext(
+            'Weigh now: the estimate is %(days)s day old', 'Weigh now: the estimate is %(days)s days old', days) % {'days': days}
     elif line['drift'] == 'soon':
-        chips.append(L.chip('warning', _('Weigh soon') if days is None else ngettext('Weigh soon: %(days)s day since the last measured weight',
-                                                'Weigh soon: %(days)s days since the last measured weight', days)
-                            % {'days': days}))
+        chips.append(L.chip('warning', _('Weigh soon')))
+        why = '' if days is None else ngettext('Weigh soon: %(days)s day since the last measured weight',
+                                              'Weigh soon: %(days)s days since the last measured weight', days) % {'days': days}
     if share.blind_days:
         chips.append(L.chip('warning', share.blind_said))
     if share.outside_days:                      # fed outside the table, counted at its nearest column (8-G1)
         chips.append(L.chip('warning', share.estimate_outside_said))
     return L.cell(line['batch'].code, sub=[_('%(fish)s fish · %(biomass)s est.') % {
         'fish': fish(share.fish), 'biomass': kilos(share.biomass_kg)},
-        L.named(str(words.AVG_WEIGHT), grams(share.end_g)), said], chips=chips)
+        why, L.named(str(words.AVG_WEIGHT), grams(share.end_g)), said], keep=1, chips=chips)
 
 
 def _water(row):
@@ -152,8 +153,10 @@ def _protocol(line, unit):
         # the temperature the ration is read at and its source; a stand-in as a warning (REVIEW-4 P4-1)
         if not line['why']:
             sub.append(str(basis.temperature_said))
-        note = basis.stand_in_note
-        return L.cell(basis.protocol.name, sub=sub, alert=L.chip('warning', note) if note else None)
+        # a stand-in: a warning under the next meal (`_next_meal`), the whole of it here
+        if basis.stand_in_note:
+            sub.append(str(basis.stand_in_note))
+        return L.cell(basis.protocol.name, sub=sub)
     if basis.cleaner_fish:
         return L.cell('–')
     return L.cell(str(words.NO_DATA))
@@ -165,9 +168,9 @@ def meal_board_props(request, context):
     params, choices = context['params'], context['choices']
     columns = [L.column('unit', str(words.UNIT)), L.column('next', str(words.NEXT_MEAL), help=words.NEXT_MEAL_HELP),
                L.column('today', str(words.TODAY), help=words.LEFT_TODAY_HELP),
-               L.column('ration', str(words.RATION), numeric=True, help=words.RATION_HELP),
-               L.column('batch', str(words.BATCH), help=words.ESTIMATE_HELP), L.column('water', str(words.WATER)),
-               L.column('protocol', str(words.PROTOCOL), help=words.RATION_TEMPERATURE_HELP)]
+               L.column('ration', str(words.RATION), numeric=True, folded=True, help=words.RATION_HELP),
+               L.column('batch', str(words.BATCH), wide='long', help=words.ESTIMATE_HELP), L.column('water', str(words.WATER), wide=False),
+               L.column('protocol', str(words.PROTOCOL), folded=True, help=words.RATION_TEMPERATURE_HELP)]
     rows = []
     for row in context['rows']:
         unit, day = row['unit'], row['day']
@@ -178,14 +181,13 @@ def meal_board_props(request, context):
             actions.append(L.link(row['water_url'], str(words.RECORD_WATER_SAMPLE), 'droplet'))
         chips, sub = mix_chips(row['mixes'])
         chips_more, sub_more = placement_chips(row['placements'])
-        # when its fish were last fed and a ration read at a stand-in temperature: said under the unit's name, seen on a phone
-        # too, where the table is scrolled to the side (REVIEW-5 P5-4; A4)
+        # when its fish were last fed: with the unit's place, in the row's fold-out (a stand-in temperature stands under the next
+        # meal it was read for, on a phone's card too: REVIEW-5 P5-4)
         fed = L.named(str(words.FED_TODAY), feed_kg(day.fed_kg) if day else feed_kg(0),
                       ngettext('%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}
                       if day and day.feedings else '')
         unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more,
-                           sub=[*sub, *sub_more, _department(unit), fed, row['last_fed']],
-                           alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
+                           sub=[_department(unit), *sub, *sub_more, fed, row['last_fed']])
         for at, line in enumerate(row['lines']):
             first = at == 0
             status = 'critical' if line['drift'] == 'now' else (
@@ -246,7 +248,7 @@ def records_props(request, context):
     columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('batches', str(words.BATCHES_FED)),
                L.column('feed', str(words.FEED)), L.column('given', str(words.FEED_GIVEN), numeric=True),
                L.column('meals', str(words.MEALS), numeric=True), L.column('feeder', str(words.FEEDER)),
-               L.column('by', str(words.RECORDED_BY)), L.column('notes', str(words.NOTES))]
+               L.column('by', str(words.RECORDED_BY)), L.column('notes', str(words.NOTES), folded=True)]
     from core.templatetags.dates import site_clock
     rows = []
     for row in context['rows']:
@@ -296,8 +298,9 @@ def records_props(request, context):
     foot = [L.foot(context['file_holds'], (files['csv'], _('Download the feedings (CSV)')),
                    (files['excel'], str(words.FOR_EXCEL)))] if rows else ()
     return L.page_props(request, label=context['title'], tabs=_views(context), columns=columns, rows=rows, foot=foot,
-                        filters=filters, add=_record_link(context), lines=[
-                            f"{context['count_line']} · {tonnes(context['kilos'])}"],
+                        filters=filters, add=_record_link(context), sorting=context['sorting'],
+                        count=(context['page'].paginator.count, context['there_are'],
+                               f"{context['count_line']} · {tonnes(context['kilos'])}"),
                         empty=empty, page=context['page'], pager_query=context['pager_query'])
 
 

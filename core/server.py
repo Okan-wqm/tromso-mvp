@@ -78,7 +78,7 @@ CHECKS = {
         'The device’s clock is most likely wrong.')),
     'kept loss': Check('sensors', gettext_lazy('Completeness of the sensor messages'), gettext_lazy(
         'Sensor messages were lost before they were stored, and nobody has said yet that they looked at it (Sensors › '
-        'Overview), or this could not be read.')),
+        'Sensors overview), or this could not be read.')),
     'kept waiting': Check('sensors', gettext_lazy('Storing of the sensor messages'), gettext_lazy(
         'Sensor messages wait to be stored, or it is not known whether any do. The server must not be restarted until this is '
         'in order.')),

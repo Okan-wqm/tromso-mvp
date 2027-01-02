@@ -26,7 +26,8 @@ class Drawn(HTMLParser):
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.controls, self.stack, self.texts = [], [], {'label': [], 'legend': [], 'help': [], 'error': []}
+        self.controls, self.stack = [], []
+        self.texts = {'label': [], 'legend': [], 'help': [], 'error': [], 'unit': [], 'mark': []}
         self.select = None
         self.option = None
         self.group = ''                 # the <optgroup> an option is under: its heading
@@ -38,6 +39,8 @@ class Drawn(HTMLParser):
                 return 'error'
             if 'help' in classes.split():
                 return 'help'
+            if classes in ('ui-unit-label', 'ui-field-mark'):
+                return {'ui-unit-label': 'unit', 'ui-field-mark': 'mark'}[classes]
             if tag in ('label', 'legend') and 'sr-only' not in classes:
                 return tag
         return None
@@ -243,7 +246,10 @@ class FormPayloadTests(TestCase):
         if field['help'] or field.get('noneYet'):
             words = field['help'] and (field['help'].get('text') or ''.join(each.get('text') or each.get('label')
                                                                             for each in field['help']['segments']))
-            self.assertEqual(' '.join(f"{words or ''} {field.get('noneYet', '')}".split()), old.said('help'), bound.html_name)
+            self.assertEqual(' '.join(f"{words or ''} {field.get('more', '')} {field.get('noneYet', '')}".split()), old.said('help'), bound.html_name)
+        # how it asks (core/asking.py): the unit in its box, and that it may stay empty
+        self.assertEqual(field.get('unit', ''), old.said('unit'), bound.html_name)
+        self.assertEqual(bool(field.get('optional')), old.said('mark') == 'optional', bound.html_name)
         # one <li> per error, no space between them in the old markup: compared without whitespace
         self.assertEqual(''.join(''.join(field['errors']).split()), ''.join(old.said('error').split()), bound.html_name)
 

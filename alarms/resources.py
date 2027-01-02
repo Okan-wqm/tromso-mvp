@@ -92,7 +92,7 @@ class SeverityPolicyResource(Resource):
     url_prefix = 'alarms/severity-rules'
     actions = ('change',)
     list_template = 'alarms/severitypolicy_list.html'
-    # the classic list's {% alarm_watch %}, unusual values and the skew note, drawn by the server (review 1, R1-2)
+    # the classic list's unusual values and the skew note, drawn by the server (review 1, R1-2)
     list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/severitypolicy_list.html).
     search_placeholder = _('Search')
@@ -151,7 +151,7 @@ class ParameterDeadbandResource(Resource):
     name, plural = _('alarm deadband'), _('alarm deadbands')
     url_prefix = 'alarms/deadbands'
     list_template = 'alarms/parameterdeadband_list.html'
-    # the classic list's {% alarm_watch %} and unusual deadbands, drawn by the server (review 1, R1-2)
+    # the classic list's unusual deadbands, drawn by the server (review 1, R1-2)
     list_above_next = 'alarms/_rules_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/parameterdeadband_list.html).
     search_placeholder = _('Search')

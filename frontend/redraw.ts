@@ -18,6 +18,7 @@
 // Every word is the server's: the texts stand on the page's dialog element (templates/app_base.html), in both looks.
 import { pressing, watchHand } from './hand.js';
 import { heldLinks } from './link-list.js';
+import { picking } from './pick.js';
 import { type Answer, type Ended, type Note, send } from './save.js';
 
 /** The marker of a draft (core.crud.DRAFT): the name of the hidden value, and of a button that asks for one (Add factor). */
@@ -106,7 +107,7 @@ class Sent {
 
   constructor(form: HTMLFormElement) {
     this.entries = controlsOf(form).map((control) => {
-      const row = placeOf(control.name) ? control.closest('tr') : null;
+      const row = placeOf(control.name) ? control.closest('tr, .ui-form-card') : null;
       return { control, name: control.name, words: asked(control), row: row ? said(row) : '', sent: held(control) };
     });
   }
@@ -242,7 +243,7 @@ function watch(): void {
 
 /** Whether the form can be drawn now: no press, no open list of choices, nothing being composed. */
 function free(form: HTMLFormElement): boolean {
-  if (pressing() || hand.form || hand.composing) return false;
+  if (pressing() || hand.form || hand.composing || picking()) return false;
   const at = document.activeElement;
   if (!(at instanceof HTMLSelectElement) || at.form !== form) return true;
   try {

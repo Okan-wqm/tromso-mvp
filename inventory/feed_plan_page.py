@@ -112,8 +112,8 @@ def columns(need):
     return [
         L.column('feed', _('Feed')),
         L.column('on_hand', _('On hand'), numeric=True, help=_('In the store now. Lots past their expiry date are counted, and named.')),
-        L.column('today', _('Need today'), numeric=True, help=_('What is left of today’s ration: the ration less the feed recorded today.')),
-        L.column('need', _('Need ahead'), numeric=True, help=_(
+        L.column('today', _('Need today'), numeric=True, phone=False, help=_('What is left of today’s ration: the ration less the feed recorded today.')),
+        L.column('need', _('Need ahead'), numeric=True, phone=False, help=_(
             'Every batch’s ration, day by day, of the feed its protocol gives at the weight planned for that day. A fasting day needs none, '
             'and expected deaths make the need smaller.')),
         L.column('runs_out', _('Runs out on'), help=_('The day what is on hand at the end of today no longer covers the need.')),
@@ -150,7 +150,7 @@ def order_by_cell(line, user):
         return L.cell(_day(line.order_by) if line.order_by else DASH,
                       sub=[_('Delivery time: %(days)s, %(source)s') % {'days': days, 'source': lead.source_label}])
     edit = line.to_order.why == feed_plan.NO_DELIVERY_TIME and user.has_perm(EDIT_FEED) and not line.feed.is_deleted
-    return L.cell(_('Set the delivery time') if edit else DASH, sub=[_('Delivery time: not set')],
+    return L.cell(_('Set the delivery time') if edit else DASH, sub=[_('Delivery time: not set')], keep=int(not edit),
                   href=reverse('farm:feed_edit', args=[line.feed.pk]) if edit else None)
 
 
@@ -406,7 +406,7 @@ def eaters_section(request, line):
         columns += [L.column('fish', _('Fish'), numeric=True), L.column('weight', _('Average now'), numeric=True),
                     L.column('target', _('Target'))]
     columns += [L.column('until', _('Counted to')), L.column('eats', _('Eats it')),
-                L.column('kg', _('Need of it'), numeric=True)]
+                L.column('kg', _('Need of it'), numeric=True, phone=True)]
     return L.section('eaters', _('Batches in units that eat it'), columns, rows,
                      lines=[] if rows else [_('No batch here eats it in the days planned.')])
 

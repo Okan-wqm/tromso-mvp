@@ -37,7 +37,7 @@
 //                              without any (data-stale-text, data-unread-text), stale.ts does: "Not updated since". A
 //                              `poll:gone` event (detail.status) bubbles from the element when it is gone.
 //   data-poll-state="loading"  set by the SERVER on an element whose content is only a placeholder (a page drawn
-//                              before its data: the shell of Operations › Monitoring). It is asked for at once, not
+//                              before its data: the shell of Operations › Monitoring screen). It is asked for at once, not
 //                              after its interval, and stays loading until its first answer with a body, which sets
 //                              live once it is in place. Before that, a failure (a server error such as a 503, no
 //                              answer, too slow) sets "unread" at once, not after two: there is no last picture to
@@ -162,19 +162,34 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
   const incoming = Array.from(template.content.children) as HTMLElement[];
   if (incoming.some((node) => !node.hasAttribute(key))) return null;
   const done: Merged = { replaced: [], inserted: [], removed: [] };
-  const focused = document.activeElement instanceof HTMLElement && container.contains(document.activeElement)
-    ? document.activeElement.id : '';
+  const active = document.activeElement instanceof HTMLElement && container.contains(document.activeElement) ? document.activeElement : null;
+  const focused = active?.id ?? '';
+  // without an id of its own: its child's key and which of the child's links and buttons it is (the line of state's)
+  const child = focused ? null : active?.closest(`[${key}]`) ?? null;
+  const [id, at] = [child?.getAttribute(key) ?? '', child ? Array.from(child.querySelectorAll(PRESSABLE)).indexOf(active as Element) : -1];
   mergeInto(container, incoming, key, done);
   if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus();
+  else if (id && !active?.isConnected) {
+    const again = Array.from(container.querySelectorAll<HTMLElement>(`[${key}]`)).find((each) => each.getAttribute(key) === id);
+    const links = again ? Array.from(again.querySelectorAll<HTMLElement>(PRESSABLE)) : [];
+    (links[at] ?? links[0] ?? again)?.focus({ preventScroll: true });
+  }
   return done;
 }
+
+const PRESSABLE = 'a[href], button';
 
 /** `merge` of one element's children, and of the rows ([data-poll-rows]) inside a child that stays; `done` is told. */
 function mergeInto(container: Element, incoming: HTMLElement[], key: string, done: Merged): void {
   const current = new Map<string, HTMLElement>();
+  const asked = new Set(incoming.map((node) => node.getAttribute(key)));
   for (const child of Array.from(container.children) as HTMLElement[]) {
     const id = child.getAttribute(key);
-    if (id !== null) current.set(id, child);
+    if (id !== null && asked.has(id)) current.set(id, child);
+    else {                       // first, so what stays is not moved past it: a moved element loses the focus
+      child.remove();
+      done.removed.push(child);
+    }
   }
   const kept = new Set<Element>();
   incoming.forEach((node, index) => {
@@ -209,7 +224,7 @@ function mergeInto(container: Element, incoming: HTMLElement[], key: string, don
 
 /** Where the links and the buttons of `element` stand on the screen, each with its place. */
 const pressable = (element: HTMLElement): [Element, number][] =>
-  Array.from(element.querySelectorAll('a[href], button'), (each) => [each, each.getBoundingClientRect().top]);
+  Array.from(element.querySelectorAll(PRESSABLE), (each) => [each, each.getBoundingClientRect().top]);
 const moved = (before: [Element, number][], after: [Element, number][]): boolean =>
   before.length !== after.length
   || before.some(([each, top], index) => after[index]?.[0] !== each || Math.abs(after[index][1] - top) > 1);

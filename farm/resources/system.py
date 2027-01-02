@@ -120,10 +120,10 @@ class SystemResource(Resource):
             done = []
             if user.has_perm('farm.view_samplingpoint'):
                 done.append(L.link(f"{reverse('farm:samplingpoint_list')}?{urlencode({'system': system.pk})}",
-                                   _('Sampling points of %(name)s') % {'name': system.name}, 'droplet'))
+                                   _('Sampling points of %(name)s') % {'name': system.name}, 'droplet', word=_('Sampling points')))
             if user.has_perm('farm.view_watermeasurement'):
                 done.append(L.link(reverse('farm:system_water', args=[system.pk]),
-                                   _('Water of %(name)s') % {'name': system.name}, 'chart-line'))
+                                   _('Water of %(name)s') % {'name': system.name}, 'chart-line', word=_('Water')))
             return done + L.edit_delete(view, context, system, system.name)
 
         notices = []

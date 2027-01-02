@@ -1,0 +1,13 @@
+{% load i18n %}{% comment %} The toolbar of a list the server draws, one line (`{% list_bar %}`, core/templatetags/folded.py): the same markup as the
+   islands' (frontend/islands/ui/ListPage.tsx, ListToolbar; static/css/ds.css, ui-list-bar). The button is a <details> that holds nothing: the
+   style sheet hides what follows it while it is closed, so it needs no script. {% endcomment %}<div class="ui-toolbar ui-list-bar">
+  {{ beside }}{{ form }}{{ lead }}{% for box in first %}{{ box }}{% endfor %}
+    <button type="submit" class="ui-btn ui-filters-enter">{% trans "Apply" %}</button>{% if fold.label or sort %}
+    <details class="ui-filters-button"{% if not fold.rest %} data-phone{% endif %}><summary class="ui-btn">{% if fold.rest %}<span class="ui-filters-rest">{{ fold.rest }}</span>{% endif %}<span class="ui-filters-all">{% if fold.label %}{{ fold.label }}{% else %}{{ sort.label }}{% endif %}</span>{% include "icons/_icon.html" with name="chevron-down" %}</summary></details>
+    <div class="ui-filters-more">{% for box in rest %}{{ box }}{% endfor %}{% if sort %}
+      <label class="ui-sort-choice"><span>{{ sort.label }}</span><select name="{{ sort.name }}">{% for option in sort.options %}<option value="{{ option.value }}"{% if option.value == sort.value %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></label>{% endif %}<button type="submit" class="ui-btn">{% trans "Apply" %}</button></div>{% endif %}
+  </form>{% if count %}
+  <p class="ui-list-count"{% if count.left %} data-left{% endif %}>{{ count.text }}</p>{% endif %}
+</div>{% if fold.chips %}
+<ul class="ui-in-force">{% for chip in fold.chips %}<li>{% if chip.href %}<a href="{{ chip.href }}" title="{{ fold.takeOff }}"><span class="sr-only">{{ fold.takeOff }}: </span>{{ chip.label }}{% include "icons/_icon.html" with name="x" %}</a>{% else %}<span>{{ chip.label }}</span>{% endif %}</li>{% endfor %}{% if fold.clear %}<li><a class="ui-in-force-clear" href="{{ fold.clear.href }}">{{ fold.clear.label }}</a></li>{% endif %}</ul>{% endif %}{% if fold.covered %}
+<p class="ui-filters-covered">{{ fold.covered }}</p>{% endif %}

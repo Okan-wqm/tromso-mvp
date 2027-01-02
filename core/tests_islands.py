@@ -43,15 +43,15 @@ class IslandTagTests(SimpleTestCase):
 
     def test_what_is_said_when_it_is_not_drawn_stands_beside_it_with_what_can_still_be_done(self):
         """R11: a list whose script did not come said "Loading…" for ever. The words are the server's, so they need no script
-        (frontend/test/said.browser.test.ts sees them shown); a list's Add and its file are still a press away."""
-        add = {'href': '/new/?a=1&b=2', 'label': 'Add <unit>'}
-        foot = [{'text': 'Every row:', 'links': [{'href': '/units.csv', 'label': 'Download (CSV)'}]}]
-        html = render('{% island "units" props %}', {'props': {'toolbar': {'add': add}, 'foot': foot}})
+        (frontend/test/said.browser.test.ts sees them shown); its file is still a press away, and what the page's head offers is
+        drawn by the server anyway."""
+        foot = [{'text': 'Every row:', 'links': [{'href': '/units.csv?a=1&b=2', 'label': 'Download <all>'}]}]
+        html = render('{% island "units" props %}', {'props': {'toolbar': None, 'foot': foot}})
         root, lost = html.index('data-island="units"'), html.index('class="ui-empty ui-lost" role="alert"')
         self.assertRegex(html[root:lost], r'^[^>]*></div><div $')                    # right beside it: static/css/ds.css shows it
         said = html[lost:html.index('<script')]
         self.assertEqual(re.findall(r'href="([^"]*)"[^>]*>([^<]*)<', said),
-                         [('', 'Try again'), ('/new/?a=1&amp;b=2', 'Add &lt;unit&gt;'), ('/units.csv', 'Download (CSV)')])
+                         [('', 'Try again'), ('/units.csv?a=1&amp;b=2', 'Download &lt;all&gt;')])
         for words in ('This is taking long', 'This part of the page could not be shown', 'tell an administrator'):
             self.assertIn(words, said)
         bare = render('{% island "units" props %}', {'props': {'toolbar': None}})

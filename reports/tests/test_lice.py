@@ -5,6 +5,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from unittest import mock
 
+from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import translation
 
@@ -18,6 +19,7 @@ from farm.water import services as water_services
 
 from .. import compute, exports
 from ..compute import lice
+from ..compute.common import text, whole
 from ..models import Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer
 from ..periods import WEEK, Period
 from .helpers import ReportTestCase, day
@@ -32,6 +34,14 @@ AMOUNT_WARNING = ('The amount of a medicinal treatment is the amount used of the
 
 def temperature(value):
     return mock.patch.object(lice, 'sea_temperature', return_value=value)
+
+
+class HalfUpTests(SimpleTestCase):
+    """The reports round half up, as the pages do: on figures half to even would round down (8.75 is 8.8 either way)."""
+
+    def test_a_half_goes_up_whatever_figure_stands_before_it(self):
+        self.assertEqual([text(Decimal(each), 1) for each in ('8.65', '8.75', '0.05', '-8.65')], ['8.7', '8.8', '0.1', '-8.7'])
+        self.assertEqual([whole(Decimal(each)) for each in ('2.5', '3.5', '612.5')], [3, 4, 613])
 
 
 class LiceTestCase(ReportTestCase):

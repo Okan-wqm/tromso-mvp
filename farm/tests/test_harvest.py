@@ -376,7 +376,7 @@ class HarvestRecordTests(HarvestTestCase):
     def test_the_dialog_says_round_weight_and_the_drawer_shows_the_book_and_the_difference(self):
         url = reverse('farm:stock_harvest', args=[self.t1.pk])
         form = self.client.get(url)
-        self.assertContains(form, 'Round weight (kg)')
+        self.assertContains(form, 'Round weight<span class="sr-only"> (kg)</span>')
         self.assertEqual(list(form.context['form'].fields['facility'].queryset), [self.facility])
         self.assertContains(form, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(),
@@ -517,7 +517,7 @@ class HarvestedPageTests(HarvestTestCase):
         self.assertEqual(response.context['count_line'], '2 harvests')
 
     def test_the_page_speaks_each_language(self):
-        for language, words in {'tr': ('Hasat edilenler', 'Canlı ağırlık'), 'nb': ('Høstet', 'Rund vekt')}.items():
+        for language, words in {'tr': ('Hasatlar', 'Canlı ağırlık'), 'nb': ('Høstinger', 'Rund vekt')}.items():
             Profile.objects.update_or_create(user=self.user, defaults={'language': language})
             response = self.client.get(self.url)
             for word in words:

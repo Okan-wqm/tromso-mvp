@@ -142,8 +142,8 @@ class ReadPagesNextTests(FrozenClock, LookPages, TestCase):
                          {drawing(kind) for kind in ReportKind})
 
     def test_a_tab_read_page_offers_its_edit_and_delete_in_the_head_as_pages(self):
-        """crud/detail.html in the new look: All …, Delete and Edit in the page's head, each its own page, never the
-        classic dialog; the classic page keeps them under its parts, in the dialog."""
+        """crud/detail.html in the new look: Delete and Edit in the page's head, each its own page, never the classic
+        dialog, and the trail over it leads back to the list; the classic page keeps them under its parts, in the dialog."""
         address, _query = self.addresses()['document']
         old, new = self.look_pages(address)
         head = new[new.index('class="page-head'):new.index('</div>', new.index('ui-head-actions'))]

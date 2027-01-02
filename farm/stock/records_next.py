@@ -60,5 +60,6 @@ def records_props(request, context):
                    (context['files']['excel'], words.FOR_EXCEL))] if context['rows'] else ()
     return L.page_props(request, label=context['title'], columns=columns, rows=[_row(row) for row in context['rows']],
                         tabs=L.tabs(_('Fish'), [(href, label, None, current) for href, label, current in context['tabs']]),
-                        filters=filters, foot=foot, lines=[context['count_line']], empty=empty, page=context['page'],
+                        filters=filters, foot=foot, sorting=context['sorting'],
+                        count=(context['page'].paginator.count, context['there_are'], context['count_line']), empty=empty, page=context['page'],
                         pager_query=context['pager_query'])

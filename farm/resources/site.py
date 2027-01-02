@@ -52,7 +52,7 @@ class SiteResource(Resource):
         """The sites, each with what it holds against its permitted biomass (LAW-8): `held` (farm/stock/permitted.py; None when
         the person may not read the fish of all its units) and `held_known`, whether there is anything to say; and what the
         ledger says of its fallow (`fallow_said`, '' on land; LAW-10, farm/stock/at_sea.py) to who may read the stock; and
-        whether its withdrawal sign must stand (`sign_said`; LAW-12, farm/health/sign.py) to who may read the treatments, and
+        whether its withdrawal sign must stand (`sign_up`, `sign_said`; LAW-12, farm/health/sign.py) to who may read the treatments, and
         its health controls of the year (`controls_said`; LAW-16, farm/health/controls.py) to who may read the health events."""
         sites = list(objects)
         held = permitted.held_now(sites, request.user)
@@ -61,6 +61,7 @@ class SiteResource(Resource):
         visits = controls.of_sites(sites) if request.user.has_perm('farm.view_healthevent') else {}
         for site in sites:
             site.sign_said = signs[site.pk].said() if site.pk in signs else ''
+            site.sign_up = site.pk in signs and signs[site.pk].down is None
             site.controls_said = visits[site.pk].said() if site.pk in visits else ''
             site.held, site.held_known = held.get(site.pk), site.pk in held
             fallow = fallows.get(site.pk)
@@ -110,8 +111,10 @@ class SiteResource(Resource):
                 'location': L.cell(location(site)),
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),
                 'biomass': biomass(site),
-                'fallow': L.cell(site.fallow_said or None), 'sign': L.cell(site.sign_said or None),
-                'controls': L.cell(site.controls_said or None),
+                # a duty said in a sentence is read whole: the sign that must stand in its tone, wherever the card is read
+                'fallow': L.cell(site.fallow_said or None, cut=False),
+                'sign': L.cell(alert=L.chip('hold', site.sign_said)) if site.sign_up else L.cell(site.sign_said or None, cut=False),
+                'controls': L.cell(site.controls_said or None, cut=False),
                 'contact': L.cell(site.contact_email or None),
                 'created': L.cell(_('Created %(date)s') % {
                     'date': formats.date_format(site_clock(site.created_at, site), 'DATE_FORMAT')}),

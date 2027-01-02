@@ -345,7 +345,6 @@ NOTICES = {
     'inventory/storage_page.py': {"'undelivered'": 'storage', "'uncovered'": 'storage', "'expired-fed'": 'storage', "'stranded'": 'storage'},
     'reports/resources.py': {"'changed'": 'reports', "'duties'": 'reports', "'not-set-up'": 'reports'},
     'sensors/lists.py': {"'uncovered'": 'sensors'},
-    'sensors/pages.py': {"'not-sent'": 'alarms'},
     'tasks/resources.py': {"'unplanned'": 'tasks'},
 }
 

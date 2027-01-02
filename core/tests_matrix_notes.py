@@ -1,6 +1,6 @@
 """What an area's Read also reaches is said where a platform admin grants it (owner decision F-168 / F-173, 2026-11-10):
 the experiment and report pages show farm figures to a person without Read on the farm areas (a trial's own tanks, a
-regulatory filing), on purpose, so the role matrix says it under those two areas, in every language. Alarm rules says
+regulatory filing), on purpose, so the role matrix says it under those two areas, in every language. Sensor alarm rules says
 what its Delete also does (owner decision of 2026-11-20): it switches off the default "No fresh value" rule of a water
 quantity, which is never deleted. Both kinds of department say what naming a manager takes (hr.scope.names_managers;
 hr.tests.test_who_names_managers holds the words). Attendance says whose names Names on site shows, and without it."""
@@ -18,7 +18,7 @@ SAID = {
         'Experiments': ('Read also shows the farm figures of an experiment’s own tanks (batches, fish, biomass, survival, '
                         'feed conversion) to a person without Read on the farm areas they come from.'),
         'Regulatory reports': 'Read also shows and exports the farm figures a report is computed from (stock and biomass, feed given, slaughter and harvest plans, smolt, cleaner fish, sea-lice counts and treatments with their medicines, health events with diagnosis and deaths, escapes, sea temperature) to a person without Read on the farm areas they come from, also of the tanks in a confidential experiment.',
-        'Alarm rules': ('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, '
+        'Sensor alarm rules': ('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, '
                         'logged as critical): a probe of that quantity that stops sending then raises no alarm of its own '
                         '(for the dissolved oxygen of a unit with fish, the alarm system’s critical alarm still says it, '
                         'as it does when only a warning or delayed rule covers the probe). A default rule is never deleted.'),
@@ -27,7 +27,7 @@ SAID = {
         'Forsøk': ('Les viser også driftstallene for forsøkets egne kar (fiskegrupper, fisk, biomasse, overlevelse, '
                    'fôrfaktor) til en person uten Les på driftsområdene de kommer fra.'),
         'Lovpålagte rapporter': 'Les viser og eksporterer også driftstallene en rapport beregnes fra (beholdning og biomasse, utfôring, slakt og slakteplaner, smolt, rensefisk, lusetellinger og behandlinger med legemidlene, helsehendelser med diagnose og dødelighet, rømminger, sjøtemperatur) til en person uten Les på driftsområdene de kommer fra, også for karene i et konfidensielt forsøk.',
-        'Alarmregler': ('Slett slår også av standardregelen «Ingen fersk verdi» for en vannparameter (med en begrunnelse, '
+        'Alarmregler for sensorer': ('Slett slår også av standardregelen «Ingen fersk verdi» for en vannparameter (med en begrunnelse, '
                         'logget som kritisk): en sonde for den parameteren som slutter å sende, gir da ingen egen alarm '
                         '(for løst oksygen i en enhet med fisk sier alarmsystemets kritiske alarm det likevel, også når '
                         'bare en varsel- eller forsinket regel dekker sonden). En standardregel slettes aldri.'),
@@ -36,7 +36,7 @@ SAID = {
         'Deneyler': ('Görüntüle, bir deneyin kendi tanklarının çiftlik rakamlarını da (partiler, balık, biyokütle, hayatta '
                      'kalma, yem dönüşümü) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir.'),
         'Yasal raporlar': 'Görüntüle, bir raporun hesaplandığı çiftlik rakamlarını da (stok ve biyokütle, verilen yem, kesim ve hasat planları, smolt, temizleyici balık, deniz biti sayımları ve ilaçlarıyla tedaviler, tanı ve ölümleriyle sağlık olayları, kaçışlar, deniz suyu sıcaklığı) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir ve dışa aktarır; gizli bir deneydeki tanklar da buna dahildir.',
-        'Alarm kuralları': ('Sil yetkisi bir su parametresinin varsayılan “Güncel değer yok” kuralını da kapatır '
+        'Sensör alarm kuralları': ('Sil yetkisi bir su parametresinin varsayılan “Güncel değer yok” kuralını da kapatır '
                             '(gerekçeyle, kritik olarak günlüğe yazılır): o parametrenin veri göndermeyi bırakan bir '
                             'sondası artık kendi alarmını vermez (balık bulunan bir birimin çözünmüş oksijeni için alarm '
                             'sisteminin kritik alarmı bunu yine de bildirir; sondayı yalnızca bir uyarı ya da gecikmeli '
@@ -67,7 +67,7 @@ class AreaNoteTests(TestCase):
 
     def test_only_those_areas_carry_such_a_note(self):
         noted = {str(area.label) for area in access.areas() if area.note}
-        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Alarm rules', 'Production departments', 'Departments',
+        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Sensor alarm rules', 'Production departments', 'Departments',
                                  'Attendance'})
         notes = self.notes('en')
         self.assertEqual(notes['Sites'], '')

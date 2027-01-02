@@ -5,19 +5,12 @@
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
-{% block head_actions %}<div class="ui-head-actions">
-    <a class="ui-btn" href="{% querystring format='csv' page=None %}">{% include "icons/_icon.html" with name="download" %}{% trans "Export CSV" %}</a>
-    <a class="ui-btn" href="{% querystring format='excel' page=None %}">{% include "icons/_icon.html" with name="download" %}{% trans "For Excel" %}</a>
-</div>{% endblock %}
 {% block content %}
-<div class="ui-toolbar">
-  <form method="get" role="search" aria-label="{% trans 'Search by name or number' %}">
-    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>{% folded_filters %}
-    <label>{% trans "From" %} {% day_input "from" first %}</label>
-    <label>{% trans "To" %} {% day_input "to" last %}</label>
-    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>{% endfolded_filters %}
-  </form>
-</div>
+{% list_bar %}<form method="get" class="ui-list-filters" role="search" aria-label="{% trans 'Search by name or number' %}">
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>
+    <label><span>{% trans "From" %}</span>{% day_input "from" first %}</label>
+    <label><span>{% trans "To" %}</span>{% day_input "to" last %}</label>
+  </form>{% endlist_bar %}
 {% trans "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it began. A stretch still open or with a forgotten clock-out is not in the hours: it is marked, so the sum is incomplete." as worked %}
 {% notices notices_over %}
 {% if hours.rows %}

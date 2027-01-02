@@ -83,7 +83,7 @@ class PendingBadgeTests(ImpactTestCase):
     def test_the_badge_is_beside_production_leave_requests(self):
         self.client.force_login(self.lead)
         badges = labels_with_badges(self.client.get(reverse('hr:production_today')))
-        self.assertEqual(badges['Leave requests'].text, '1')
+        self.assertEqual(badges['Production leave requests'].text, '1')
         office_person = employee('E-71', 'Office')
         place(office_person, self.finance)
         self.assertEqual(read.pending_leave_badge(self.hr).count, 0)                   # hr has no Edit on leave

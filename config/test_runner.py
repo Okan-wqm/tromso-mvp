@@ -62,6 +62,23 @@ def fresh_rights():
     m2m_changed.connect(_drop_rights_read, dispatch_uid='fresh-rights')
 
 
+def nothing_kept():
+    """Every test starts with an empty cache. The database is as it was after each test and the cache of a worker was not: the
+    attention is kept 15 seconds (alarms.read.snapshot, one copy for everyone who reads the same), so a page could say the
+    counts of the test before, and say others once that copy ran out, in the middle of a test that compares two pages
+    (CI run 53203356880, farm.tests.test_company_overview). Wraps what calls a test's `setUp`, once a process."""
+    from django.core.cache import cache
+    original = unittest.TestCase._callSetUp
+    if getattr(original, 'nothing_kept', False):
+        return
+
+    def call(test):
+        cache.clear()
+        original(test)
+    call.nothing_kept = True
+    unittest.TestCase._callSetUp = call
+
+
 def strict_warnings_in_worker(*args):
     """A parallel worker started by spawn or forkserver gets the filters too (a forked one inherits them), and the run's
     clock when the run was given one (core.testing.run_clock, or midnight_between's midnight inside every test: a forked
@@ -69,6 +86,7 @@ def strict_warnings_in_worker(*args):
     strict_warnings()
     sealing.enter_process_system('tests')
     fresh_rights()
+    nothing_kept()
     if (os.environ.get('TEST_CLOCK') or os.environ.get('TEST_MIDNIGHT')) \
             and not isinstance(timezone.now, mock.NonCallableMock):
         run_clock()
@@ -232,6 +250,7 @@ class FastPasswordRunner(DiscoverRunner):
         strict_warnings()
         sealing.enter_process_system('tests')
         fresh_rights()
+        nothing_kept()
         # TEST_CLOCK: the whole run's clock starts at that moment (core.testing.run_clock; README, Tests).
         self._clock = run_clock()
         # TEST_MIDNIGHT: a midnight inside every test, between its set-up and its body (core.testing.midnight_between).

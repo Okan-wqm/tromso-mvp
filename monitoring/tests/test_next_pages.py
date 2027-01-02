@@ -1,4 +1,4 @@
-"""Operations › Monitoring in the new look (`?ui=next`), on THE test world (core/test_world.py: `world` and
+"""Operations › Monitoring screen in the new look (`?ui=next`), on THE test world (core/test_world.py: `world` and
 `monitoring_world`, a unit in every state a card can be in) with the clock at its MOMENT, through the real views:
 
 - the cards SAY in the new look what they say in the classic look, card for card and state for state (the golden

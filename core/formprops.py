@@ -13,7 +13,7 @@ from django.utils import formats, timezone
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
 
-from .formpayload import UnknownWidget, form_payload, delete_payload, kind_of
+from .formpayload import UnknownWidget, arrange, delete_payload, form_payload, kind_of, wrong
 from .text import capfirst
 
 
@@ -28,6 +28,9 @@ def by(name):
     before, _sep, after = _('by <strong>%(name)s</strong>').partition('<strong>%(name)s</strong>')
     return {'before': strip_tags(before).strip(), 'name': name, 'after': strip_tags(after).strip()}
 
+
+# The name of the save that goes on with the next one (`again`).
+AGAIN = '_again'
 
 # The widget kinds frontend/islands/pages/RecordForm.tsx draws.
 DRAWN = {'hidden', 'unshown', 'text', 'email', 'url', 'number', 'password', 'textarea', 'day', 'moment', 'time',
@@ -72,10 +75,43 @@ def drafted(request, form):
 
 
 def record_form_props(request, form, *, action, name, obj, list_url, delete_url, history, history_url, open_tab='',
-                      panels=(), question=None, after=()):
+                      panels=(), question=None, after=(), again=None):
     """Everything the record-form island draws: the form, its submit and cancel, the question a refused save asks
     (core.formpanels.question), the panels the tab's own template adds (core.formpanels), what it says after the fields
-    (`after`, said only then), the History tab, the delete link."""
+    (`after`, said only then), the History tab, the delete link, and the save that goes on with the next one (`again`). A new
+    record's tabs follow one another on one page (`flow`), so what must be answered is never on a tab nobody opened."""
+    props = _form_props(request, form, action=action, name=name, obj=obj, list_url=list_url, delete_url=delete_url, history=history,
+                        history_url=history_url, open_tab=open_tab, panels=panels, question=question, after=after)
+    if again:
+        props['again'] = again
+    return _asked(props, flow=obj is None and len(props['form']['tabs']) > 1 and all(panel['tab'] for panel in props['panels']))
+
+
+def _asked(props, flow=False):
+    """The props with their form as it asks (core.formpayload.arrange: what is rare folded, what is optional said once) and,
+    over a refused one, how many things are to be put right and where (core.formpayload.wrong)."""
+    form = props['form']
+    arrange(form['tabs'], flow)
+    if flow:
+        props['flow'] = True
+    fields = [(field, '') for tab in form['tabs'] for fieldset in tab['fieldsets'] for field in fieldset['fields']]
+    grid = props.get('grid')
+    for number, row in enumerate(grid['rows'] if grid else (), 1):
+        fields += [(field, row['head'] or _('Row %(number)s') % {'number': number}) for cell in row['cells'] for field in cell]
+    fields += [(field, '') for field in props.get('last') or ()]
+    found = wrong(fields, len(form['errors']) + sum(len(row['errors']) for row in (grid['rows'] if grid else ())))
+    if found:
+        props['wrong'] = found
+    return props
+
+
+def again(label, value='1'):
+    """The second save of a form that is one of a round: it saves and goes on to the next (`_again`; its value says which)."""
+    return {'name': AGAIN, 'value': str(value), 'label': str(label)}
+
+
+def _form_props(request, form, *, action, name, obj, list_url, delete_url, history, history_url, open_tab='', panels=(),
+                question=None, after=()):
     from django.middleware.csrf import get_token
 
     return {
@@ -84,6 +120,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'submit': (_('Save %(name)s') % {'name': name}) if obj is not None else (_('Create %(name)s') % {'name': name}),
         'cancel': {'href': list_url, 'label': _('Cancel')},
         'optional': _('optional'),
+        'about': _('More about this'),          # the press that shows the rest of a field's long help
         'tabsLabel': _('%(kind)s form sections') % {'kind': capfirst(str(name))},
         'hasErrors': _('(has errors)'),
         'openTab': open_tab or None,     # the tab of the field whose change asked for a draft refresh, or of a refused list
@@ -117,21 +154,21 @@ def confirm_delete_props(request, obj, plan, *, name, action, cancel, losing=())
 
 
 def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=None, leave_out=(), question=None,
-                 danger=False, grid=None, last=(), cancel_label=None, submit_disabled=False, after=()):
+                 danger=False, grid=None, last=(), cancel_label=None, submit_disabled=False, after=(), again=None):
     """The record-form island's props of a dialog that is not a tab's form (a feeding, a treatment, a void: the classic
     dialog opened as a page in the new look): the form as core.formpayload gives it, posted to `action`, `submit` its
     button's word (the dialog's heading: Record feeding, Void), `cancel` the way back, `intro` the blocks the dialog says
     before its fields (core.formpanels.blocks_of over the classic partial), the withdrawal guard's `question`, `danger`
-    for a submit that undoes (Void). `fieldsets`: (legend, [field names]) as the classic template groups them, the fields
-    no group names last; `leave_out`: the fields the classic dialog does not show now (a box not asked for yet), never
+    for a submit that undoes (Void). `fieldsets`: its groups (core.crud.Fieldset) in the order they are
+    asked, the fields no group names last; `leave_out`: the fields the classic dialog does not show now (a box not asked for yet), never
     sent; `grid`: the dialog's rows posted with its form (core.formpanels.grid: a transfer's units); `last`: the fields
     drawn after the rows, next to the submit (the boxes that go on past a check's warnings, as the classic dialog's);
     `cancel_label`: the way back's word where the classic dialog says another than Cancel (a task's Back);
     `submit_disabled`: the submit switched off, as the classic dialog's (Start while the design has errors); `after`: the
     blocks after the fields and rows, before the submit (what the fields will do: Move device's landing), in a polite
-    live region a draft's answer fills."""
-    props = record_form_props(request, form, action=action, name='', obj=None, list_url=cancel, delete_url='',
-                              history=(), history_url='', question=question)
+    live region a draft's answer fills; `again`: the save that goes on with the next one (`again()`)."""
+    props = _form_props(request, form, action=action, name='', obj=None, list_url=cancel, delete_url='', history=(),
+                        history_url='', question=question)
     gone, ending = set(leave_out), []
     for tab in props['form']['tabs']:
         for fieldset in tab['fieldsets']:
@@ -140,8 +177,8 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
         fields = [field for fieldset in tab['fieldsets'] for field in fieldset['fields'] if field['name'] not in gone]
         if fieldsets:
             by_name = {field['name']: field for field in fields}
-            grouped = [{'label': str(legend), 'help': None, 'fields': [by_name.pop(name) for name in names if name in by_name]}
-                       for legend, names in fieldsets]
+            grouped = [{'label': str(group.label), 'help': None, **({'rare': True} if group.rare else {}),
+                        'fields': [by_name.pop(name) for name in group.names if name in by_name]} for group in fieldsets]
             left = [field for field in fields if field['name'] in by_name]
             tab['fieldsets'] = [each for each in grouped if each['fields']] + (
                 [{'label': '', 'help': None, 'fields': left}] if left else [])
@@ -152,5 +189,5 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
         props['cancel']['label'] = str(cancel_label)
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
                  grid=grid, last=ending, after=[block for block in after if block],
-                 **({'submitDisabled': True} if submit_disabled else {}))
-    return props
+                 **({'submitDisabled': True} if submit_disabled else {}), **({'again': again} if again else {}))
+    return _asked(props)

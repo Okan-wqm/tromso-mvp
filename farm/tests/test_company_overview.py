@@ -172,15 +172,6 @@ class CompanyOverviewTests(CompanyFixture):
                          {'kind': 'critical', 'text': ' · '.join(attention_said(flagged, alarms=False))})
         self.assertEqual(_site_water({'water': fine, 'attention': Attention(blind=2)}, moment)['kind'], 'warning')
 
-    def test_the_not_sent_line_is_the_classic_pages_test_without_a_place_that_is_not_here(self):
-        from unittest import mock
-        with mock.patch('alarms.read.connected', return_value={'push': False}):
-            safety = overview_props(self.admin)['alarms']['safety']
-        self.assertIn('Nothing is sent yet', safety)
-        self.assertNotIn('below', safety)
-        with mock.patch('alarms.read.connected', return_value={'push': True}):
-            self.assertIsNone(overview_props(self.admin)['alarms']['safety'])
-
     def test_the_open_alarms_by_severity_hold_while_there_are_two_severities(self):
         """_alarm_counts says warnings as "alarms - critical": true only while an alarm is critical or a warning."""
         self.assertEqual({value for value, _label in Severity.choices}, {'critical', 'warning'})
@@ -262,7 +253,7 @@ class CompanyOverviewPageTests(CompanyFixture):
                 said += [row['alarms'][key] for row in board['sites']['rows'] for key in ('figure', 'sub')]
                 said += [item['text'] for item in board['upcoming']['items']] + [board['upcoming']['notSetUp']]
                 said += [row[key] for row in board['feed']['rows'] for key in ('item', 'site', 'onHand', 'cover', 'note')]
-                said += [entry['record'] for entry in board['activity']['entries']] + [board['alarms']['safety']]
+                said += [entry['record'] for entry in board['activity']['entries']]
                 self.assertGreater(len(said), 40)
                 self.assertEqual([each for each in said if each and re.sub(r'\s+', ' ', each) not in words], [])
 

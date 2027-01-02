@@ -1002,7 +1002,7 @@ class PageTests(WaterTestCase):
         self.assertEqual(rows(), ['T-01', 'T-09', 'R1'])
         self.assertEqual(rows(production_department=other.pk), ['T-09'])
         self.assertEqual(rows(system=self.ras.pk), ['T-01', 'R1'])
-        self.assertEqual(self.client.get(reverse('farm:water_round')).context['rows'], [])
+        self.assertEqual(self.client.get(reverse('farm:water_round'), {'site': ''}).context['rows'], [])
 
     def test_void_through_its_dialog(self):
         sample = self.sample(ph='4')
@@ -1019,7 +1019,7 @@ class PageTests(WaterTestCase):
     def test_every_dialog_opens_as_a_page_too_and_the_menu_marks_water_chemistry(self):
         sample = self.sample(ph='7')
         for url in (reverse('farm:water_record'), f'{reverse("farm:water_record")}?system={self.ras.pk}',
-                    reverse('farm:water_round'), reverse('farm:water_void', args=[sample.pk]), self.url):
+                    f'{reverse("farm:water_round")}?site={self.bergen.pk}', reverse('farm:water_void', args=[sample.pk]), self.url):
             response = self.client.get(url)
             self.assertContains(response, 'id="rail"', msg_prefix=url)
             self.assertContains(response, f'href="{self.url}" title="Water chemistry" aria-current="page"',

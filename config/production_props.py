@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _, ngettext
 from core.dates import company_zone
 from core import listprops as L
 from core.formprops import when
+from core.navigation import name_of
 from core.templatetags.dates import company_clock
 from core.text import capfirst
 from farm.stock.units_next import VALUE_CHIP, was_said
@@ -87,7 +88,7 @@ def value(reading, judged):
     sub = [reading.measured or '', getattr(reading, 'last_own_said', '') if reading.last_own else '',
            f"{said['origin']} · {said['age']}"]
     if reading.old_alert:
-        sub.insert(0, was_said(reading))
+        sub.insert(0, ' · '.join(was_said(reading)))
     return {'label': str(reading.parameter.short), 'figure': '?' if reading.value is None else str(reading_figure(reading)),
             'kind': VALUE_CHIP.get(judged) or VALUE_CHIP.get(reading.status) or 'neutral',
             'sub': [str(each) for each in sub if each]}
@@ -249,7 +250,7 @@ def _team(context):
     if team['unplanned']:
         line += f" · {_('Here, not planned')}: {team['unplanned']}"
     return {'title': _('Production team today'), 'stack': context['team_stack']['props'], 'line': line,
-            'link': {'href': team['url'], 'label': _('Today & attendance')}}
+            'link': {'href': team['url'], 'label': name_of(team['url'])}}
 
 
 def production_props(context):

@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from alarms import read as alarms_read
 from core import ui
+from core.navigation import name_of
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import read as health_read
@@ -122,7 +123,7 @@ def _calibrations(user):
     text = _('%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed.') % {
         'probes': _named(names, len(probes))}
     return [Ask('calibration', 'calibration', 'clock', _('To calibrate'), title, text,
-                f"{reverse('sensors:channel_list')}?calibration=due", _('Channels'), title)]
+                f"{reverse('sensors:channel_list')}?calibration=due", _('Sensor channels'), title)]
 
 
 def shifts(user):
@@ -136,7 +137,7 @@ def shifts(user):
     for index, shift in enumerate(alarms_read.empty_shifts_for(user)):
         chip = _('Nobody on shift for alarms') if shift.cannot or shift.empty else _('No shift plan yet for alarms')
         rows.append(Ask('shift', f'shift-{index}', 'alert', chip, shift.where, ' '.join(shift.said), url,
-                        _('Alarm recipients') if recipients else _('Shift schedule'), chip))
+                        name_of(url), chip))
     return rows
 
 

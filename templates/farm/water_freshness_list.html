@@ -1,6 +1,6 @@
 {% extends "crud/list.html" %}
 {% load i18n %}
-{% comment %} Setup › Reference data › Water freshness (farm.resources.WaterFreshnessResource): per water parameter, how long a
+{% comment %} Setup › Reference data › Water value age limits (farm.resources.WaterFreshnessResource): per water parameter, how long a
    value says something about the water now, how often it is sampled and how far from the last one a value is asked about. The user's reference data, never the code's (alarm plan §7c). {% endcomment %}
 {% block search_placeholder %}{% trans "Search" %}{% endblock %}
 {% block empty_text %}{% trans "One row per water parameter is made by the platform; it is changed, never added or deleted." %}{% endblock %}

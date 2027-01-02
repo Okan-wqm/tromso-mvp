@@ -337,7 +337,7 @@ class PlatformSettingsMiddleware:
 
 class MenuAccessMiddleware:
     """One rule for the menu and the address bar: a page whose menu line is left out for the person (`Entry.show_when`,
-    e.g. Team overview for someone who leads nobody) is refused at its address too, with the 403 page."""
+    e.g. Planned hours for someone who leads nobody) is refused at its address too, with the 403 page."""
 
     def __init__(self, get_response):
         self.get_response = get_response

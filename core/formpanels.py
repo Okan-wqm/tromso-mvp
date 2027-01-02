@@ -146,8 +146,9 @@ def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, la
     Add band, and nothing happened). `label_of(bound)` words a field's label for a screen
     reader where its template does (SFR at 8 °C). `caption`: the legend in sight above the rows (a dialog's lines, as the
     classic dialog's legend), else the list's name for a screen reader. Over four columns the rows are cards on a phone
-    (RowGrid, ds.css table[data-cards]); `labelled`: cards at every width, each field under its name."""
-    from .formpayload import field_payload
+    (RowGrid, ds.css table[data-cards]); `labelled`: each row a group of its own, its fields drawn as the form's own, named by
+    its number, the ones its form calls rare (core/asking.py) folded last in it."""
+    from .formpayload import field_payload, folded
 
     def field(bound):
         found = field_payload(bound)
@@ -158,16 +159,17 @@ def grid(formset, columns, cells, *, legend, empty_text, add=None, head=None, la
         return found
 
     def row_of(row):
+        drawn = [[field(bound) for bound in cell] for cell in cells(row)]
         return {'head': str(head(row)) if head else None,
                 'hidden': [{'name': bound.html_name, 'value': _shown(bound)} for bound in row.hidden_fields()],
-                'errors': [str(error) for error in row.non_field_errors()],
-                'cells': [[field(bound) for bound in cell] for cell in cells(row)]}
+                'errors': [str(error) for error in row.non_field_errors()], 'cells': drawn,
+                **folded([each for cell in drawn for each in cell], labelled)}
     return {'kind': 'grid', 'prefix': formset.prefix, 'legend': said(legend), 'columns': [said(each) for each in columns],
             'management': [{'name': bound.html_name, 'value': _shown(bound)} for bound in formset.management_form],
             'errors': [str(error) for error in formset.non_form_errors()], 'rows': [row_of(row) for row in formset.forms],
             'empty': row_of(formset.empty_form) if add is not None else None,
             'add': None if add is None else said(add), 'emptyText': said(empty_text),
-            **({'caption': True} if caption else {}), **({'labelled': True} if labelled else {})}
+            **({'caption': True} if caption else {}), **({'labelled': True, 'rowName': _('Row %(number)s')} if labelled else {})}
 
 
 def question(change):

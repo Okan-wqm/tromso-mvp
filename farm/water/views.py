@@ -30,8 +30,8 @@ from django.utils import formats, timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 
-from core import already, navigation, readable, ui
-from core.crud import done, render_page
+from core import already, dialogs, navigation, readable, ui
+from core.crud import DRAFT, done, render_page
 from core.dates import on_clock, on_clock_or_earlier, read_day, read_moment
 from core.durations import window_said
 from core.query import paged
@@ -39,7 +39,7 @@ from core.widgets import EXAMPLE
 
 from ..forms.water import (CalculatorForm, RoundForm, RoundRowForm, RoundScopeForm, SampleVoidForm, WaterSampleForm,
                            find_owner, find_point, point_order)
-from .. import rounds
+from .. import onward, rounds
 from ..models import Equipment, SamplingPoint, Site, System, Tank, WaterMeasurement
 from ..models.site import zone_of
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, local_time, owner_key, owner_type_of, site_of
@@ -205,7 +205,7 @@ def _waiting(request, site, sites):
     """The places that wait for a sample today (farm/water/due.py), a row each with its way into the sample form and back here."""
     found = due.waiting([site] if site else sites)
     rows = [{'owner': place.owner, 'point': place.point, 'loop': isinstance(place.owner, System),
-             'waits': words.waits_for(place), 'history_url': history_url(place.point or place.owner),
+             'waits': words.waits_for(place), 'asked': ', '.join(str(wait.parameter.short) for wait in place.waits), 'history_url': history_url(place.point or place.owner),
              'record_url': _dialog_url('farm:water_record', request, place.point)
              if place.point is not None and request.user.has_perm(RECORD) else ''} for place in found.places]
     return {'rows': rows, 'sampled_every': words.sampled_every(due.intervals()), 'sensors_failed': found.sensors_failed}
@@ -840,10 +840,14 @@ def record_sample(request):
         point = read.middle_points([place.owner]).get(owner_key(place.owner))
     back = _next(request, history_url(point if replaced is not None else place.target)
                  if replaced is not None or place.owner is not None else page_url())
+    draft = request.POST if request.method == 'POST' and DRAFT in request.POST else None
+    if draft is not None:
+        point = find_point(draft.get('point', '')) or point
     limits = read.limits_now(point) if point is not None else {}
     context = _context(heading=_('Correct the water sample') if replaced is not None and not replaced.is_deleted
-                       else _('Record water sample'), owner=place.owner, point=point, back_url=back, replaced=replaced)
-    if request.method == 'POST':
+                       else _('Record water sample'), owner=place.owner, point=point, back_url=back, replaced=replaced,
+                       onward=onward.offer(place.owner) if isinstance(place.owner, Tank) and replaced is None else None)
+    if request.method == 'POST' and draft is None:
         form = WaterSampleForm(request.POST, owner=place.owner, point=point, limits=limits, replaced=replaced)
         if form.is_valid():
             try:
@@ -858,10 +862,10 @@ def record_sample(request):
                     _('Water sample recorded at %(point)s.') % {'point': sample.point},
                     words.pass_taken(sample.measured_at, zone_of(site_of(sample.point))),
                     stock_views.state_now(request.user, sample.point.unit) if sample.point.unit is not None else ''])))
-                return done(request, back)
-        return _refused(request, 'farm/water_record.html', {**context, 'form': form})
-    form = WaterSampleForm(owner=place.owner, point=point, limits=limits, replaced=replaced)
-    return render_page(request, 'farm/water_record.html', {**context, 'form': form})
+                return onward.answer(request, back, lambda then: f'{reverse("farm:water_record")}?{urlencode({UNIT: then})}')
+        return dialogs.page(request, 'farm/water_record.html', {**context, 'form': form}, refused=True)
+    form = WaterSampleForm(owner=place.owner, point=point, limits=limits, replaced=replaced, draft=draft)
+    return dialogs.page(request, 'farm/water_record.html', {**context, 'form': form})
 
 
 @permission_required(RECORD, raise_exception=True)
@@ -869,6 +873,9 @@ def record_round(request):
     """A round: the middle points of the units and loops of a site, a production department or a system, one row
     each, and the other points of them or of the equipment when asked, at one time and from one source. Empty rows
     are skipped; the rest are recorded together or not at all."""
+    at_own_site = rounds.at_own_site(request)
+    if at_own_site is not None:
+        return at_own_site
     scope = RoundScopeForm(request.GET)
     site, department, system, columns, include = scope.scope()
     points = scope.points(site, department, system, include)
@@ -948,8 +955,8 @@ def void_sample(request, pk):
             else:
                 messages.success(request, _('Water sample of %(point)s voided.') % {'point': sample.point})
                 return done(request, back)
-        return _refused(request, 'farm/water_void.html', {**context, 'form': form})
-    return render_page(request, 'farm/water_void.html', {**context, 'form': SampleVoidForm()})
+        return dialogs.page(request, 'farm/water_void.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/water_void.html', {**context, 'form': SampleVoidForm()})
 
 
 # ---- Production units and the overview ------------------------------------------------------------------

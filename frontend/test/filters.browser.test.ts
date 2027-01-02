@@ -159,7 +159,7 @@ test('from 640 px every box stands where it stood without the buttons', { skip: 
 });
 
 test('the list page island draws the same button', { skip: skipWithout(BROWSERS) }, async () => {
-  const props = { ...LIST_PROPS, toolbar: { ...LIST_PROPS.toolbar, fold: { label: 'Filters (1)', open: false, said: 'Status: Left' } } };
+  const props = { ...LIST_PROPS, toolbar: { ...LIST_PROPS.toolbar, fold: { label: 'Filters (1)', rest: 'Filters', chips: [{ label: 'Status: Left', href: '?' }], clear: null, takeOff: 'Take off', covered: '' } } };
   const server = await serve((theme, language) => islandPage('listpage', props, theme, language, 'Team'));
   const address = server.address();
   const browser = await launch();
@@ -169,13 +169,14 @@ test('the list page island draws the same button', { skip: skipWithout(BROWSERS)
       await tab.goto(`http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/page/industry/en`);
       await tab.waitForSelector('[data-island="listpage"][data-mounted] .ui-toolbar');
       const phone = width < 640;
+      // the list page's own toolbar: on a desk the less used ones are behind the button too (lists.browser.test.ts)
       assert.equal(await visible(tab, '.ui-toolbar select'), !phone, `${width}: the filters`);
-      assert.equal(await visible(tab, '.ui-filters'), phone, `${width}: the button`);
+      assert.equal(await tab.locator('.ui-filters-button summary').innerText(), phone ? 'Filters (1)' : 'Filters', `${width}: the button`);
       assert.ok(await visible(tab, '.ui-toolbar input[type="search"]'), `${width}: the search`);
       if (phone) {
-        assert.deepEqual(await told(tab, '.ui-filters summary'), { name: 'Filters (1)', expanded: false });
-        assert.equal(await tab.locator('.ui-filters-said').textContent(), 'Status: Left');
-        await tab.locator('.ui-filters summary').click();
+        assert.deepEqual(await told(tab, '.ui-filters-button summary'), { name: 'Filters (1)', expanded: false });
+        assert.equal(await tab.locator('.ui-in-force a').textContent(), 'Take off: Status: Left');
+        await tab.locator('.ui-filters-button summary').click();
         assert.ok(await visible(tab, '.ui-toolbar select'), 'opened');
       }
       await tab.close();
@@ -184,7 +185,7 @@ test('the list page island draws the same button', { skip: skipWithout(BROWSERS)
       const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
       const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
       await tab.goto(`${origin}/page/${theme}/en`);
-      await tab.waitForSelector('[data-island="listpage"][data-mounted] .ui-filters-said');
+      await tab.waitForSelector('[data-island="listpage"][data-mounted] .ui-in-force');
       assert.deepEqual(await axe(tab, origin), [], theme);
       await tab.close();
     }

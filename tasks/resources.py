@@ -16,7 +16,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngett
 from core import formpanels, listprops as L, platform, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
-from core.query import named
+from core.query import Sorting, named
 from core.widgets import NONE
 from farm.clocks import clocks
 from farm.models import Tank
@@ -106,6 +106,8 @@ class TaskResource(Resource):
     list_template = 'tasks/task_list.html'
     # The new look: the same context drawn by the server (its views, filters, rows and drawer as the classic page's)
     list_template_next = 'tasks/task_list_next.html'
+    list_sorts = {'title': 'title', 'due': ('due_date', 'due_time'), 'status': 'status'}
+    list_heads = (('title', _('Task')), ('due', _('Due')), ('status', _('Status')))
     form_template = 'tasks/task_form.html'
     icon = 'list-checks'
     row_lists = (TaskChecklist,)
@@ -204,9 +206,11 @@ class TaskResource(Resource):
         params['view'] = chosen if chosen != read.TODAY else ''
         base = reverse(cls.url_name('list'))
 
+        sorted_by = Sorting(request, cls.list_sorts).kept          # a tab, and a task opened beside the list, keep its order
+
         def query(**changes):
             merged = {**params, **changes}
-            return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'task')})
+            return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'task')} | sorted_by)
 
         def address(**changes):
             found = query(**changes)
@@ -239,6 +243,10 @@ class TaskResource(Resource):
         if drawer is not None:
             context.update(drawer_context(request, drawer, address(task=str(drawer.pk)), address(task='')))
         return shown, context
+
+    @classmethod
+    def counted(cls, everything, context):
+        return read.view(everything, context['view']).count()
 
 
 def record_address(user, task, here, recorded):
@@ -343,6 +351,8 @@ class TaskSeriesResource(Resource):
         return [L.choice('state', _('Status'), context['state'], [('', _('Active and paused')), ('active', _('Active')),
                                                                  ('paused', _('Paused'))])]
 
+    list_sorts = {'title': 'title', 'next': 'next_on', 'status': 'is_active'}
+
     @classmethod
     def list_rows(cls, view, objects, context):
         from .templatetags.tasks import out_of_reach, people, place_context, place_label, rule_text
@@ -360,7 +370,7 @@ class TaskSeriesResource(Resource):
             actions = []
             if context.get('can_delete'):
                 actions.append(L.link(view.url('delete', series.pk), gettext('Delete %(name)s') % {'name': series.title},
-                                      'trash', danger=True))
+                                      'trash', danger=True, word=gettext('Delete')))
             # urgent and high as a chip after the title (the classic list marks them in colour), the others a sub-line
             marked = PRIORITY_CHIPS.get(series.priority)
             title = L.title(view, context, series, series.title, sub=[series.get_category_display(), *(

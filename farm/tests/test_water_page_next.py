@@ -189,7 +189,8 @@ class ValueCellTests(SimpleTestCase):
             cell = value_cell(self.reading(status='unevaluated', derived=True, note='Test: past the core’s range'),
                               latest=False, whole=True)
         self.assertEqual(cell['chip'], {'kind': 'warning', 'text': '?'})
-        self.assertEqual(cell['sub'], ['Cannot be evaluated', 'worked out from the sample', 'Test: past the core’s range'])
+        self.assertEqual(cell['sub'], ['Cannot be evaluated', 'Test: past the core’s range', 'worked out from the sample'])
+        self.assertEqual(cell['keep'], 2, 'its words and its reason stand in the row; what it was worked out from, in the fold-out')
 
     def test_a_stale_value_keeps_its_stale_chip_and_a_sample_with_no_value_is_a_dash(self):
         from ..stock.units_next import value_cell

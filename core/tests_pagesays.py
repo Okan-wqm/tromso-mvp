@@ -5,8 +5,10 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from django.utils import translation
+from django.utils.translation import gettext
 
-from .pagesays import clock_held, says, unsaid
+from .pagesays import ANEW, clock_held, says, unsaid
 from .testing import FrozenClock, StartedClock, one_moment
 
 OLD = """<html><body><nav><a href="/menu/">Menu</a></nav>
@@ -57,6 +59,25 @@ class SaysTests(FrozenClock, SimpleTestCase):
         self.assertEqual(unsaid(OLD, payload),
                          [('text', 'On hand now'), ('href', '/storage-locations/1/'), ('text', '0')])
 
+    def test_a_paragraph_said_anew_counts_only_while_the_page_carries_all_that_says_it_now(self):
+        old = ('<main><p>A draft.</p><p>A recurring task plans its tasks up to 14 days ahead; they are on the <a href="/tasks/">Tasks</a> '
+               'page. Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
+               'are.</p></main>')
+        kept = ['A draft.', '/tasks/', 'Tasks']
+        self.assertEqual(unsaid(old, [*kept, 'How far ahead', 'When it is changed or paused']), [])
+        self.assertEqual([value[:25] for _kind, value in unsaid(old, [*kept, 'How far ahead'])],
+                         ['A recurring task plans it', 'page. Changing or pausing'])
+        with translation.override('tr'):
+            said = gettext('The withdrawal is the product’s, as its SPC states it per species, in degree-days, days or both, with your own '
+                           'safety margin on top; nothing is filled in for you. A treatment counts it from its last day, on the water '
+                           'temperature of the fish’s units (Operations › Treatments). Fish of a species with no withdrawal recorded are '
+                           'held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days '
+                           'and 500 degree-days unless changed) after the course’s last day; then they are free.')
+            names = [gettext(each) for each in ANEW['The withdrawal is the product’s, as its SPC']]
+        self.assertFalse(said.startswith('The withdrawal'), 'the catalogue has it in Turkish')
+        self.assertEqual(unsaid(f'<main><p>{said}</p></main>', names), [])
+        self.assertEqual(len(unsaid(f'<main><p>{said}</p></main>', names[1:])), 1)
+
     def test_a_bare_figure_is_never_found_inside_a_longer_text(self):
         old = '<main><p>3</p><p>kg on hand</p></main>'
         self.assertEqual(unsaid(old, {'note': '3 kg on hand, 13 lots'}), [('text', '3')])
@@ -105,6 +126,15 @@ class SaysTests(FrozenClock, SimpleTestCase):
         declared = {'2250': '37 h 30 min', 'Standard week (minutes)': 'Standard week'}
         self.assertEqual(unsaid(old, new, said_as=declared), [])
         self.assertEqual(unsaid(old, {'label': 'Standard week', 'value': '37 h'}, said_as=declared), [('text', '2250')])
+
+
+    def test_a_paragraph_is_carried_when_each_of_its_sentences_is_said_somewhere(self):
+        old = '<main><p>2 units are critical. 1 unit has no open alarm. As it was at 23.11.2026 13:42.</p></main>'
+        new = {'text': '2 units are critical. 1 unit has no open alarm.', 'why': 'As it was at 23.11.2026 13:42.'}
+        self.assertEqual(unsaid(old, new), [])
+        for lost in ('why', 'text'):                        # one sentence lost, or another moment: the whole is not said
+            self.assertEqual(len(unsaid(old, {**new, lost: 'As it was at 23.11.2026 13:41.'})), 1, lost)
+        self.assertEqual(len(unsaid('<main><p>It is late. Act now.</p></main>', {'a': 'It is late.', 'b': 'Act now.'})), 1)
 
 
 class HeldClockTests(SimpleTestCase):

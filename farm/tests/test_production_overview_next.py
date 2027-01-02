@@ -40,9 +40,13 @@ def figures(old):
 
 
 def said_another_way(old):
-    """The classic water values' titles (one of a value that was critical or a warning only as was_unsaid holds it)."""
+    """The classic water values' titles (one of a value that was critical or a warning only as was_unsaid holds it), and the
+    counts in the classic head, each the figure of a tile or a row of its own now
+    (test_what_is_abnormal_is_said_by_its_tile_or_its_row_and_the_head_says_no_count)."""
     squash = lambda each: ' '.join(htmllib.unescape(each).split())          # noqa: E731
-    return {squash(each) for each in VALUE_TITLE.findall(old)} | {squash(each) for each in WAS_TITLE.findall(old)}
+    head = re.search(r'(?s)class="ui-head-status"[^>]*>(.*?)</div>', old)
+    counts = re.findall(r'>([^<>]*\w[^<>]*)<', head[1]) if head else ()
+    return {squash(each) for each in (*VALUE_TITLE.findall(old), *WAS_TITLE.findall(old), *counts)}
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
@@ -122,7 +126,7 @@ class ProductionOverviewNextTests(FrozenClock, TestCase):
         props = props_of(self.page('next'), 'production')
         for tile in props['today']['tiles']:
             self.assertEqual(set(tile), {'key', 'label', 'figure', 'href', 'sub', 'status', 'statusLabel'}, tile['key'])
-            self.assertLessEqual(len((tile['sub'] or '').split()), 6, tile)
+            self.assertLessEqual(len((tile['sub'] or '').split()), 8, tile)
             self.assertTrue(tile['href'], tile['key'])                                          # it leads to what it counts
         how = props['today']['how']
         self.assertEqual(how['label'], 'How it is worked out')

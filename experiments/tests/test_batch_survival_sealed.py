@@ -70,7 +70,7 @@ class SealedBatchSurvivalTests(TestCase):
         with self.settings(ISLANDS_MANIFEST=MANIFEST):
             plan = page(self, self.staff, 'farm:batch_plan', 'next', batch=self.open_batch.pk)
         self.assertIn('Batch survival: not shown, part of the batch is in confidential work.',
-                      props_of(plan, 'list-page')['lines'])
+                      ' '.join(props_of(plan, 'list-page')['lines']))
 
 
 def build_past_cell(cls):

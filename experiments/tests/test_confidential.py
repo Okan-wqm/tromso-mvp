@@ -403,7 +403,7 @@ STOCK_FIGURES = ('inventory:storage',)
 KILOS_ONLY = ('inventory:feed_plan', 'inventory:feed_plan_line')
 KILOS = (re.compile(r'\.cells\.(today|need|stock)\.text$'), re.compile(r'\.series\[\d+\]\.values\[\d+\]$'),
          re.compile(r'\.file\[\d+\]\.(need_kg|projected_stock_kg)$'))
-KILOS_SAID = 'Need to the horizon'                          # the chart's words: [term, text]
+KILOS_SAID = 'Need ahead'                          # the chart's words: [term, text]
 # The amount to order with the work's feed in it (inventory/feed_plan_page.py order_cell, _file_rows): [(where, what it reads)].
 ORDER = ((re.compile(r'\.cells\.order$'), {'text': '\u2013', 'href': None, 'strong': False, 'chip': None, 'chips': [],
                                             'sub': ['No amount: difference from confidential work.']}),

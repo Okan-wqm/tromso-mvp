@@ -78,8 +78,9 @@ class OverduePlansOnTheOverviewTests(Asks, PlanCase):
         [(said, url)] = self.rows(reader, 'plans')
         self.assertTrue(said.startswith('Overdue 7 overdue plans Harvest T-01 '), said)
         self.assertIn('and 2 more. Record what was done from its plan, move the plan to a new day, or cancel it.', said)
+        # the new look says it once, in this row; the classic one again in a chip beside the page's name
+        self.assertIn('7 overdue plans', re.search(r'<div class="ui-head-status">(.*?)</div>', self.page(reader, 'classic'), re.S)[1])
         for look in ('classic', 'next'):
-            self.assertIn('7 overdue plans', re.search(r'<div class="ui-head-status">(.*?)</div>', self.page(reader, look), re.S)[1])
             self.assertEqual(len(self.client.get(f'{url}&ui={look}').context['objects']), 7)
 
     def test_a_person_who_may_not_read_the_plans_is_told_nothing_of_them(self):

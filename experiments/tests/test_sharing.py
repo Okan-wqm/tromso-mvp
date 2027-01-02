@@ -1,6 +1,7 @@
 """The Sharing page: what a refusal of the service says on it, the days of a share on the site's clock, and what the lead is
 told before a share ends."""
 import html
+import re
 from datetime import timedelta
 from unittest import mock
 
@@ -94,7 +95,7 @@ class ShareDaysTests(StartTestCase):
 class SharesEndingTests(StartTestCase):
     """E5: the lead hears of a share's end some days ahead, on the experiment's page and on the list, and nobody else does."""
 
-    SAID = 'Shares that end soon'
+    SAID = re.compile('Shares that end soon|Shares end soon by themselves')      # a plate's head; the list's notice
 
     def setUp(self):
         super().setUp()
@@ -109,7 +110,7 @@ class SharesEndingTests(StartTestCase):
 
     def said(self, client=None):
         with translation.override('en'):
-            return [self.SAID in (client or self.client).get(url).content.decode() for url in self.pages]
+            return [bool(self.SAID.search((client or self.client).get(url).content.decode())) for url in self.pages]
 
     def test_the_lead_reads_who_reads_what_until_when_on_both_pages_in_both_looks(self):
         share = self.share(6)

@@ -64,14 +64,16 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
                 views = [props_of(new, 'list-page')] + [props_of(self.pages('farm:harvests', language, view=view)[1],
                                                                  'list-page') for view in ('batch', 'site')]
                 self.assertTrue(views[0]['table']['rows'])
-                # the abbreviations' titles are lines above the table ("Round weight: The live weight …")
+                # the abbreviations' titles are the columns' own explanations ("Round weight": "The live weight …"), the book's in
+                # its words of today (core.pagesays.ANEW)
                 self.assertEqual(unsaid(old, views, new_html=new), [])
                 keep(f'harvest-harvested-{language}', {'island': 'list-page', 'props': views[0]})
                 if language == 'en':
                     keep('harvest-harvested-batch-en', {'island': 'list-page', 'props': views[1]})
                 titles = {html.unescape(each) for each in ABBR.findall(old)}
                 self.assertEqual(len(titles), 2)
-                self.assertTrue(all(any(title in line for line in views[0]['lines']) for title in titles))
+                explained = {part['text'].rstrip('.') for part in views[0]['how']['parts']}
+                self.assertEqual((len(explained), len(titles & explained)), (2, 1))
 
     def test_the_plan_tabs_say_everything_their_classic_lists_say_in_three_languages(self):
         for key, name in (('plan', 'farm:handlingplanitem_list'), ('targets', 'farm:productionplan_list')):

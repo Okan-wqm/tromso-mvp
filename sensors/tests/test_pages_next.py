@@ -57,12 +57,13 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
     def apart(self, language):
         """What the new page says apart that the classic page says in one run: a payload format's time unit, which the
         classic list writes after its path ("/ts · Milliseconds since 1970") and the new one under it; a live channel's
-        "device · #number", which Live values says as its device's table head and the channel's "#number"."""
+        "device · #number", which Live values says as its device's table head and the channel's "#number"; the column
+        "Broker", which the new page calls the message server (docs/i18n.md)."""
         from django.utils import translation
 
         from sensors.models import Channel, PayloadFormat
         with translation.override(language):
-            return {f'· {each.get_time_unit_display()}' for each in PayloadFormat.objects.exclude(time_path='')} |                 {f'{each.device.code} · #{each.channel_no}' for each in Channel.objects.select_related('device')}
+            return {f'· {each.get_time_unit_display()}' for each in PayloadFormat.objects.exclude(time_path='')} |                 {f'{each.device.code} · #{each.channel_no}' for each in Channel.objects.select_related('device')} | {translation.gettext('Broker')}
 
     def pages(self, route, query, language):
         self.client.cookies['django_language'] = language
@@ -206,7 +207,7 @@ class SensorsPagesNextTests(FrozenClock, TestCase):
         old, new = self.pages('sensors:binding_list', {'place': f'unit:{unit.pk}'}, 'en')
         props = props_of(new, 'list-page')
         self.assertEqual(props['tabs']['tabs'][0]['href'], reverse('sensors:binding_list'))
-        self.assertTrue(props['notices'])
+        self.assertEqual(props['lines'], [f'The sensors at {unit}: those there now first, then those there before.'])
         self.assertEqual(unsaid(old, props, new_html=new), [])
 
     def test_the_overview_says_the_ingest_is_alive_and_counts_the_setup(self):

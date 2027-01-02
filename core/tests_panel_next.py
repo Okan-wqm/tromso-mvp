@@ -13,6 +13,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from core.pagesays import says, unsaid
 
@@ -80,12 +81,12 @@ class WorldTestCase(TestCase):
     def before_each_look(self):
         """What a test puts back before each look's page is read (nothing here)."""
 
-    def assertDrawnByTheServer(self, old, new):
+    def assertDrawnByTheServer(self, old, new, ignore=()):
         """A server-drawn page: the design system's plates (or its empty state), no classic table, all the classic page
         says, no style attribute (the policy refuses it) and no link to the classic dialog."""
         self.assertRegex(new, r'class="ui-(plates|empty)"')
         self.assertNotIn('class="data-table', new)
-        self.assertEqual(unsaid(old, {}, new_html=new), [])
+        self.assertEqual(unsaid(old, {}, new_html=new, ignore=ignore), [])
         main = main_of(new)
         self.assertIsNone(re.search(r'\sstyle=', main), 'no style attribute: the policy refuses it')
         self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'no link opens the classic dialog')
@@ -225,7 +226,11 @@ class ReportsPageTests(WorldTestCase):
         for query in queries:
             for language in LANGUAGES:
                 with self.subTest(query=query, language=language):
-                    self.assertDrawnByTheServer(*self.pages('reports:report_list', query, language))
+                    old, new = self.pages('reports:report_list', query, language)
+                    with translation.override(language):        # a classic notice's own head: the new notice is its sentence
+                        head = translation.gettext('Not set up for reports')
+                    self.assertDrawnByTheServer(old, new, ignore={head})
+                    self.assertEqual(head in old, 'data-notice="not-set-up" data-tone="warning"' in new)
 
     def test_the_kinds_strip_has_every_kind_and_the_list_its_reports(self):
         from reports.models import Report

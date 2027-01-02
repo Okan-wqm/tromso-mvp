@@ -10,13 +10,63 @@ bare figure) inside one (`unsaid`). Text the old page draws from several values 
 The comparison runs in one test on one fixture, the old page and the new one side by side, so nothing is recorded and
 nothing ages: a page that drops a fact (a column, a warning, a count, a link) fails, a page that adds one does not."""
 import json
+import re
 from collections import Counter
+from functools import lru_cache
 from html.parser import HTMLParser
 
 SILENT = {'script', 'style', 'template'}
 FRAME = 'page-old'                        # the frame's own lines about the page (templates/app_base.html: signed out, of
                                           # another day), hidden and the same in both looks: no page's content
 VALUE_CELLS = {'td', 'dd', 'output'}      # cells that hold a value: one holding only "—" says "no value"
+# What the new look's pages say in other words since they begin with their work: a classic page's paragraph, known by how its
+# English text begins (found in the catalogue, so it holds in every language), and the names of the explanations (or the whole
+# text of the notice or line, or how it begins) that say it now. The paragraph counts as said only while the page carries every one of them.
+# It goes with the classic look.
+ANEW = {
+    'A recurring task plans its tasks up to': ('How far ahead', 'When it is changed or paused'),
+    'What the stock book took out for these fish: their': ('What the stock book took out for these fish, at their',),
+    'What is on hand at the site divided by the kilos fed a day there': ('On hand at the site, divided by the kilos fed there a day.',),
+    'Fasts too short and medicine withdrawals. What else': ('Fasts too short and medicine withdrawals stand here. What else',),
+    'A trial of one species on one site: its groups, their replicates and': ('What an experiment is', 'From draft to start'),
+    'What only the authority can answer, and on which': ('Why these questions', 'What to do'),
+    'State the water flow of these systems': ('It decides whether a salinity measured in the system counts',),
+    'A sample says where it was taken': ('What a point is for', 'Flow and share of the outflow'),
+    'These fish are kept today, and no limit judges': ('These fish are kept today. Their monitoring cards say',),
+    'The water each species is kept in. A value outside': ('How a value is judged', 'Which row holds', 'The values'),
+    'The withdrawal is the product’s, as its SPC': (
+        'Withdrawal', 'How a treatment counts it', 'A species with no withdrawal recorded'),
+    'How long fish must have been without feed before': (
+        'Fasting before it', 'Purging', 'Which rule holds', 'Too short a fast', 'The values'),
+    'A value is fresh while both its own time': (
+        'When a value is fresh', 'What an old value is used for', 'A value that waited on its way without a time of its own'),
+    'A message the ingest could not store is kept': (
+        'What is kept here', 'A message refused as too old', 'A value that waited on its way without a time of its own',
+        'How long and how many'),
+    'Each time a rule holds it is an alarm of': ('Each time a rule holds, it is an alarm.',),
+    'A message kept from a broker session the broker': ('What was lost', 'What to do'),
+    'Each value is judged on read against': ('How a value is judged', 'A unit without fish', 'Where a value was taken'),
+    'Recorded as dead in this unit today and over the last 7 days, or since': (
+        'Recorded as dead in this unit today and over the last 7 days, and their share',),
+    'Of the fish that came into this unit, since they came: dead fish only.': ('“Survival here” is of the fish that came',),
+    'Biological feed conversion ratio: the feed given per kg': ('bFCR is the biological feed conversion ratio',),
+    'Estimated: the measured weight and the feed since': ('The average weight is an estimate',),
+    'Specific feeding rate: the share of the body weight': ('The estimated biomass times the feeding rate (SFR)',),
+    'A snoozed alarm is still raised, kept and cleared': ('What a snooze does', 'Where to snooze'),
+    'Every table the application stores': ('What stands here', 'Deleted records'),
+    'Fish already on the farm when it started using the platform': ('What stands here', 'Who registers one'),
+    # the way to a page's file stands under its table
+    'Every warning chosen is in the file.': ('Every warning chosen is in the file:',),
+    'Every line of these records is in the file.': ('Every line of these records is in the file:',),
+    # the points of one unit: the tabs lead back to all of them, and its Add is the unit's own
+    'The points of %(owner)s.': ('All points',), 'Show all': ('All points',), 'Add a point to it': ('All points',),
+    'Alarm flood: %(size)s open %(severity)s alarms of one kind since %(since)s, the first:': (
+        'Alarm flood: %(size)s open %(severity)s alarms of one kind since %(since)s.', 'Each is listed below; a person gets one message for them.'),
+    'The deployment\'s settings (the environment of': ('These are set where the program is installed, not here.',),
+    # the heads and buttons of what folded the classic paragraphs
+    'How values are judged': ('How a value is judged',), 'Fish with no limit': ('These fish are kept today. Their',),
+    'Read it all': (), 'Show less': (),
+}
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 
 
@@ -127,6 +177,49 @@ def clock_held():
     return isinstance(timezone.now, mock.NonCallableMock) and timezone.now.side_effect is None
 
 
+def _as_said(message):
+    """A message of the catalogue as the patterns of its runs on a page: a link or a tag ends a run, a %(value)s is any value."""
+    return [re.sub(r'%\\\(\w+\\\)[sd]|%[sd]', '.+?', re.escape(squash(run))) for run in re.split(r'<[^>]+>', message) if squash(run)]
+
+
+@lru_cache
+def _anew():
+    """[(pattern of a run of the classic paragraph, patterns that say it now)], in every language of the program."""
+    from django.conf import settings
+    from django.utils.translation import trans_real
+    def begun(english, begins):                 # a name is meant whole, a text by how it begins
+        return english == begins or len(begins) > 24 and english.startswith(begins)
+
+    found = []
+    for code, _name in settings.LANGUAGES:
+        # every message of the program by its English text: English itself is in no catalogue, and a text so new that the
+        # catalogues do not have it yet is shown in English
+        texts = {}
+        for key, said in trans_real.translation('tr' if code == 'en' else code)._catalog.items():
+            english = key[0] if isinstance(key, tuple) else key
+            texts.setdefault(english.rpartition('\x04')[2], []).append(english.rpartition('\x04')[2] if code == 'en' else said)
+        for old, new in ANEW.items():
+            now = [[run for each in [*(text for english, said in texts.items() if begun(english, begins) for text in said), begins]
+                    for run in _as_said(each)[:1]] for begins in new]
+            found += [(run, now) for text in [*(text for english, said in texts.items() if begun(english, old) for text in said), old]
+                      for run in _as_said(text)
+                      if len(run) > 6]                  # (a link's own word in the paragraph is a run like any other)
+    return found
+
+
+def _said_anew(value, carried):
+    """Whether the new page says this run of the classic page in the words of ANEW: each of them, in one language."""
+    return any(re.fullmatch(f'{run}.*', value) and all(any(re.search(each, text) for each in begins for text in carried) for begins in now)
+               for run, now in _anew())
+
+
+def _said_in_sentences(value, carried):
+    """Whether the new page says each sentence of this run of the classic page, in whatever places: a notice's first sentence over
+    the work, the rest behind it. A sentence of one or two words says nothing by itself and is not taken for one."""
+    parts = re.split(r'(?<=[.!?])\s+(?=[^\W_])', value)
+    return len(parts) > 1 and all(len(part.split()) > 2 and any(part in each for each in carried) for part in parts)
+
+
 def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
     """The items of the old page that the new page does not carry: [] when the new page can say all the old one said.
     The new page is its island's payload and, given `new_html`, what its own server-rendered <main> says around the island
@@ -165,5 +258,7 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
             continue
         if kind == 'text' and len(value) > 3 and any(value in each for each in carried):
             continue                            # a run inside a longer sentence of the payload, never a bare figure
+        if kind == 'text' and (_said_in_sentences(value, carried) or _said_anew(value, carried)):
+            continue
         missing.append((kind, value))
     return missing

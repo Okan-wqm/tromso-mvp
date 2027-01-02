@@ -210,7 +210,8 @@ class DeadLetterTests(SensorsCase):
                 self.assertContains(page, whole[:4096].hex())
                 self.assertNotContains(page, whole[:4097].hex())
                 self.assertLess(len(page.content), 200_000)
-                self.assertContains(page, 'never one refused as too old')
+                self.assertContains(page, 'the whole message is kept for ever, on a row of its own' if next_ui else
+                                    'never one refused as too old')
                 self.assertContains(page, 'All but the ones refused as too old are deleted 90 days after they last came.')
         got = self.client.get(download)
         self.assertEqual(got.status_code, 200)

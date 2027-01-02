@@ -79,8 +79,9 @@ class HealthPagesNextTests(FrozenClock, TestCase):
     def test_a_listed_disease_not_notified_says_notify_at_once(self):
         _old, new = self.pages('farm:healthevent_list')
         props = props_of(new, 'list-page')
-        self.assertEqual(props['notices'][0]['tone'], 'critical')
-        self.assertTrue(props['notices'][0]['text'].startswith('Notify Mattilsynet: '))
+        notice = props['notices'][0]
+        self.assertEqual((notice['tone'], notice['links'][0]['label']), ('critical', 'Notify Mattilsynet'))
+        self.assertTrue(notice['text'].startswith('1 listed disease to notify Mattilsynet of: '), notice['text'])
         event = next(row for row in props['table']['rows'] if row['cells']['event']['text'] == 'Vet or fish-health visit')
         self.assertEqual(event['cells']['told']['chip'], {'kind': 'critical', 'text': 'Notify at once'})
         self.assertEqual(event['status'], 'critical')

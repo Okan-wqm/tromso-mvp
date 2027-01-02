@@ -1056,8 +1056,8 @@ class ReviewOneTests(PlanTestCase):
         self.set_target('62')
         listed = self.client.get(reverse('farm:productionplan_list'))
         self.assertEqual(listed.status_code, 200)
-        why = ('The temperature profile Hall B has no points: give its points (Operations › Feeding › Temperature '
-               'profiles).')
+        why = ('The temperature profile Hall B has no points: give its points (Setup › Feeding rules › Water '
+               'temperature profiles).')
         # the unit's water, 10 °C two hours ago, holds every day: the plan runs and reaches its target, and says why the
         # profile is not read
         self.assertEqual(self.row()['forecast'].why, '')

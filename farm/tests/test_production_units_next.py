@@ -61,6 +61,15 @@ def said_another_way(old, language='en'):
         {' '.join(htmllib.unescape(each).split()) for each in DENSITY.findall(old)} | {everything}
 
 
+def old_values(props, language):
+    """{the classic chip's words of a unit whose values are old ("Critical, no recent data"): the line that says it under the
+    status now}, for each status whose chip stands on a row that has that line."""
+    with translation.override(language):
+        old, both = gettext('no recent data'), gettext('%(status)s, no recent data')
+    cells = [row['cells']['unit'] for row in props['table']['rows']]
+    return {both % {'status': cell['chips'][0]['text']}: old for cell in cells if cell['chips'] and cell['alert'] and cell['alert']['text'] == old}
+
+
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class ProductionUnitsNextTests(FrozenClock, TestCase):
     NOW = MOMENT
@@ -94,7 +103,8 @@ class ProductionUnitsNextTests(FrozenClock, TestCase):
                     props = props_of(new, 'list-page')
                     self.assertTrue(props['table']['rows'])
                     self.assertEqual(was_unsaid(old, props), [])
-                    self.assertEqual(unsaid(old, props, new_html=new, ignore=said_another_way(old, language)), [])
+                    self.assertEqual(unsaid(old, props, new_html=new, ignore=said_another_way(old, language),
+                                            said_as=old_values(props, language)), [])
             old, new = self.pages(language)
             keep(f'production-units-{language}', {'island': 'list-page', 'props': props_of(new, 'list-page')})
         old, new = self.pages('en', unit=str(self.unit.pk))

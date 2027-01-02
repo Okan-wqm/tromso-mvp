@@ -9,6 +9,7 @@ bare figure) inside one (`unsaid`). Text the old page draws from several values 
 
 The comparison runs in one test on one fixture, the old page and the new one side by side, so nothing is recorded and
 nothing ages: a page that drops a fact (a column, a warning, a count, a link) fails, a page that adds one does not."""
+import html
 import json
 import re
 from collections import Counter
@@ -136,6 +137,46 @@ SAID_AT_THE_TOP = 'data-strip="watch"'
 # the page (templates/core/_way.html), when it leads to the same address
 WAY_BACK = re.compile(r'<a class="ui-way-here" href="([^"]+)">')
 ALL_OF_THEM = r'<a class="button button-ghost" href="{}" data-modal-close>.*?</a>'
+# a list's filters: the classic page has a button "Filter" that sends them, and one line of what is in force; the new look's toolbar
+# (core.listprops.bar) a button of its own (`submit`) and a chip for each, which takes it off
+SENDS = re.compile(r'<button type="submit"[^>]*>([^<]*)</button>')
+IN_FORCE = re.compile(r'<p class="ui-filters-said">([^<]*)</p>')
+
+
+def _toolbars(payload):
+    """The toolbars of a payload (of several pages' too)."""
+    if isinstance(payload, (str, bytes)):
+        payload = json.loads(payload)
+    if isinstance(payload, dict):
+        if 'submit' in payload and 'fold' in payload:
+            yield payload
+        payload = list(payload.values())
+    if isinstance(payload, (list, tuple)):
+        for each in payload:
+            if isinstance(each, (dict, list, tuple)):
+                yield from _toolbars(each)
+
+
+def _filters_said(old_html, payload):
+    """The old page without its filters' button and without its line of what is in force, when a toolbar of the new one has its own
+    button and every filter of that line as a chip; the filters themselves are compared as every control is."""
+    from django.conf import settings
+    from django.utils.translation import gettext, override
+    toolbars = [each for each in _toolbars(payload) if each['submit']]
+    if not toolbars:
+        return old_html
+    words = set()
+    for code, _name in settings.LANGUAGES:
+        with override(code):
+            words.add(gettext('Filter'))
+    chips = sorted((chip['label'] for each in toolbars for chip in (each['fold'] or {}).get('chips') or ()), key=len, reverse=True)
+
+    def in_chips(found):
+        left = html.unescape(found[1])
+        for label in chips:
+            left = left.replace(label, '', 1)
+        return found[0] if any(char.isalnum() for char in left) else ''
+    return IN_FORCE.sub(in_chips, SENDS.sub(lambda found: '' if found[1].strip() in words else found[0], old_html))
 
 
 def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
@@ -146,7 +187,8 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
     as its panel's heading) that the new page must say, once at least. A control's name is one control, however many
     boxes carry it (a group of boxes): it must be carried, not counted. `said_as` ({old text: new text}) are facts the new
     page says another way by design (a duration in minutes there, "37 h 30 min" here: core.durations): the old text is
-    carried when the new one is, word for word. Asked with the clock held only (`clock_held`), the two pages rendered
+    carried when the new one is, word for word. A list's filters are sent by the toolbar's own button and said by its chips
+    (`_filters_said`). Asked with the clock held only (`clock_held`), the two pages rendered
     with it held too. The alarms' state (ALARM_STATE) is carried by the line at the top of the new page, when that line says it, and the
     way back to the list by its trail."""
     if not clock_held():
@@ -156,6 +198,7 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
         old_html = ALARM_STATE.sub('', old_html)
     if new_html is not None and (back := WAY_BACK.search(new_html)):
         old_html = re.sub(ALL_OF_THEM.format(re.escape(back.group(1))), '', old_html, flags=re.S)
+    old_html = _filters_said(old_html, payload)
     carried = strings(payload) + ([value for _kind, value in says(new_html)] if new_html is not None else [])
     left = Counter(carried)
     # a control's name is carried as a value of the payload (a widget's name) or a control of the new page's own markup,

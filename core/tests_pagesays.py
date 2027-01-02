@@ -62,6 +62,18 @@ class SaysTests(FrozenClock, SimpleTestCase):
         for trail in ('<a class="ui-way-here" href="/feeds/">Feeds</a>', '<span class="ui-way-here">Tanks</span>'):
             self.assertEqual(unsaid(old, {}, new_html=page.format(trail)), [('href', '/tanks/'), ('text', 'All tanks')])
 
+    def test_a_lists_filters_are_carried_by_a_toolbar_that_sends_them_and_has_a_chip_for_each_in_force(self):
+        old = ('<main><form><button type="submit" class="ui-btn">Filtrer</button></form>'
+               '<p class="ui-filters-said">Unit: TT-01 · Hall A · Open only</p><button type="submit">Void</button></main>')
+        line, void = ('text', 'Unit: TT-01 · Hall A · Open only'), ('text', 'Void')
+
+        def page(*chips, submit='Apply'):
+            return {'toolbar': {'submit': submit, 'fold': {'chips': [{'label': each} for each in chips]}}}
+        self.assertEqual(unsaid(old, page('Unit: TT-01 · Hall A', 'Open only')), [void])       # another button is another matter
+        self.assertEqual(unsaid(old, page('Open only')), [line, void])
+        self.assertEqual(unsaid(old, page('Unit: TT-01 · Hall A', 'Open only', submit='')), [('text', 'Filtrer'), line, void])
+        self.assertEqual(unsaid(old, {}), [('text', 'Filtrer'), line, void])
+
     def test_a_dropped_column_link_or_repeated_figure_is_unsaid(self):
         payload = {'title': 'Storage locations', 'search': {'name': 'q', 'placeholder': 'Search storage locations'},
                    'columns': ['Location'],

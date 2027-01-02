@@ -26,6 +26,7 @@ from ..water.evaluate import Status
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 TITLE = re.compile(r'class="(?:num )?wq wq-[^"]*" title="([^"]*)"')
 MOMENT_SAID = re.compile(r'\d{2}\.\d{2}\.\d{4}')
+ORIGIN = re.compile(r'<span class="wq-origin">([^<]*)</span>')
 
 
 def titles(old):
@@ -100,12 +101,12 @@ class WaterPageNextTests(FrozenClock, TestCase):
             tank = reverse('farm:tank_water', args=[unit])
             self.assertTrue(any(row['cells']['point']['href'] == tank for row in props['table']['rows']), href)
             found.add(href)
-        # a value's origin and age are one line ("lab · 4 d ago", as Production units says them): a short origin is
-        # carried as that line's start
+        # how old a value is stands under it; where it came from ("lab", too short to be looked for in a sentence) is a line of its
+        # own in the row's fold-out
         carried = strings(props)
-        for origin in set(re.findall(r'<span class="wq-origin">([^<]*)</span>', old)):
+        for origin in set(ORIGIN.findall(old)):
             origin = htmllib.unescape(origin)
-            self.assertTrue(any(each.startswith(f'{origin} · ') for each in carried), origin)
+            self.assertTrue(origin in carried, origin)
             found.add(origin)
         return found | {'?*'}
 
@@ -147,7 +148,9 @@ class WaterPageNextTests(FrozenClock, TestCase):
         self.assertIn(oxygen['chip']['kind'], ('critical', 'stale'))
         if oxygen['chip']['kind'] == 'stale':
             self.assertTrue(oxygen['sub'][0].startswith('Stale, was critical'), oxygen['sub'])
-        self.assertRegex(oxygen['sub'][-1], r'^.+ · .+ ago$')                          # its origin and age
+        self.assertRegex(oxygen['sub'][oxygen['keep'] - 1], r'^.+ ago$')               # its age, in the row
+        self.assertEqual(len([each for each in oxygen['sub'][oxygen['keep']:] if each in map(htmllib.unescape, ORIGIN.findall(old))]), 1,
+                         oxygen['sub'])    # and where from
 
     def test_the_history_strikes_a_voided_sample_and_offers_void_only_on_the_others(self):
         _old, _new, props = self.held('en', {'view': 'history'})

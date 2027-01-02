@@ -33,6 +33,25 @@ def twice(language):
         return {gettext('Edit or cancel'), gettext('Delete')}
 
 
+def shorter(old, language):
+    """{what the classic plan lists say in a sentence: the same in the new row's few words}: a fast (its day stands in the plan's own
+    row) and the end of a withdrawal (of the row's own batch, beside the chip "Withdrawal")."""
+    said = {}
+    lines = {' '.join(html.unescape(each).split()) for each in re.findall(r'>([^<>]+)<', old)}
+    with translation.override(language):
+        brief = gettext('Fast from %(start)s (%(asks)s)')
+        fasts = [gettext('Fasting before the harvest of %(date)s: from %(start)s (%(asks)s).'),
+                 gettext('Fasting before the transport of %(date)s: from %(start)s (%(asks)s).')]
+        ends = [gettext('%(batch)s: medicine withdrawal, %(end)s'), '%(batch)s: %(end)s']
+    for template, short in [*((fast, brief) for fast in fasts), *((end, '%(end)s') for end in ends)]:
+        shape = re.compile(re.sub(r'%\\\((\w+)\\\)s', r'(?P<\1>.+?)', re.escape(template)))
+        for line in lines:
+            found = shape.fullmatch(line)
+            if found and (short == brief or re.fullmatch(r'B-\d{4}-\d{3}', found['batch'])):
+                said.setdefault(line, short % found.groupdict())
+    return said
+
+
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class HarvestPagesNextTests(FrozenClock, TestCase):
     NOW = MOMENT
@@ -80,7 +99,11 @@ class HarvestPagesNextTests(FrozenClock, TestCase):
                     old, new = self.pages(name, language)
                     props = props_of(new, 'list-page')
                     self.assertTrue(props['table']['rows'])
-                    self.assertEqual(unsaid(old, props, new_html=new, once=twice(language)), [])
+                    with translation.override(language):
+                        # the batch is a line of the plan's unit; what came of a plan is said once there is something to say
+                        by_design = {gettext('Batch'), gettext('Actual') + ': –'} if key == 'plan' else set()
+                    self.assertEqual(unsaid(old, props, new_html=new, once=twice(language), ignore=by_design,
+                                            said_as=shorter(old, language)), [])
                     self.assertIn('aria-label="Harvest pages"' if language == 'en' else 'class="ui-tabs"', new)
                     if language == 'en':
                         keep(f'harvest-{key}-en', {'island': 'list-page', 'props': props})

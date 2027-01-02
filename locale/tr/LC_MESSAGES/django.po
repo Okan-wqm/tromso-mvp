@@ -34406,6 +34406,9 @@ msgstr "başlangıç gösterilmiyor"
 msgid "start, fish already on the farm, import"
 msgstr "başlangıç, çiftlikte zaten bulunan balık, içe aktarma"
 
+msgid "started by hand: the records do not say it is owed"
+msgstr "elle başlatıldı: kayıtlar verilmesi gerektiğini söylemiyor"
+
 msgid "starts later"
 msgstr "daha sonra başlıyor"
 

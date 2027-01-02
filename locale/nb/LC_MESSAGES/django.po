@@ -34313,6 +34313,9 @@ msgstr "start vises ikke"
 msgid "start, fish already on the farm, import"
 msgstr "oppstart, fisk som allerede er på anlegget, import"
 
+msgid "started by hand: the records do not say it is owed"
+msgstr "påbegynt for hånd: registreringene sier ikke at den skal leveres"
+
 msgid "starts later"
 msgstr "starter senere"
 

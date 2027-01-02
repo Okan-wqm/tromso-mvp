@@ -6,7 +6,7 @@ its type decide which, its **reports-from** date says from when they are listed 
 the fish it held decide which periods: a week or month in which it held no fish of the kind owes nothing. A site that holds fish
 and has no reports-from date or no production form is listed as "not set up for reports", never hidden. The periods run from
 the reports-from date to the last closed one, minus those that have a filed report; a draft stays listed with its deadline
-and an overdue mark. Slaughter is owed per slaughter facility and week from the harvest plan, an escape or a disease from the
+and an overdue mark, one the records do not ask for too: a person started it, and only a person takes it away (`_started`). Slaughter is owed per slaughter facility and week from the harvest plan, an escape or a disease from the
 records of it with no filed notice. Every date is a calendar day in Europe/Oslo, whatever clock a site keeps.
 
 Nothing here computes a figure of a report: that is reports/compute; this decides only which reports exist to be started."""
@@ -176,6 +176,7 @@ def due(today=None):
     _diseases(today, existing, found.rows)
     _lines_of_notices(sites, found, _unexplained(today, existing, found.rows))
     _lines_of_slaughter(found)
+    _started(existing, today, found.rows)
     found.rows.sort(key=lambda row: (not row.overdue, row.deadline or date.min, str(row.kind), str(row.place)))
     found.duties.sort(key=lambda line: (line.status != duties.OVERDUE, line.deadline, line.site.name, line.duty.code))
     return found
@@ -195,6 +196,7 @@ def due_of(site, reports, within, days, today=None):
     _escapes(today, existing, found.rows, site)
     _diseases(today, existing, found.rows, site)
     _unexplained(today, existing, found.rows, site)
+    _started(existing, today, found.rows, within)
     return found, existing
 
 
@@ -251,6 +253,28 @@ def _row(kind, place, period, today, existing, event=None):
                   corrects=filed if draft is None else None,
                   note=_('filed on %(day)s, before the period was over') % {'day': formats.date_format(
                       periods.oslo_today(filed.submitted_at), 'DATE_FORMAT')} if filed is not None else '')
+
+
+def _started(existing, today, rows, within=None):
+    """Adds the drafts nothing in the records asks for (a site not set up for its reports, a period before its reports-from date, a
+    month without fish): the list of reports says such a draft is overdue, so the count over it does too. `within`: only the periods
+    it says yes to, and no notice (reports/site_year.py lists the notices written itself). Not one closed with a reason, and not one
+    of a period still open before its deadline."""
+    listed = {row.report.pk for row in rows if row.report is not None}
+    notices_written = [] if within is not None else [each for found in existing.site_notices.values() for each in found]
+    for key, report in [*existing.items(), *((None, each) for each in notices_written)]:
+        period = report.period
+        if report.submitted_at is not None or report.pk in listed or key in existing.closed:
+            continue
+        if within is not None and (period is None or not within(period)):
+            continue
+        place = report.facility if report.facility_id else report.site
+        deadline = compute.deadline_of(report.kind, place, period) if period is not None else None
+        late = today > deadline if deadline is not None else compute.overdue(report, _asked_at(today))
+        if period is not None and period.end >= today and not late:
+            continue
+        rows.append(DueRow(report.kind, place, period, deadline, late, report, occurred_on=report.occurred_on,
+                           note=_('started by hand: the records do not say it is owed')))
 
 
 def _asked_at(today):

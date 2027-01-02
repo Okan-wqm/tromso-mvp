@@ -203,7 +203,10 @@ class PlannedAndDoneTests(DueTestCase):
         self.assertEqual(self.tuesday(self.of_week(date(2026, 10, 19))), 2500)
         self.assertEqual(self.of_week(date(2026, 10, 12)).content['localities'], {})
         self.harvest(date(2026, 10, 18), self.facility)                                # recorded: the same slaughter day
-        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
+        # the week they left in owes none; the draft of it a person started is listed as that
+        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W42'), ('Fjord Slakteri', '2026-W43')])
+        self.assertEqual([row.period.key for row in due.due(TODAY).rows if str(row.note) == 'started by hand: the records do not say it is owed'],
+                         ['2026-W42'])
         self.assertEqual(self.tuesday(self.of_week(date(2026, 10, 19))), 2500)
         with self.assertRaises(IntegrityError), transaction.atomic():                  # never before they leave
             HandlingPlanItem.objects.filter(pk=self.item.pk).update(slaughter_on=date(2026, 10, 17))

@@ -19855,6 +19855,7 @@
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_untimed_before_plan.py",
+        "farm/tests/test_water_history_page.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",

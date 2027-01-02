@@ -1,7 +1,7 @@
 import uuid
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
@@ -21,7 +21,7 @@ from .forms import (
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
 from .models import (
-    ASKED_AT_FILING, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
+    ASKED_AT_FILING, DueClosure, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
 )
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
@@ -309,7 +309,9 @@ class ReportResource(Resource):
     @classmethod
     def queryset(cls):
         return Report.objects.select_related('site', 'facility', 'submitted_by', 'corrects').annotate(
-            has_filed_correction=Exists(Report.objects.filter(corrects=OuterRef('pk'), submitted_at__isnull=False)))
+            has_filed_correction=Exists(Report.objects.filter(corrects=OuterRef('pk'), submitted_at__isnull=False)),
+            has_closure=Exists(DueClosure.objects.filter(
+                Q(site=OuterRef('site')) | Q(facility=OuterRef('facility')), kind=OuterRef('kind'), period_start=OuterRef('period_start'))))
 
     @classmethod
     def form(cls, request, *args, **kwargs):

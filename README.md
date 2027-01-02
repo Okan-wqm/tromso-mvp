@@ -6347,7 +6347,8 @@ says its zone.
 **Due** (`reports/due.py`, read from the records, never stored). Which reports a site owes follows its **production form**
 (Facility › Sites, Reports tab), its type and the fish it held in the period (a week or month without fish of the kind owes
 nothing); it is listed from its **reports-from** date to the last closed period, minus the filed ones, a draft staying listed
-with its deadline and an **Overdue** mark. Whether its fish were there is read for all the years at once, a row a stay
+with its deadline and an **Overdue** mark (one the records do not ask for too, said as "started by hand", so the counts of both overviews
+say what the list of reports says). Whether its fish were there is read for all the years at once, a row a stay
 (`farm.stock.read.Presence.whether`), and the harvests as the days fish went to a facility, never line by line. A site that holds fish and has no reports-from date, no production form or a species with no official code (not known to be
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
@@ -10568,7 +10569,7 @@ What one tab needed and the next ones will too lives in `core/`:
     (`asking.remark(form, name, text)`: what the day has already, what is left of a leave) and what a tick means are never behind it;
   - "optional" is said of every box that may stay empty, once over a group of them; a list of four choices at most that must be
     answered is drawn as buttons;
-  - what is usual is filled in and said under the box: `asking.suggest(form, name, value)` ("As last time": the feed a unit had last),
+  - what is usual is filled in and said under the box: `asking.suggest(form, name, value)` ("As last time": the feed a unit had last; not where two kinds of fish live in one unit, as the feed says whose it is),
     `mine = 'site'` (the person's own site, else the only one), `again = (names)` (what the next new record keeps of the one just
     made, with "Create and add another" beside Create). Never for a figure somebody measures, counts or weighs;
   - a refused form says over it how many things are to be put right, with a press to each box.

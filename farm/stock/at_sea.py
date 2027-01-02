@@ -27,7 +27,7 @@ A voided operation counts for nothing. The ledger does not know when the nets we
 Mattilsynet can count a coordinated fallow from: the day said is the earliest."""
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.template.defaultfilters import floatformat
@@ -39,7 +39,7 @@ from ..models import Site, StockMovement, Tank
 from ..models.species import CAGE_DENSITY_SPECIES
 from ..templatetags.stock import number, percent
 from . import read
-from .dates import shown_date
+from .dates import shown_date, site_today
 
 # Said in place of a site's days to a person who may not read the fish of all its units.
 WITHHELD = gettext_lazy('Not shown: you may not see the fish of all its units.')
@@ -163,6 +163,21 @@ def _until(events, months, operation=None):
     return Fallow(left, came, months), None
 
 
+LOOKED_BACK = timedelta(days=3 * 365)      # a cycle at sea and its fallow take under three years
+
+
+def _fallows(site_ids, months, since, operation=None):
+    """{site id: (`Fallow`, the day of `operation`)} of `_until`: a site's standing is its last cycle's, so it is read from
+    LOOKED_BACK before `since` on, and from its first day only when it was never empty in that time."""
+    first, start = read.first_production_days(site_ids), since - LOOKED_BACK
+    found = dict.fromkeys(site_ids, (Fallow(None, None, months), None))
+    for asked, from_day in ((set(first), start), ({site_id for site_id, day in first.items() if day < start}, None)):
+        asked = {site_id for site_id in asked if found[site_id][0].left is None}
+        events = read.production_changes(asked, since=from_day) if asked else {}
+        found |= {site_id: _until(events.get(site_id, []), months, operation) for site_id in asked}
+    return found
+
+
 @dataclass(frozen=True)
 class TooEarly:
     """Production fish put on a site at sea that has not stood fallow: the site as it stood before them, and the day they
@@ -181,13 +196,11 @@ def too_early(operation, units):
                  and unit.production_department.site.type == Site.Type.SEA_CAGE}
     if not sites:
         return []
-    months, found = platform.fallow_months(), []
-    for site_id, events in read.production_changes(sites).items():
-        if not any(pk == operation.pk and fish > 0 for _day, _order, pk, fish in events):
-            continue                                                    # moved inside the site, or cleaner fish
-        before, day = _until(events, months, operation.pk)
-        if before.came is None and before.left is not None and day < before.free_from:
-            found.append(TooEarly(sites[site_id], before, day))
+    day, found = read.day_counted(operation), []
+    for site_id, (before, written) in _fallows(sites, platform.fallow_months(), day, operation.pk).items():
+        # `written` None: no production fish more at the site, moved inside it or cleaner fish
+        if written is not None and before.came is None and before.left is not None and written < before.free_from:
+            found.append(TooEarly(sites[site_id], before, written))
     return found
 
 
@@ -211,8 +224,8 @@ def standing(sites):
     asked = [site.pk for site in sites if site.type == Site.Type.SEA_CAGE]
     if not asked:
         return {}
-    events, months = read.production_changes(asked), platform.fallow_months()
-    found = {site_id: _until(events.get(site_id, []), months)[0] for site_id in asked}
+    found = {site_id: fallow for site_id, (fallow, _day) in
+             _fallows(asked, platform.fallow_months(), min(site_today(site) for site in sites if site.pk in asked)).items()}
     shut = closed({site_id: (fallow.left, fallow.came) for site_id, fallow in found.items()})
     return {site_id: None if site_id in shut else fallow for site_id, fallow in found.items()}
 

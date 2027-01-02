@@ -73,20 +73,24 @@ def _held_fish(events, today):
 
 
 def of_sites(sites, on=None):
-    """{site id: Controls} of these sites today (`on`: on that day), four queries whatever their number."""
+    """{site id: Controls} of these sites today (`on`: on that day), a few queries whatever their number. The fish are read from the
+    first day of the year on, or from the last control when that is older: fish that were there before it `came` the day before it
+    at the latest."""
     rules, wanted = defaultdict(list), {site.pk: site for site in sites}
     if not wanted:
         return {}
     for rule in HealthControlRule.objects.order_by('from_fish'):
         rules[rule.production_form].append(rule)
-    changes, visits = stock_read.production_changes(list(wanted), shown=True), defaultdict(set)
+    days_of = {site_id: on or site_today(site) for site_id, site in wanted.items()}
+    visits = defaultdict(set)
     for site_id, day in HealthEvent.objects.filter(site__in=wanted, kind=EventKind.VET_VISIT).values_list('site_id', 'date'):
         visits[site_id].add(day)
-    found = {}
+    made_by = {site_id: sorted(day for day in visits[site_id] if day <= today) for site_id, today in days_of.items()}
+    since = min(min([date(today.year, 1, 1), *made_by[site_id][-1:]]) for site_id, today in days_of.items())
+    changes, found = stock_read.production_changes(list(wanted), shown=True, since=since), {}
     for site_id, site in wanted.items():
-        today = on or site_today(site)
+        today, made = days_of[site_id], made_by[site_id]
         most, days, came = _held_fish(changes.get(site_id, []), today)
-        made = sorted(day for day in visits[site_id] if day <= today)
         facts = {'form': site.production_form, 'held': sum(day.year == today.year for day in made),
                  'last': made[-1] if made else None, 'came': came}
         rule = next((rule for rule in reversed(rules[site.production_form]) if most and most >= rule.from_fish), None)

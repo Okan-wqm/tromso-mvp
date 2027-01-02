@@ -403,6 +403,10 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',
+    'farm/stock/read.py:day_counted': 'the day the fish of a takeover count from: up to when the fallow of the site they come '
+                                      'to is asked (at_sea.too_early); the operation is the person’s own',
+    'farm/stock/read.py:first_production_days': 'since when a site at sea has held production fish: whether its fallow is read '
+                                                'further back (at_sea); a day worked out from some of its lines is a wrong day',
     'farm/stock/read.py:Spans.batches': 'the stock fold’s spans, over every line of a batch',
     'farm/models/assignment.py:TargetedAssignment.validate_constraints': 'one row in force per unit and day, as the database holds '
                                                                          'it; the refusal names no row and no day',
@@ -887,6 +891,8 @@ SEALED_JOINS = {
              'the stock fold, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/read.py:production_changes', ('operation__opening_balance',),
              'the days a site held production fish, read as the system (SYSTEM_CALLS)'),
+    **_joins('farm/stock/read.py:day_counted', ('operation__opening_balance__isnull',),
+             'the day the fish of a takeover count from, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/records.py:with_related', ('delivery_record', 'escape_record', 'harvest_record__facility',
                                                      'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),

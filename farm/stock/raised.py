@@ -18,7 +18,6 @@ from datetime import timedelta
 from decimal import Decimal
 from functools import cached_property
 
-from django.db.models import Sum
 from django.utils.translation import gettext_lazy as _
 
 from core.sentences import many, say
@@ -199,9 +198,7 @@ def now(units=None):
     first = min((local_today(unit) for unit in units), default=None)
     if first is None:
         return {}
-    dying = {row['unit_id'] for row in read.live_lines().filter(
-        read.DIED, operation__date__gte=first - timedelta(days=read.DEAD_DAYS - 1)).order_by().values('unit_id').annotate(
-            died=Sum('count_delta')) if -row['died'] >= least}
+    dying = {unit_id for unit_id, dead in read.died_since(first - timedelta(days=read.DEAD_DAYS - 1)).items() if dead >= least}
     units = [unit for unit in units if unit.pk in dying]
     shut = read.withheld(units)
     units = [unit for unit in units if unit.pk not in shut]

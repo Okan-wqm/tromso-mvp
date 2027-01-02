@@ -21684,6 +21684,9 @@ msgstr "Protokol"
 msgid "Published in"
 msgstr "Yayımlandığı yer"
 
+msgid "Published values to start from stand under the list."
+msgstr "Başlangıç için yayımlanmış değerler listenin altındadır."
+
 msgid ""
 "Published values to start from. Each opens a new limit with the values and their source filled "
 "in: look at them with your vet, change what does not fit your fish, and save. Nothing is set "
@@ -24461,9 +24464,6 @@ msgstr "Balıkları hemen yeniden yakalamaya başlayın (§ 39)."
 
 msgid "Start despite these warnings"
 msgstr "Bu uyarılara rağmen başlat"
-
-msgid "Start from a published value"
-msgstr "Yayımlanmış bir değerden başlayın"
 
 msgid "Start from a ready role"
 msgstr "Hazır bir rolden başla"

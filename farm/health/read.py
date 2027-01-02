@@ -434,6 +434,13 @@ def event_sites():
 
 
 # ---- where a treatment's medicine came from (plan/medicine-stock/SPEC.md 4.1, 4.5, 4.7) -----------------------------
+def event_of(pk, lock=False):
+    """The health event `pk` with its site and its units, as the person looking may read it, or None; `lock`: locked for a write that
+    rests on it, in the caller's transaction."""
+    events = HealthEvent.objects.select_related('site').prefetch_related('units')
+    return (events.select_for_update(of=('self',), no_key=True) if lock else events).filter(pk=pk).first()
+
+
 def treatment_of(pk, lock=False):
     """A treatment by its id as the person looking may see it, voided ones too; None when it is hidden from them or
     gone. `lock`: its row locked (through all_objects, L8): where a taking meets its treatment's void and last day

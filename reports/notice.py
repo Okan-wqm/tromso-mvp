@@ -4,72 +4,30 @@ who records the event calls, and records here that they did, without the right o
 farm's figures). Its own right, `reports.notify_report`, is a column of the Regulatory reports' row in the role matrix.
 
 What is kept is the notice the reports keep: a disease or a welfare notice of the event, filed in the same moment
-(reports/services.py), so the health records, the due list and the overviews read that Mattilsynet was told as they do of any other."""
+(reports/services.py `tell`), so the health records, the due list and the overviews read that Mattilsynet was told as they do of any other."""
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
-from django.db import transaction
-from django.db.models import Exists, OuterRef
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import audit, dialogs, navigation
+from core import dialogs, navigation
 from core.crud import done
 from core.dates import on_clock_or_earlier
 from core.widgets import EMPTY_CHOICE
 from farm.forms.water import SiteClockField
-from farm.health import notices
-from farm.models import HealthEvent
+from farm.health import notices, read as health_read
 from farm.models.site import zone_of
 
-from . import compute, periods, services
+from . import periods, services
 from .kinds import ReportKind, info
-from .models import Channel, Report
-from .resources import ReportResource, _from_event, _is_uuid
+from .models import Channel
+from .resources import _from_event, _is_uuid
 
-NOTIFY = 'reports.notify_report'
-ANSWERS = ('found_at', 'what_happened', 'cause', 'fish_dead', 'measures', 'contact_name', 'contact_email', 'contact_phone')
+ANSWERS = services.TOLD
 WRITTEN = ('found_at', 'contact_email', 'contact_phone')          # what every way but the telephone asks for besides
-
-
-def may(user):
-    """Whether the person may record that Mattilsynet was told of a health event: by this right, or by the reports' own."""
-    return user.has_perm('farm.view_healthevent') and (
-        user.has_perm(NOTIFY) or user.has_perm(services.ADD) and user.has_perm(services.CHANGE))
-
-
-def tell(user, event, *, told_at, channel, reference, answers):
-    """Records that Mattilsynet was told of `event` at `told_at`, through `channel`, with `answers` ({a field of ANSWERS: what was
-    told}): the event's notice, made (or its draft filled in, or a correction of the one that told of another diagnosis started)
-    and filed in one transaction; returns it. Refused when it owes no notice, or Mattilsynet has been told."""
-    if not may(user):
-        raise PermissionDenied
-    with transaction.atomic():
-        event = HealthEvent.objects.select_for_update(of=('self',), no_key=True).select_related('site').get(pk=event.pk)
-        if not notices.pending([event]):
-            raise ValidationError({NON_FIELD_ERRORS: _('This event owes no notice any more: Mattilsynet has been told of it, or its '
-                                                      'diagnosis was changed.')})
-        kind = ReportKind.DISEASE if event.notifiable else ReportKind.WELFARE
-        standing = Report.objects.filter(~Exists(Report.objects.filter(corrects=OuterRef('pk'))), kind=kind, health_event=event).first()
-        if standing is not None and standing.submitted_at is not None:
-            standing = services.correction_of(user, standing)
-        notice = standing or Report(kind=kind, site=event.site, health_event=event, occurred_on=event.date, created_by=user)
-        before = ReportResource.recorded(notice) if standing is not None else None
-        for name, value in answers.items():
-            setattr(notice, name, value)
-        notice.updated_by = user
-        notice.full_clean()
-        notice.save()
-        if before is None:
-            audit.record_create(user, notice, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
-        else:
-            audit.record_update(user, notice, before, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
-        notice.refresh_from_db()                       # the times as the database gives them back, which is what `filed` compares with
-        return services.filed(user, notice, submitted_at=told_at, channel=channel, reference=reference, version=notice.version,
-                              content_sha256=compute.content_hash(compute.compute(notice).content))
 
 
 class NoticeForm(forms.Form):
@@ -116,7 +74,7 @@ class NoticeForm(forms.Form):
 
     def save(self, user):
         data = self.cleaned_data
-        return tell(user, self.event, told_at=data['told_at'], channel=data['channel'], reference=data['reference'],
+        return services.tell(user, self.event, told_at=data['told_at'], channel=data['channel'], reference=data['reference'],
                     answers={name: data[name] for name in ANSWERS})
 
     def add_service_error(self, error):
@@ -129,12 +87,14 @@ class NoticeForm(forms.Form):
 def notice(request):
     """The dialog: what Mattilsynet is told, when and how (`?health_event=`), opened from the event, from the overviews' first line
     and from Health events."""
-    if not may(request.user):
+    if not services.may_tell(request.user):
         raise PermissionDenied
     given = request.GET.get('health_event', '')
     if not _is_uuid(given):
         raise Http404
-    event = get_object_or_404(HealthEvent.objects.select_related('site').prefetch_related('units'), pk=given)
+    event = health_read.event_of(given)
+    if event is None:
+        raise Http404
     kind = info(ReportKind.DISEASE if event.notifiable else ReportKind.WELFARE)
     place, back = navigation.place('farm.view_healthevent'), reverse('farm:healthevent_list')
     context = {'event': event, 'why': notices.why(event) if notices.pending([event]) else '', 'way': kind.channel, 'basis': kind.basis,

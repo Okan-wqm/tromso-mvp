@@ -1712,9 +1712,9 @@ What was seen or found of the fish’s health on a site: observations, visits, l
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| site_id | uuid |  | sites (DO_NOTHING) | HealthEventForm › Event | farm, farm/health, farm/resources, farm/stock, reports, reports/compute, tasks | the read page of health events, farm, farm/health, farm/resources, reports, reports/compute, tasks |
+| site_id | uuid |  | sites (DO_NOTHING) | HealthEventForm › Event | farm, farm/health, farm/resources, farm/stock, reports, reports/compute | the read page of health events, farm, farm/health, farm/resources, reports, reports/compute |
 | date | date |  |  | HealthEventForm › Event | farm, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | the read page of health events, farm, farm/health, farm/resources, reports, reports/compute |
-| kind | varchar(20) |  |  | HealthEventForm › Event | crud, farm, farm/health, farm/models, farm/stock, reports, reports/compute, tasks | the read page of health events, crud, farm, farm/health, reports, reports/compute, tasks |
+| kind | varchar(20) |  |  | HealthEventForm › Event | crud, farm, farm/health, farm/models, farm/stock, reports, reports/compute | the read page of health events, crud, farm, farm/health, reports, reports/compute |
 | signs | text[] |  |  | HealthEventForm › Event | config, core, farm, farm/models, sensors-ingest/src | the read page of health events, config, core, farm |
 | diagnosis | varchar(30) |  |  | HealthEventForm › Diagnosis | core, farm, farm/health, farm/models, farm/resources, reports, reports/compute | the read page of health events, core, farm, farm/health, farm/resources, reports, reports/compute |
 | confirmation | varchar(20) |  |  | HealthEventForm › Diagnosis | farm, farm/health, reports, reports/compute | the read page of health events, farm, farm/health, reports, reports/compute |
@@ -2940,7 +2940,7 @@ The water each species can be kept in, or one life stage of it: from which value
 | species_id | uuid |  | species (CASCADE) | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, farm, farm/resources, farm/water |
 | parameter | varchar(30) |  |  | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, alarms, farm, farm/resources, farm/water |
 | water_type | varchar(20) |  |  | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, farm, farm/resources, farm/water |
-| stage | varchar(20) |  |  | WaterLimitForm › Limit | core, farm, farm/models, farm/water | the read page of water limits, core, farm, farm/water |
+| stage | varchar(20) |  |  | WaterLimitForm › Limit | core, farm, farm/models, farm/resources, farm/water | the read page of water limits, core, farm, farm/resources, farm/water |
 | min_weight_g | numeric(10, 2) | yes |  | WaterLimitForm › Limit | farm/models | the read page of water limits |
 | max_weight_g | numeric(10, 2) | yes |  | WaterLimitForm › Limit | farm/models | the read page of water limits |
 | critical_low | numeric(10, 4) | yes |  | WaterLimitForm › Limit | alarms, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors | the read page of water limits, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors |

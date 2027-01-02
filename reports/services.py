@@ -1,18 +1,21 @@
-"""The two acts on a report that are not edits of its form: recording that it was filed, which freezes its content,
-and starting a correction of a filed one. Each locks the report, checks it, writes and logs in one transaction."""
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+"""The acts on a report that are not edits of its form: recording that it was filed, which freezes its content, starting a
+correction of a filed one, and telling Mattilsynet of a health event, which files its notice in the same moment (`tell`). Each locks
+the report, checks it, writes and logs in one transaction."""
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import access, audit, platform
+from farm.health import notices, read as health_read
 from farm.models import Batch, Tank
 from farm.stock import read as stock_read
 from farm.models.species import SALMONID_CODES
 from core.models import AuditLog
 
 from . import compute, due, labels, periods
-from .kinds import BY_FACILITY, EVENTS
+from .kinds import BY_FACILITY, EVENTS, ReportKind
 from .models import (
     ASKED_AT_FILING, FORMS, NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, Report,
     ReportSnapshot,
@@ -20,6 +23,7 @@ from .models import (
 
 # Who may (asked by each act itself, whoever calls: the data-layering audit, L-6): the report pages' rights.
 CHANGE, ADD = 'reports.change_report', 'reports.add_report'
+NOTIFY = 'reports.notify_report'            # only that Mattilsynet was told of a health event (`tell`)
 
 # The format of a notice that was recorded on the health event before notices existed (its time only).
 LEGACY_FORMAT = 0
@@ -27,6 +31,9 @@ LEGACY_FORMAT = 0
 # The leaves of a content that name rather than count (reports/labels.py, which also prints them as written): a change
 # of one is "identity changed since filing".
 IDENTITY_LEAVES = labels.IDENTITY_LEAVES
+
+# What is told of a health event (`tell`).
+TOLD = ('found_at', 'what_happened', 'cause', 'fish_dead', 'measures', 'contact_name', 'contact_email', 'contact_phone')
 
 # The answers a correction starts from: the report's own (the row lists are copied too).
 CARRIED = ('contact_name', 'contact_email', 'contact_phone', *NARRATIVE, 'no_cleaner_feed', 'notes')
@@ -65,12 +72,12 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
     on a question for the authority that is still open or was answered differently from what the report does (`acknowledged`: the numbers the person confirmed by hand), which is
     logged with the question's text."""
     access.require(user, CHANGE)
-    return filed(user, report, submitted_at=submitted_at, channel=channel, reference=reference, version=version,
-                 content_sha256=content_sha256, acknowledged=acknowledged, authority_id=authority_id)
+    return _filed(user, report, submitted_at=submitted_at, channel=channel, reference=reference, version=version,
+                  content_sha256=content_sha256, acknowledged=acknowledged, authority_id=authority_id)
 
 
-def filed(user, report, *, submitted_at, channel, reference, version, content_sha256, acknowledged=(), authority_id=''):
-    """What `submit` does, for a caller that has asked its own right (reports/notice.py)."""
+def _filed(user, report, *, submitted_at, channel, reference, version, content_sha256, acknowledged=(), authority_id=''):
+    """What `submit` does, for a caller that has asked its own right (`tell`)."""
     with transaction.atomic():
         current = Report.objects.select_for_update().get(pk=report.pk)
         if current.version != version:
@@ -250,11 +257,11 @@ def start_correction(user, report):
     """A new draft that corrects the filed `report`: its key and its answers, to be checked against the records as
     they are now and filed again. Refused for a report not filed or one that already has a live correction."""
     access.require(user, ADD)
-    return correction_of(user, report)
+    return _correction_of(user, report)
 
 
-def correction_of(user, report):
-    """What `start_correction` does, for a caller that has asked its own right (reports/notice.py)."""
+def _correction_of(user, report):
+    """What `start_correction` does, for a caller that has asked its own right (`tell`)."""
     from .resources import ReportResource
     with transaction.atomic():
         original = Report.objects.select_for_update().get(pk=report.pk)
@@ -275,6 +282,44 @@ def correction_of(user, report):
                 name: getattr(row, name) for name in ROW_FIELDS[related]}) for row in rows])
         audit.record_create(user, draft, ReportResource.recorded(draft), entity_type=ReportResource.entity_type())
     return draft
+
+
+def may_tell(user):
+    """Whether the person may record that Mattilsynet was told of a health event: by this right, or by the reports' own."""
+    return user.has_perm('farm.view_healthevent') and (
+        user.has_perm(NOTIFY) or user.has_perm(ADD) and user.has_perm(CHANGE))
+
+
+def tell(user, event, *, told_at, channel, reference, answers):
+    """Records that Mattilsynet was told of `event` at `told_at`, through `channel`, with `answers` ({a field of TOLD: what was
+    told}): the event's notice, made (or its draft filled in, or a correction of the one that told of another diagnosis started)
+    and filed in one transaction; returns it. Refused when it owes no notice, or Mattilsynet has been told."""
+    if not may_tell(user):
+        raise PermissionDenied
+    from .resources import ReportResource
+    with transaction.atomic():
+        event = health_read.event_of(event.pk, lock=True)
+        if event is None or not notices.pending([event]):
+            raise ValidationError({NON_FIELD_ERRORS: _('This event owes no notice any more: Mattilsynet has been told of it, or its '
+                                                      'diagnosis was changed.')})
+        kind = ReportKind.DISEASE if event.notifiable else ReportKind.WELFARE
+        standing = Report.objects.filter(~Exists(Report.objects.filter(corrects=OuterRef('pk'))), kind=kind, health_event=event).first()
+        if standing is not None and standing.submitted_at is not None:
+            standing = _correction_of(user, standing)
+        notice = standing or Report(kind=kind, site=event.site, health_event=event, occurred_on=event.date, created_by=user)
+        before = ReportResource.recorded(notice) if standing is not None else None
+        for name, value in answers.items():
+            setattr(notice, name, value)
+        notice.updated_by = user
+        notice.full_clean()
+        notice.save()
+        if before is None:
+            audit.record_create(user, notice, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
+        else:
+            audit.record_update(user, notice, before, ReportResource.recorded(notice), entity_type=ReportResource.entity_type())
+        notice.refresh_from_db()                       # the times as the database gives them back, which is what `_filed` compares with
+        return _filed(user, notice, submitted_at=told_at, channel=channel, reference=reference, version=notice.version,
+                      content_sha256=compute.content_hash(compute.compute(notice).content))
 
 
 def differences(report):

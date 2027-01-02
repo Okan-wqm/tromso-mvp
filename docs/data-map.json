@@ -23389,8 +23389,7 @@
             "farm/resources",
             "farm/stock",
             "reports",
-            "reports/compute",
-            "tasks"
+            "reports/compute"
           ],
           "shown_at": [
             "the read page of health events",
@@ -23398,8 +23397,7 @@
             "farm/health",
             "farm/resources",
             "reports",
-            "reports/compute",
-            "tasks"
+            "reports/compute"
           ],
           "unread": "",
           "unseen": ""
@@ -23460,8 +23458,7 @@
             "farm/models",
             "farm/stock",
             "reports",
-            "reports/compute",
-            "tasks"
+            "reports/compute"
           ],
           "shown_at": [
             "the read page of health events",
@@ -23469,8 +23466,7 @@
             "farm",
             "farm/health",
             "reports",
-            "reports/compute",
-            "tasks"
+            "reports/compute"
           ],
           "unread": "",
           "unseen": ""
@@ -44517,12 +44513,14 @@
             "core",
             "farm",
             "farm/models",
+            "farm/resources",
             "farm/water"
           ],
           "shown_at": [
             "the read page of water limits",
             "core",
             "farm",
+            "farm/resources",
             "farm/water"
           ],
           "unread": "",

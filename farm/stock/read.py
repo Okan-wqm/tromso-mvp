@@ -381,6 +381,24 @@ def _summed(*by, **where):
             .annotate(fish=Sum('count_delta')))
 
 
+def fish_at_ends(unit_ids, day):
+    """({unit id: the fish in it as `day` began}, {unit id: as it ended}), the units of `unit_ids` that hold or held fish: the
+    fish there now, less what came and left since (so that only the days since are summed, whatever the ledger's age)."""
+    now = {row['unit_id']: row['fish'] for row in present('unit_id', unit_id__in=unit_ids)}
+    evening, morning = dict(now), dict(now)
+    for row in live_lines().filter(unit__in=unit_ids, operation__date__gte=day).order_by().values('unit_id').annotate(
+            since=Sum('count_delta'), later=Sum('count_delta', filter=Q(operation__date__gt=day))):
+        morning[row['unit_id']] = now.get(row['unit_id'], 0) - row['since']
+        evening[row['unit_id']] = now.get(row['unit_id'], 0) - (row['later'] or 0)
+    return morning, evening
+
+
+def died_since(first):
+    """{unit id: the fish recorded dead in it from the day `first` on}."""
+    return {row['unit_id']: -row['died'] for row in live_lines().filter(DIED, operation__date__gte=first)
+            .order_by().values('unit_id').annotate(died=Sum('count_delta'))}
+
+
 # From how many units on a page's question where fish are is answered from the sum of every unit, read once: a page of the farm
 # asks it for its units, for those of a loop, for those a hold can have come through, each a sum of every line there ever was.
 MANY = 12

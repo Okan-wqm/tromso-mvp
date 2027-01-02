@@ -36,6 +36,10 @@ NOT_A_WRITER = {
     'tasks.services.may_work_on': 'a question (may this person work on the task), no write',
     'tasks.services.note_out_of_sight': "the log's entry of what the person was told, inside the checked save of a task, a "
                                         "recurring task or an experiment's places",
+    'tasks.services.make_of_event': "the event's step: the task of what it recommends, inside the event's checked save "
+                                    '(farm.health.services, tasks/advice.py)',
+    'tasks.services.follow_event': "the same step for a task that is there, inside the event's checked save, closing or void",
+    'reports.services.may_tell': 'a question (may this person record that Mattilsynet was told), no write',
     'tasks.services.withdraw': "replan's step, inside replan's checked call",
     'hr.services.can_plan': 'a question (may this person plan shifts), no write',
     'hr.services.own_record': "a question (is it this person's own record), no write",

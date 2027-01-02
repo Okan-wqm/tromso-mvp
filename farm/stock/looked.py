@@ -10,7 +10,6 @@ from typing import NamedTuple
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
-from django.db.models import Q, Sum
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext
 
@@ -53,7 +52,7 @@ def record_none_dead(user, units, day, answer=None):
             error = ValidationError({'unusual_ack': [say() for say in asked]})
             error.unusual = unusual.fingerprint(asked)
             raise error
-        morning, evening = _fish(ids, day)
+        morning, evening = read.fish_at_ends(ids, day)
         empty = sorted(unit.code for unit in units.values() if not (morning.get(unit.pk) or evening.get(unit.pk)))
         if empty:
             raise ValidationError({NON_FIELD_ERRORS: _('No fish were in %(units)s on %(date)s: nothing to look at there.') % {
@@ -116,18 +115,6 @@ def said(row, dead=0):
     return none if not dead else _('%(round)s; at another look the same day: %(fish)s dead') % {'round': none, 'fish': fish(dead)}
 
 
-def _fish(unit_ids, day):
-    """({unit id: the fish in it as `day` began}, {unit id: as it ended}), the units of `unit_ids` that hold or held fish: the
-    fish there now, less what came and left since (so that only the days since are summed, whatever the ledger's age)."""
-    now = {row['unit_id']: row['fish'] for row in read.present('unit_id', unit_id__in=unit_ids)}
-    evening, morning = dict(now), dict(now)
-    for row in read.live_lines().filter(unit__in=unit_ids, operation__date__gte=day).order_by().values('unit_id').annotate(
-            since=Sum('count_delta'), later=Sum('count_delta', filter=Q(operation__date__gt=day))):
-        morning[row['unit_id']] = now.get(row['unit_id'], 0) - row['since']
-        evening[row['unit_id']] = now.get(row['unit_id'], 0) - (row['later'] or 0)
-    return morning, evening
-
-
 @dataclass(frozen=True)
 class Missing:
     """A site's units with fish in which nobody is known to have looked on `day`, the site's today or the day before it."""
@@ -173,7 +160,7 @@ def _unlooked(units, back, when):
         by_day[day_of[unit.pk]].add(unit.pk)
     waiting = set()
     for day, ids in by_day.items():
-        morning, evening = _fish(ids, day)
+        morning, evening = read.fish_at_ends(ids, day)
         held = {unit_id for unit_id, fish in evening.items() if fish > 0 and morning[unit_id] > 0}
         waiting |= held - _looked(held, day)
     if waiting:

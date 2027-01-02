@@ -78,6 +78,7 @@ WRITE_PATHS = {
     'farm/health/courses.py': 'what was answered when fish in the middle of a course were moved, inside the stock services’ calls',
     'farm/health/effect.py': 'what was said of a treatment’s effect, each word kept',
     'farm/health/prescriptions.py': 'the copies of prescriptions, each kept',
+    'farm/stock/looked.py': 'the daily round: that somebody looked in a unit and found none dead, and its void',
     'farm/loops.py': 'which system a unit was in and what a system was nested in, over time: a move on an earlier moment, a '
                      'correction and what a restore puts back (a move now is the database’s, by its triggers)',
     'farm/water/points.py': 'the sampling points',

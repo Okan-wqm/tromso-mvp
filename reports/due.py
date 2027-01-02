@@ -556,8 +556,8 @@ def _unexplained(today, existing, rows, only=None):
     site's line says what is asked of them (`_still_unclear`)."""
     unexplained = Q(kind=HealthEvent.Kind.MORTALITY) | Q(reassessed_on__isnull=False)
     events = list(HealthEvent.objects.filter(unexplained & Q(diagnosis='', closed_on__isnull=True) | Q(serious_welfare=True),
-                                             **({'site': only} if only else {}))
-                  .exclude(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))
+                                             ~Q(diagnosis__in=diseases.NOTIFIABLE), **({'site': only} if only else {}))
+                  .select_related('site'))
     told, assessing = notices.told(events) or {}, {}
     for event in reversed(events):                          # the oldest first
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:

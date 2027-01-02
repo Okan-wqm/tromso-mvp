@@ -21633,6 +21633,9 @@ msgstr "Protokoll"
 msgid "Published in"
 msgstr "Publisert i"
 
+msgid "Published values to start from stand under the list."
+msgstr "Publiserte verdier å begynne med står under listen."
+
 msgid ""
 "Published values to start from. Each opens a new limit with the values and their source filled "
 "in: look at them with your vet, change what does not fit your fish, and save. Nothing is set "
@@ -24406,9 +24409,6 @@ msgstr "Begynn gjenfangst med en gang (§ 39)."
 
 msgid "Start despite these warnings"
 msgstr "Start til tross for disse advarslene"
-
-msgid "Start from a published value"
-msgstr "Start fra en publisert verdi"
 
 msgid "Start from a ready role"
 msgstr "Start fra en ferdig rolle"

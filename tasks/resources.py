@@ -19,7 +19,8 @@ from core.dates import read_day
 from core.query import Sorting, named
 from core.widgets import NONE
 from farm.clocks import clocks
-from farm.models import HealthEvent, Tank
+from farm.health import read as health_read
+from farm.models import Tank
 from farm.stock.dates import site_today
 
 from . import places, read, services, words
@@ -273,7 +274,7 @@ def drawer_context(request, task, here, close_url):
     recorded = read.record_of(user, task)
     return {
         'drawer': task, 'close_url': close_url, 'here': here,
-        'drawer_event': HealthEvent.objects.filter(pk=task.health_event_id).first()
+        'drawer_event': health_read.event_of(task.health_event_id)
         if task.health_event_id and user.has_perm('farm.view_healthevent') else None,
         'drawer_place': task.place, 'drawer_lines': list(task.checklist.select_related('done_by')),
         'drawer_notes': list(task.notes.select_related('author')),

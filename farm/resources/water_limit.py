@@ -68,6 +68,8 @@ class WaterLimitResource(Resource):
 
         from ..templatetags.water import bound
 
+        offers = starts.offered(context['missing'], context['borrowed']) if view.request.user.has_perm(cls.perm('add')) else []
+        below = str(_('Published values to start from stand under the list.'))
         notices = []
         if context['missing']:
             missing = context['missing']
@@ -77,22 +79,17 @@ class WaterLimitResource(Resource):
                 % {'count': len(missing)} + '.', detail=' '.join([str(_(
                     'These fish are kept today, and no limit judges these values for them: their water does '
                     'not read OK while it has such a value. Add the limits your vet or guideline gives.')),
-                    *([str(starts.NITRITE)] if nitrite else [])]),
+                    *([below] if any(not offer.start.stage for offer in offers) else []), *([str(starts.NITRITE)] if nitrite else [])]),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')
                        + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters) for entry in missing]))
         if context['borrowed']:
-            notices.append(L.notice('borrowed', 'warning', _('Eggs and alevins judged by the limits of grown fish') + '.', detail=_(
+            notices.append(L.notice('borrowed', 'warning', _('Eggs and alevins judged by the limits of grown fish') + '.', detail=' '.join([str(_(
                 'Eggs and alevins are kept today with no limit of their own for these values: the limits for every stage judge them, '
-                'which are the grown fish’s. They need limits of their own, the temperature above all. Add the limits your vet or your egg supplier gives.'),
+                'which are the grown fish’s. They need limits of their own, the temperature above all. Add the limits your vet or your egg supplier gives.')),
+                *([below] if any(offer.start.stage for offer in offers) else [])]),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label}): "
                        + ', '.join(str(parameter.label) for parameter in entry.parameters) for entry in context['borrowed']]))
-        offers = starts.offered(context['missing'], context['borrowed']) if view.request.user.has_perm(cls.perm('add')) else []
-        if offers:
-            notices.append(L.notice('starts', 'info', _('Start from a published value') + '.', detail=_(
-                'Published values to start from. Each opens a new limit with the values and their source filled in: look at '
-                'them with your vet, change what does not fit your fish, and save. Nothing is set until you save.'),
-                more=[(offer.url, offer.said) for offer in offers]))
         rows, groups = [], []
         for at, (_species, limits) in enumerate(groupby(objects, key=lambda limit: limit.species_id)):
             limits = list(limits)
@@ -116,6 +113,10 @@ class WaterLimitResource(Resource):
                         L.column('critical_high', _('Critical above'), numeric=True),
                         L.column('reference', _('Source of the values'))],
             'notices': notices, 'rows': rows, 'groups': groups,
+            'foot': [L.foot(_(
+                'Published values to start from. Each opens a new limit with the values and their source filled in: look at '
+                'them with your vet, change what does not fit your fish, and save. Nothing is set until you save.'),
+                *((offer.url, offer.said) for offer in offers))] if offers else [],
             'how': [
                 L.how(_('Outside the warning bounds it is a warning, outside the critical bounds critical. On a bound it is still inside.'),
                       _('How a value is judged'), figures=False),

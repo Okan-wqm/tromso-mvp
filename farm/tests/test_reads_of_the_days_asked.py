@@ -20,7 +20,7 @@ from django.utils import timezone
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
-from ..health import services as health_services, withdrawal
+from ..health import controls, services as health_services, withdrawal
 from ..models import Batch, FeedingRecord, Medicine, MedicineWithdrawal, Treatment
 from ..models.feeding import FeedTarget
 from ..stock import read, services as stock_services, views as stock_views
@@ -366,7 +366,7 @@ class ClosedYearsTests(MixedFarm):
     # or a save that costs more every year. Ask `batches_since`, not `batches_ever_in`.
     A_BATCH = {
         # a list's filter names every batch there ever was, a row each: the list is read once (core.query.named)
-        'core/query.py:named for farm/feeding/views.py:': 1,
+        'core/query.py:named for farm/': 1, 'farm/stock/read.py:every_batch for farm/handling/gone_past.py:': 1,
         # the reports due are asked for every week and month since the site reports: they read a row a stay and its batch,
         # never a row a line or a day (Presence.whether)
         'farm/stock/read.py:whether for reports/due.py': 1, 'reports/due.py:_site for ': 1}
@@ -453,6 +453,7 @@ class ClosedYearsTests(MixedFarm):
             'a move': saved(stock_services.record_transfer, source=self.t4, batch=self.batch, day=self.today,
                             legs=[(self.t1, 100)], reason='split',
                             handling_ack=check.assess('transport', self.t4, self.today, self.batch).fingerprint),
+            'the health controls before fish leave': lambda: controls.before_delivery(self.t4, self.today),
             'a feeding': saved(feeding_services.record_feeding, unit=self.t4, day=self.today, feed=self.feed, amount_kg=D(2)),
             'a harvest': saved(stock_services.record_harvest, **fish, count=10, measured_weight_kg=D(1), facility=make_facility(),
                                handling_ack=check.assess('harvest', self.t4, self.today, self.batch).fingerprint),

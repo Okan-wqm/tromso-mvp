@@ -2,8 +2,9 @@
 production unit may hold (LAW-9, akvakulturdriftsforskriften § 47a), the density of an open cage (LAW-7, § 25) and the fallow
 after a production cycle (LAW-10, § 40)."""
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth.models import Permission
 from django.db import IntegrityError, transaction
@@ -15,7 +16,7 @@ from core.models import AuditLog, PlatformSettings
 
 from .. import withdrawal_gate
 from ..models import ProductionDepartment, Site, StockOperation, Tank
-from ..stock import at_sea, services
+from ..stock import at_sea, read, services
 from .helpers import correction_window, leave_without_site, make_facility, make_species
 from .test_stock import StockTestCase, make_unit
 
@@ -229,6 +230,23 @@ class FallowTests(SeaTestCase):
         self.assertEqual(self.standing(), f'Production fish since {self.shown(self.day(self.free_ago + 1))}, before its fallow '
                                           f'was over: the last ones left on {self.shown(self.day(100))}, free from '
                                           f'{self.shown(self.free)}')
+
+    def test_it_is_the_same_however_far_back_the_first_read_goes(self):
+        """Only the last cycle is read: from a few years back, and further back for a site whose last empty day lies before."""
+        everything = read.production_changes([self.site.pk])[self.site.pk]
+        for days in (1, 40, 99, 100, 101, 149, 150, 151, 4000):
+            with self.subTest(days=days), mock.patch.object(at_sea, 'LOOKED_BACK', timedelta(days=days)):
+                self.assertEqual(self.standing(), f'Over since {self.shown(self.free)}: the last production fish left on '
+                                                  f'{self.shown(self.day(100))}')
+                self.assertIn('fallow_ack', self.refused(self.restock, self.free_ago + 1))
+                since = self.day(days)
+                part = read.production_changes([self.site.pk], since=since).get(self.site.pk, [])
+                before = sum(fish for day, _order, _pk, fish in everything if day < since)
+                self.assertEqual(part, [(since - timedelta(days=1), 0, None, before)] * bool(before)
+                                 + [event for event in everything if event[0] >= since])
+        self.restock(self.free_ago - 5)
+        with mock.patch.object(at_sea, 'LOOKED_BACK', timedelta(days=1)):
+            self.assertEqual(self.standing(), f'Production fish since {self.shown(self.day(self.free_ago - 5))}')
 
     def test_from_the_day_it_is_over_nothing_is_asked_and_the_months_are_the_farms(self):
         PlatformSettings.objects.update(fallow_months=3)

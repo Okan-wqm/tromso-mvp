@@ -916,8 +916,10 @@ keeps nothing, and a write reads its fish anew after its locks. **Nothing is sto
 the database for one figure alone, the feed conversion of the units list and the drawer (shown with two decimals and used
 nowhere else); whatever is stored, filed, exported or held against a limit splits each feeding by itself.
 `farm/tests/test_reads_of_the_days_asked.py` holds the figures to those of the whole history, and THE guard: years of
-closed batches put behind a small farm add no row to what the pages and the saves of daily work read (rows are counted,
-never time). A new reader that asks `batches_ever_in` where it means "since this day" fails it.
+closed batches put behind a small farm add no row to what every page of the menu and the saves of daily work read (rows are
+counted, never time). A new reader that asks `batches_ever_in` where it means "since this day" fails it. What a site held is read the
+same way (`production_changes(since=)`): its health controls from the first day of the year, its fallow from three years back, and from
+the first day only when it was never empty in them.
 
 **The ledger.** A batch holds its identity and origin, no count. An operation (`StockOperation`) is what
 a person did, with its date; its lines (`StockMovement`) say how many fish of which batch came into (+)

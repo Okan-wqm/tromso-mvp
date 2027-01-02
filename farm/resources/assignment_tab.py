@@ -148,12 +148,13 @@ def applies_now(model, subject_model, today):
     """{assignment id: fish it applies to today}: for every batch in a unit now, the row of `model` that applies to it
     (batch in unit, then unit, then whole batch: the one resolver), so a row read past for a more specific one counts
     no fish."""
-    present = stock_read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id', 'fish')
+    present = list(stock_read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id', 'fish'))
     rows = list(model.objects.filter(valid_from__lte=today).filter(Q(valid_until__isnull=True)
                                                                    | Q(valid_until__gte=today)))
     species_of = dict(subject_model.all_objects.filter(pk__in={row.subject_id for row in rows})
                       .values_list('pk', 'species_id'))
-    resolver = Resolver(rows, model.SUBJECT, species_of, dict(Batch.all_objects.values_list('pk', 'species_id')))
+    there = Batch.all_objects.filter(pk__in={batch_id for _unit_id, batch_id, _fish in present})
+    resolver = Resolver(rows, model.SUBJECT, species_of, dict(there.values_list('pk', 'species_id')))
     fed = {}
     for unit_id, batch_id, fish in present:
         row, _skipped = resolver.resolve(unit_id, batch_id, today)

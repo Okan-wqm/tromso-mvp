@@ -25,8 +25,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import Case, Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value, When
+from django.db.models.functions import Coalesce, Least
 
 from core import platform, sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
@@ -429,23 +429,49 @@ def partly_hidden(site_ids):
         return {unit_id for unit_id, count in by_unit().items() if seen.get(unit_id) != count}
 
 
-def production_changes(site_ids, shown=False):
+def production_changes(site_ids, shown=False, since=None):
     """{site id: [(day, order, operation id, production fish more or fewer)]} of the live operations that changed how many
     production fish a site holds, in the ledger's order (the day, then the place in it, as `ledger` reads it): every line, as
     stored, since a day worked out from some of them is a wrong day. Fish taken over with an opening balance are there from
     the day they were stocked. What a site's fallow is worked out from (farm/stock/at_sea.py). `shown`: without the units the
-    person looking may not read every line of (`partly_hidden`), for a number that is said to them (farm/health/controls.py)."""
+    person looking may not read every line of (`partly_hidden`), for a number that is said to them (farm/health/controls.py).
+    `since`: only the days from it on are asked about. What the site held before it is one event of no operation on the day before
+    it, and of the batches gone before it nothing is read (`there_since`), so a site costs the same however many years it has."""
     site, found = 'unit__production_department__site', {}
     left_out = partly_hidden(site_ids) if shown else ()
     with sealing.system('the stock: when a site held production fish, as stored'):
-        rows = list(live_lines().filter(**{f'{site}__in': list(site_ids)}, batch__species__cleaner_fish_type='')
-                    .exclude(unit__in=left_out).order_by()
-                    .values_list(site, 'operation', 'operation__date', 'operation__opening_balance', 'batch__input_date')
+        lines = (live_lines().filter(**{f'{site}__in': list(site_ids)}, batch__species__cleaner_fish_type='')
+                 .exclude(unit__in=left_out).order_by()
+                 .annotate(day=Case(When(operation__opening_balance__isnull=False, then=F('batch__input_date')),
+                                    default=F('operation__date'))))
+        if since is not None:
+            units = Tank.all_objects.filter(production_department__site__in=list(site_ids)).values_list('pk', flat=True)
+            lines = lines.filter(batch__in={batch_id for _unit_id, batch_id in there_since(units, since)})
+            for site_id, fish in lines.filter(day__lt=since).values_list(site).annotate(Sum('count_delta')):
+                if fish:
+                    found[site_id] = [(since - timedelta(days=1), 0, None, fish)]
+            lines = lines.filter(day__gte=since)
+        rows = list(lines.values_list(site, 'operation', 'day')
                     .annotate(fish=Sum('count_delta'),
                               order=Coalesce('operation__place', Min('pk'), output_field=IntegerField())).exclude(fish=0))
-    for site_id, operation, day, opening, stocked_on, fish, order in rows:
-        found.setdefault(site_id, []).append((stocked_on if opening is not None else day, order, operation, fish))
+    for site_id, operation, day, fish, order in rows:
+        found.setdefault(site_id, []).append((day, order, operation, fish))
     return {site_id: sorted(events, key=lambda event: event[:2]) for site_id, events in found.items()}
+
+
+def day_counted(operation):
+    """The day an operation's fish count from: its own, and for a takeover with an opening balance the day they were stocked."""
+    with sealing.system('the stock: the day the fish of a takeover were stocked'):
+        taken_over = live_lines().filter(operation=operation, operation__opening_balance__isnull=False).order_by()
+        return taken_over.aggregate(day=Min('batch__input_date'))['day'] or operation.date
+
+
+def first_production_days(site_ids):
+    """{site id: the day of its first live line of a production fish}, as stored; a site that never held any is left out."""
+    with sealing.system('the stock: when a site first held production fish, as stored'):
+        return dict(live_lines().filter(unit__production_department__site__in=list(site_ids), batch__species__cleaner_fish_type='')
+                    .order_by().values_list('unit__production_department__site')
+                    .annotate(first=Min(Least('operation__date', 'batch__input_date'))))
 
 
 def naming_event(event):

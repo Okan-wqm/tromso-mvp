@@ -187,7 +187,8 @@ class NextRecordTests(TestCase):
         for name, said in (('farm:mortality_round', 'Bergen · Hall A'), ('farm:water_round', 'Bergen · Hall A · Parameters')):
             with self.subTest(name):
                 page = self.client.get(reverse(name), {'site': self.site.pk, 'production_department': self.hall.pk})
-                self.assertEqual(page.context['scope'].said(), said)
+                self.assertEqual(page.context['scope'].behind(), said)
+                self.assertContains(page, '<p class="ui-filters-covered">Bergen · Hall A</p>')          # a round on paper says where it is
 
     def test_an_edit_is_never_filled_in(self):
         found = boxes(props(self, reverse('farm:productiondepartment_edit', args=[self.hall.pk])))

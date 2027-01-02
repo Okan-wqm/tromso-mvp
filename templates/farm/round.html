@@ -13,7 +13,7 @@
 {% block content %}
 {% parted_intro %}{% block round_lead %}{% endblock %}{% endparted_intro %}
 {% if UI_NEXT %}<div class="ui-plates"><section class="ui-plate" data-span="12"><div class="ui-plate-body">{% endif %}
-<form method="get" class="round-scope">{% if rows and not scope.errors %}{% include "ui/_folded_filters.html" with label=scope.said open=False said="" %}{% endif %}
+<form method="get" class="round-scope">{% if rows and not scope.errors %}{% include "ui/_folded_filters.html" with label=scope.behind open=False said="" covered=scope.said %}{% endif %}
   {% if scope.non_field_errors %}<div class="form-error" role="alert">{{ scope.non_field_errors }}</div>{% endif %}
   <div class="form-grid">
     {% with field=scope.site %}{% include "registration/_field.html" %}{% endwith %}

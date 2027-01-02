@@ -403,9 +403,9 @@ class RoundScopeForm(PlacesForm):
     include = forms.MultipleChoiceField(label=_('Also list'), required=False, widget=forms.CheckboxSelectMultiple,
                                         choices=INCLUDE_CHOICES)
 
-    def said(self):
-        """The places, and that the values the table asks for are chosen behind the same button."""
-        return f'{super().said()} · {self.fields["columns"].label}'
+    def behind(self):
+        """The values the table asks for are chosen behind the same button."""
+        return f'{self.said()} · {self.fields["columns"].label}'
 
     def scope(self):
         """(site, department, system, columns, include) chosen; columns default to the morning round's."""

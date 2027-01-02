@@ -45,8 +45,12 @@ class PlacesForm(forms.Form):
         return tuple(self.cleaned_data[name] for name in ('site', 'production_department', 'system'))
 
     def said(self):
-        """The places chosen in words: what the button says that they stand behind on a phone (farm/round.html)."""
+        """The places chosen in words: on paper they stand in the controls' place (farm/round.html)."""
         return ' · '.join(place.name for place in self.places() if place is not None)
+
+    def behind(self):
+        """What the button says that the choices stand behind: the places, and what else a round asks there."""
+        return self.said()
 
     @staticmethod
     def units(site, department, system):

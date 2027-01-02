@@ -4306,6 +4306,13 @@ def missing_limits():
         limits.judging(each, fish) for each in (code, other) if each))
 
 
+def stages_with_a_limit(codes, species_ids):
+    """[FishStage label] of the life stages that have a limit of their own for one of the parameters `codes` and these species: what an alarm
+    that ended because the fish left the stage says (alarms/sources.py)."""
+    rows = WaterLimit.objects.filter(parameter__in=codes, species_id__in=species_ids).exclude(stage='')
+    return list(dict.fromkeys(str(row.get_stage_display()) for row in rows))
+
+
 def borrowed_limits():
     """[Missing] of the eggs and alevins kept today: the parameters they are judged for by the species' own limits, the grown fish's, as
     they have none of their own (`Limits.borrowed`). As `missing_limits` counts and orders them."""

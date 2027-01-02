@@ -771,8 +771,7 @@ def _removed_limit(reading):
     with audit.source_language():
         label = str(_('Limit removed'))
         if row is None:
-            others = WaterLimit.objects.filter(parameter__in=codes, species_id__in=reading.uncovered).exclude(stage='')
-            if stages := ', '.join(dict.fromkeys(str(each.get_stage_display()) for each in others)):
+            if stages := ', '.join(water_read.stages_with_a_limit(codes, reading.uncovered)):
                 return {str(_('Life stage')): str(_('No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and '
                                                     'no limit is set for the stage they are in.') % {'stages': stages})}
             return {label: str(_('No removed limit row found: the fish have no limit row for it.'))}

@@ -306,7 +306,8 @@ SCREENS = {
     # --- water ---
     'WaterMeasurement': Screen(
         unread={name: elsewhere('the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py)')
-                for name in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())},
+                for name in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())
+                if name != 'oxygen_basis_salinity_ppt'},                # (the sample's own words read it: farm/water/messages.py)
         create=(water.record_sample, water.record_round),
         edit=no('a sample is voided and recorded again'),
         delete=(water.void_sample,),

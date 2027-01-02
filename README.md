@@ -1022,7 +1022,9 @@ may record, void or read it.
 - *Said*: each unit that had fish as the day began and has them still, in which nobody is known to have looked that day, from the
   hour the farm sets (Platform settings › Daily round, `round_by_hour`, 12 until it sets another; the law names no hour): a row a
   site under Needs attention on Production › Overview, which opens the round of that site, the Control centre's Fish, the round's
-  own page, and the unit's drawer, which says it before the hour too. Fish that came today were seen as they came.
+  own page, and the unit's drawer, which says it before the hour too. Fish that came today were seen as they came. A round nobody
+  recorded yesterday is named in the same places until it is recorded or the hour set for it has come (`looked.forgotten`;
+  `round_named_until_hour`, 12 until the farm sets another), and its row opens the round dated yesterday (`?date=`).
 - *The month's report to the authority* (`reports/compute/daily.py`) warns on how many of its unit days with fish nobody is known
   to have looked, unit by unit: 0 fish lost there is what was recorded, not what was seen. The figures themselves do not change.
 - *Not kept*: that the weather kept people from the cages (§ 12 excuses it): the day then stands as one nobody looked on.
@@ -8577,6 +8579,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
   Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
 - **The daily round is done by (hour of the day)**, 0 to 23, 12 until the owner sets another (`round_by_hour`, tab Daily round): from
   that hour of a site's own day on, a unit with fish in which nobody looked for dead fish is said (farm/stock/looked.py).
+  **Yesterday's forgotten round is named until (hour of the day)**, 0 to 24, 12 (`round_named_until_hour`, same tab): 0 is not at all.
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
   `core/server.py`): Server page.
 

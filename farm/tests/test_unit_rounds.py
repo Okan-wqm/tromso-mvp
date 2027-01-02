@@ -33,11 +33,15 @@ class LookedCase(RoundCase):
 
     def setUp(self):
         super().setUp()
-        PlatformSettings.objects.update(round_by_hour=0)
+        PlatformSettings.objects.update(round_by_hour=0, round_named_until_hour=0)
 
     def kept(self, **where):
         """[(unit, day, who)] of every live "looked, none dead"."""
         return sorted(UnitRound.objects.filter(**where).values_list('unit__code', 'date', 'created_by__username'))
+
+    def signs(self):
+        """The Control centre's signs of the rounds: this farm has no mortality limits, which has a sign of its own."""
+        return [sign.text for sign in stock_signs(self.admin) if 'mortality limit' not in sign.text]
 
     def missing(self, **options):
         return [unit.code for site in looked.missing(**options) for unit in site.units]
@@ -222,14 +226,14 @@ class MissingTests(LookedCase):
         where = urlsplit(row.url)
         self.assertEqual((where.path, parse_qs(where.query)), (reverse('farm:mortality_round'), {'site': [str(self.bergen.pk)]}))
         self.assertIn(row, attention.asks(self.admin, [], '/'))
-        self.assertEqual([sign.text for sign in stock_signs(self.admin)], ['2 units with no round today'])
+        self.assertEqual(self.signs(), ['2 units with no round today'])
         self.client.force_login(self.admin)
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), 'looked for dead fish today in T-01, T-02')
                 self.assertContains(self.client.get(self.url(ui=look)), 'No round is recorded today in T-01, T-02')
         looked.record_none_dead(self.user, [self.t1, self.t2], self.today)
-        self.assertEqual((attention.rounds(self.admin), stock_signs(self.admin)), ([], []))
+        self.assertEqual((attention.rounds(self.admin), self.signs()), ([], []))
         self.assertNotContains(self.opened(), 'data-missing-round')
 
     def test_who_only_reads_the_stock_is_sent_to_the_units_and_who_may_not_is_told_nothing(self):
@@ -251,6 +255,68 @@ class MissingTests(LookedCase):
         self.client.force_login(self.admin)
         page = self.client.get(reverse('core:platformsettings_edit', args=[PlatformSettings.get().pk]))
         self.assertContains(page, 'name="round_by_hour"')
+
+
+class ForgottenTests(LookedCase):
+    """The independent check's finding 6: a round nobody recorded was named on its own day only."""
+
+    def setUp(self):
+        super().setUp()
+        PlatformSettings.objects.update(round_by_hour=12, round_named_until_hour=12)
+        self.admin = get_user_model().objects.create_superuser('boss', 'boss@example.com', 'x')
+        self.at(8)
+
+    def at(self, hour):
+        self.enterContext(mock.patch(CLOCK, return_value=datetime.combine(self.today, time(hour), tzinfo=zone_of(self.bergen))))
+
+    def forgotten(self):
+        return [(unit.code, site.day) for site in looked.forgotten() for unit in site.units]
+
+    def test_yesterdays_is_named_until_it_is_recorded_or_the_hour_has_come(self):
+        yesterday = self.day(1)
+        self.assertEqual((self.missing(), self.forgotten()), ([], [('T-01', yesterday), ('T-02', yesterday)]))
+        looked.record_none_dead(self.user, [self.t1], yesterday)
+        self.assertEqual(self.forgotten(), [('T-02', yesterday)])
+        looked.record_none_dead(self.user, [self.t2], self.today)                 # today's look says nothing of yesterday
+        self.assertEqual(self.forgotten(), [('T-02', yesterday)])
+        PlatformSettings.objects.update(round_named_until_hour=8)
+        self.assertEqual(self.forgotten(), [])
+        PlatformSettings.objects.update(round_named_until_hour=24)
+        self.at(23)
+        self.assertEqual((self.missing(), self.forgotten()), (['T-01'], [('T-02', yesterday)]))
+        self.mortality(self.second, 2, days_ago=1, unit=self.t2)
+        self.assertEqual(self.forgotten(), [])
+
+    def test_at_noon_the_days_own_round_takes_its_place(self):
+        self.at(12)
+        self.assertEqual((self.missing(), self.forgotten()), (['T-01', 'T-02'], []))
+
+    def test_fish_that_came_yesterday_were_seen_as_they_came(self):
+        self.stock(self.t3, count=50, days_ago=1)
+        self.assertEqual([code for code, _day in self.forgotten()], ['T-01', 'T-02'])
+
+    def test_it_is_said_where_todays_is_and_leads_to_yesterdays_round(self):
+        [row] = attention.rounds(self.admin)
+        said = services.shown_date(self.day(1))
+        self.assertEqual((row.title, row.head), (self.bergen.name, '2 units with no round yesterday'))
+        self.assertIn(f'having looked for dead fish yesterday, {said}, in T-01, T-02', row.text)
+        self.assertEqual(self.signs(), ['2 units with no round yesterday'])
+        self.client.force_login(self.admin)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.assertContains(self.client.get(reverse('production_home'), {'ui': look}), f'dead fish yesterday, {said}, in T-01, T-02')
+                self.assertContains(self.client.get(self.url(ui=look)), f'No round is recorded for yesterday, {said}, in T-01, T-02')
+                drawer = self.client.get(reverse('farm:production_units'), {'unit': str(self.t1.pk), 'ui': look})
+                self.assertContains(drawer, 'having looked for dead fish in this unit yesterday')
+        page = self.client.get(row.url)
+        self.assertEqual(page.context['day'], self.day(1))
+        answer = self.client.post(row.url, self.sent(page, [(self.t1, None, {'count': '0'}), (self.t2, None, {'count': '0'})]))
+        self.assertEqual((answer.status_code, self.kept()), (302, [('T-01', self.day(1), 'boss'), ('T-02', self.day(1), 'boss')]))
+        self.assertEqual(attention.rounds(self.admin), [])
+
+    def test_a_day_in_the_address_that_is_none_is_today(self):
+        for text in ('2026-13-45', 'soon', self.day(-1).isoformat()):
+            self.assertEqual(self.opened(date=text).context['day'], self.today)
 
 
 class DaysTests(LookedCase):

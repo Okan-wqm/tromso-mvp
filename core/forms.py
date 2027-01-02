@@ -189,7 +189,7 @@ PLATFORM_TABS = [
     ('experiments', _('Experiments'), ['share_ending_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
     ('sensors', _('Sensors'), ['device_offline_intervals', 'calibration_soon_days']),
-    ('round', _('Daily round'), ['round_by_hour']),
+    ('round', _('Daily round'), ['round_by_hour', 'round_named_until_hour']),
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
@@ -302,6 +302,8 @@ class PlatformSettingsForm(TabbedForm):
                                'every unit with fish in which nobody has recorded dead fish, or that there were none, that day. '
                                'Akvakulturdriftsforskriften §§ 12 and 16 ask for the round every day. 0 to 23; 12 until you set '
                                'another.'),
+            'round_named_until_hour': _('A round nobody recorded is named the next day too, until it is recorded or this hour of the '
+                                        'site’s day has come. 0 to 24, where 0 is not at all; 12 until you set another.'),
             'server_silent_minutes': _('The Server page says that the server is silent, and no longer how it is, when its own '
                                        'check has said nothing for this many minutes. The check comes every five minutes: 20 is '
                                        'four missed in a row. 10 to 1440; 20 until you set another.'),

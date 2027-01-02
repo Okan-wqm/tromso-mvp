@@ -317,12 +317,13 @@ def _fallow_said(unit):
 
 def _looked_today(unit):
     """What is known of today's round of the drawer's unit (looked.py): the record that somebody looked and found none dead, or
-    whether nobody is known to have looked, and whether the hour for it has passed."""
+    whether nobody is known to have looked, and whether the hour for it has passed; and whether yesterday's was forgotten."""
     today = services.local_today(unit)
     row = looked.rounds([unit], today, today).get((unit.pk, today))
     dead = -sum(line.count_delta for lines in read.deaths_on([unit.pk], today).values() for line in lines) if row is not None else 0
     return {'drawer_round': row, 'drawer_round_said': looked.said(row, dead) if row is not None else '',
-            'drawer_unseen': bool(looked.missing([unit], early=True)), 'drawer_unseen_late': bool(looked.missing([unit]))}
+            'drawer_unseen': bool(looked.missing([unit], early=True)), 'drawer_unseen_late': bool(looked.missing([unit])),
+            'drawer_forgotten': bool(looked.forgotten([unit]))}
 
 
 def _card_alerts(request, unit):

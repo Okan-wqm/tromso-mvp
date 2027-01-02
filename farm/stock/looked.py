@@ -2,9 +2,10 @@
 supervision; § 16: mortality is checked every day). Somebody looked on a day when dead fish are recorded for it in the unit, or when
 "none dead" is (farm.models.UnitRound): the mortality round's 0 and its "none dead in the rows left empty", and a 0 in the unit's own
 dialog. Every reader of it asks here: the round's page, Production units and the drawer, the overviews and the Control centre
-(`missing`), and the month's report to the authority (`unseen`)."""
+(`missing`, and `forgotten` of the day before), and the month's report to the authority (`unseen`)."""
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import NamedTuple
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -129,25 +130,47 @@ def _fish(unit_ids, day):
 
 @dataclass(frozen=True)
 class Missing:
-    """A site's units with fish in which nobody is known to have looked today."""
+    """A site's units with fish in which nobody is known to have looked on `day`, the site's today or the day before it."""
     site: object
     units: tuple
+    day: object
+
+
+def _hour(site):
+    return timezone.localtime(timezone=zone_of(site)).hour
 
 
 def _due(site):
     """Whether the hour by which a day's round is done (Platform settings) has come on the site's clock."""
-    return timezone.localtime(timezone=zone_of(site)).hour >= platform.round_by_hour()
+    return _hour(site) >= platform.round_by_hour()
+
+
+def _still_named(site):
+    """Whether the hour until which yesterday's forgotten round is named (Platform settings) is still to come there."""
+    return _hour(site) < platform.round_named_until_hour()
 
 
 def missing(units=None, early=False):
     """[Missing] of the live units (or of `units`) with fish since before today where no look is recorded today, by site, once the
     hour set for it has come (`early`: also before it), as the person looking may read their fish. Fish that came today were looked
     at as they came."""
+    return _unlooked(units, 0, lambda site: early or _due(site))
+
+
+def forgotten(units=None):
+    """[Missing] of yesterday, as `missing` of today: a round nobody recorded is named the next day too, until it is recorded or the
+    hour set for it has come. After that it is a dash in the unit's days and a line of the month's report (`unseen`)."""
+    return _unlooked(units, 1, _still_named)
+
+
+def _unlooked(units, back, when):
+    """[Missing] of the day `back` days before today, of the sites for which `when(site)` holds."""
     units = list(Tank.objects.select_related('production_department__site') if units is None else units)
-    units = [unit for unit in units if early or _due(unit.production_department.site)]
-    by_day = defaultdict(set)
+    units = [unit for unit in units if when(unit.production_department.site)]
+    by_day, day_of = defaultdict(set), {}
     for unit in units:
-        by_day[local_today(unit)].add(unit.pk)
+        day_of[unit.pk] = local_today(unit) - timedelta(days=back)
+        by_day[day_of[unit.pk]].add(unit.pk)
     waiting = set()
     for day, ids in by_day.items():
         morning, evening = _fish(ids, day)
@@ -159,7 +182,7 @@ def missing(units=None, early=False):
     for unit in units:
         if unit.pk in waiting:
             of_site[unit.production_department.site].append(unit)
-    return [Missing(site, tuple(sorted(found, key=lambda unit: unit.code)))
+    return [Missing(site, tuple(sorted(found, key=lambda unit: unit.code)), day_of[found[0].pk])
             for site, found in sorted(of_site.items(), key=lambda item: item[0].name if item[0] else '')]
 
 

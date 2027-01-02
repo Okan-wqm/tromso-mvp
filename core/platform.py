@@ -24,7 +24,8 @@ read, so a rule that depends on one cannot read it its own way.
   `least_weighed_fish()`, `weight_spread_percent()`: the fewest fish a weighing is not asked about, and how far the weights of
   a unit's fish spread (farm/stock/sampled.py); `least_feed_per_growth()`: the least feed that can give a kilo of growth
   (farm/stock/unusual.py);
-  `round_by_hour()`: by which hour of a site's day its daily round is done (farm/stock/looked.py);
+  `round_by_hour()`, `round_named_until_hour()`: by which hour of a site's day its daily round is done, and until which hour of the
+  next day a forgotten one is named (farm/stock/looked.py);
   `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
@@ -165,6 +166,11 @@ def calibration_soon_days():
 def round_by_hour():
     """The hour of a site's day from which a unit with fish and no look for dead fish that day is said (farm/stock/looked.py)."""
     return current().round_by_hour
+
+
+def round_named_until_hour():
+    """The hour of a site's day until which yesterday's forgotten round is still said (farm/stock/looked.py)."""
+    return current().round_named_until_hour
 
 
 def server_silent_minutes():

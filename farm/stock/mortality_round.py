@@ -7,9 +7,11 @@ Beside the number to enter stands what is recorded of that batch in that unit on
 same dead are not entered by two people; what was recorded after the page was opened is asked about at the save. The units
 whose fish the person may not read are not there, and nothing says so (read.stock_of)."""
 import re
+from datetime import timedelta
 
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
+from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _, ngettext
 
 from core.crud import DRAFT, render_page
@@ -60,6 +62,15 @@ def _said(user, operations, none_dead):
         state_now(user, *units) if len(units) <= rounds.STATES_SAID else '']))
 
 
+def _past(text, today):
+    """Whether `text` is a day before today."""
+    try:
+        day = parse_date(text)
+    except ValueError:                                          # written as a day, and none
+        return False
+    return day is not None and day < today
+
+
 @permission_required(services.RECORD, raise_exception=True)
 def mortality_round(request):
     """The round: GET lists the rows, a changed day draws them again with what was typed (DRAFT), POST records them together or
@@ -82,8 +93,10 @@ def mortality_round(request):
     data = request.POST if sent and not draft else None
     left, lost = _left(sent, [(unit, share.batch) for unit, share in offered], site) if site is not None else ([], [])
     today = site_today(site)
+    # opened for another day (`?date=`, a round of yesterday nobody recorded: config/attention.py), until the page itself is sent
+    asked = {'date': request.GET['date']} if not sent and _past(request.GET.get('date', ''), today) else {}
     header = MortalityRoundForm(data, today=today, lost=lost, initial={
-        name: sent[name] for name in ('token', 'opened_on', 'date') if sent.get(name)})
+        **asked, **{name: sent[name] for name in ('token', 'opened_on', 'date') if sent.get(name)}})
     try:
         day = header.fields['date'].clean(header['date'].value())
     except ValidationError:
@@ -103,9 +116,13 @@ def mortality_round(request):
     chips = placements.of({row.unit.pk: row.unit for row in rows}.values(), request.user)       # a trial's care instructions
     for row in rows:
         row.placements = chips.get(row.unit.pk, ())
-    missing = [unit.code for found in looked.missing({row.unit.pk: row.unit for row in rows}.values()) for unit in found.units]
+    shown = list({row.unit.pk: row.unit for row in rows}.values())
+    yesterday = today - timedelta(days=1)
+    missing = [unit.code for found in looked.missing(shown) for unit in found.units] if day == today else []
+    forgotten = [unit.code for found in looked.forgotten(shown) for unit in found.units] if day in (today, yesterday) else []
     context = _context(heading=_('Mortality round'), scope=scope, site=site, header=header, rows=rows, day=day, cause_help=CAUSE_HELP,
-                       missing=', '.join(missing) if day == today else '', can_void=request.user.has_perm(services.VOID),
+                       missing=', '.join(missing), forgotten=', '.join(forgotten), yesterday=yesterday,
+                       can_void=request.user.has_perm(services.VOID),
                        one_department=department is not None, back_url=page_url({}, site=str(site.pk) if site else ''))
     if data is not None:
         def without():

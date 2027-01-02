@@ -144,21 +144,29 @@ def sea_lice(user):
 
 def rounds(user):
     """The sites with units whose fish nobody is recorded as having looked at today, once the hour set for the daily round has come
-    (farm.stock.looked.missing): a row a site, naming the units, and the way to record the round there."""
+    (farm.stock.looked.missing), and those of yesterday until the hour set for them (`forgotten`): a row a site and day, naming the
+    units, and the way to record the round there."""
     if not user.has_perm('farm.view_stockoperation'):
         return []
-    found = looked.missing()
-    count = sum(len(each.units) for each in found)
+    today, before = looked.missing(), looked.forgotten()
+    count, count_before = (sum(len(each.units) for each in found) for found in (today, before))
     head = ngettext('%(count)s unit with no round today', '%(count)s units with no round today', count) % {'count': count}
+    head_before = ngettext('%(count)s unit with no round yesterday', '%(count)s units with no round yesterday', count_before) % {
+        'count': count_before}
     rows = []
-    for each in found:
-        site = each.site
+    for each in [*today, *before]:
+        site, late = each.site, each in before
         records = site is not None and user.has_perm(RECORD)
-        address = f"{reverse('farm:mortality_round')}?{urlencode({'site': site.pk})}" if records else reverse('farm:production_units')
-        rows.append(Ask('round', f'round-{site.pk if site else "none"}', 'list-checks', _('No round'), site.name if site else _('No site'),
-                        _('Nobody is recorded as having looked for dead fish today in %(units)s. Look, and record the round, also when '
-                          'there are none.') % {'units': _named([unit.code for unit in each.units], len(each.units))},
-                        address, _('Mortality round') if records else _('Production units'), head, page=address))
+        asked = {'site': site.pk, **({'date': each.day.isoformat()} if late else {})} if records else {}
+        address = f"{reverse('farm:mortality_round')}?{urlencode(asked)}" if records else reverse('farm:production_units')
+        units = {'units': _named([unit.code for unit in each.units], len(each.units)), 'day': shown_date(each.day)}
+        rows.append(Ask('round', f'round-{"yesterday-" if late else ""}{site.pk if site else "none"}', 'list-checks', _('No round'),
+                        site.name if site else _('No site'),
+                        (_('Nobody is recorded as having looked for dead fish yesterday, %(day)s, in %(units)s. Record that round if somebody '
+                           'looked; if nobody did, look now.') if late else
+                         _('Nobody is recorded as having looked for dead fish today in %(units)s. Look, and record the round, also when '
+                           'there are none.')) % units,
+                        address, _('Mortality round') if records else _('Production units'), head_before if late else head, page=address))
     return rows
 
 

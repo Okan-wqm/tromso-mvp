@@ -7,7 +7,7 @@
 {% block round_lead %}<p class="panel-help">{% trans "One row for each batch in a unit with fish. 0 is kept as your round of the unit: you looked and found none dead. A row without a number is not recorded, unless you say below that none were dead in them. Weighed dead fish, a cull, or deaths under a health event are recorded from the unit itself." %}</p>{% endblock %}
 {% block round_show %}{% trans "Show the units" %}{% endblock %}
 {% block round_header %}{% with field=header.date %}{% include "registration/_field.html" %}{% endwith %}{% with field=header.none_dead %}{% include "registration/_field.html" %}{% endwith %}{% endblock %}
-{% block round_rows %}{% if missing %}<div class="notice notice-warning" data-missing-round><p>{% blocktrans trimmed with units=missing %}No round is recorded today in {{ units }}: look for dead fish there and record it, also when there are none.{% endblocktrans %}</p></div>{% endif %}<p class="help">{{ cause_help }}</p>
+{% block round_rows %}{% if missing %}<div class="notice notice-warning" data-missing-round><p>{% blocktrans trimmed with units=missing %}No round is recorded today in {{ units }}: look for dead fish there and record it, also when there are none.{% endblocktrans %}</p></div>{% endif %}{% if forgotten %}<div class="notice notice-warning" data-forgotten-round><p>{% blocktrans trimmed with units=forgotten day=yesterday|date:"DATE_FORMAT" %}No round is recorded for yesterday, {{ day }}, in {{ units }}: record it with that date if somebody looked.{% endblocktrans %}</p></div>{% endif %}<p class="help">{{ cause_help }}</p>
   <div class="ui-table-wrap">
     <table class="ui-table places-table">
       <thead>

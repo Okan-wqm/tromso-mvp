@@ -113,7 +113,8 @@ class minimum_withdrawal(SettingFor):
 def no_round_asked(test):
     """The units nobody looked in today are not asked about in `test` (farm/stock/looked.py): for the tests of the other questions of
     the overviews, whose units nobody walks and whose answers would else change at the hour the round is due."""
-    test.enterContext(mock.patch('farm.stock.looked._due', return_value=False))
+    for asked in ('_due', '_still_named'):
+        test.enterContext(mock.patch(f'farm.stock.looked.{asked}', return_value=False))
 
 
 def no_rise_judged():

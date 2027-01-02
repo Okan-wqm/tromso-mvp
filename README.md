@@ -963,8 +963,8 @@ write, and the withdrawals are worked out once for the round; only when its deat
 person may not read are no row, and nothing says so. Weighed dead fish and deaths under a health event are recorded from the
 unit.
 What a round is, this one, the feeding round (`/operations/feeding/board/round/`) and the water round (`/operations/water/round/`), stands in one place: `farm/rounds.py` (the save,
-the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. On a phone
-the places stand behind one button that names them ("Test Site North · Hall A") as soon as there are rows: whoever walks the hall
+the keys, what is said on which row), `farm/forms/rounds.py` (the places, its address) and `templates/farm/round.html`. The
+places stand behind one button that names them ("Test Site North · Hall A"; a water round's also "Parameters") as soon as there are rows: whoever walks the hall
 chose them once, and the first unit with its field is then in sight. While nothing is chosen, or the choice has an error or no
 rows, they stand open. It is the button of the lists' filters (`templates/ui/_folded_filters.html`), which opens by itself when the
 address sets a filter; a round's address always sets its places, so its button does not.
@@ -2362,7 +2362,8 @@ production department or a system of it, a row for the fish of each unit and one
 given in kilos, the feed and a remark; the day, the time of the last meal and the meals are the round's, for every row. **Nothing
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
 (`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
-a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
+a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand,
+or, without one, the feed the unit had last, said under it ("As last time"). A row
 without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
 water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
@@ -9637,6 +9638,11 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   a press that ends the typing is the save and no draft starts under it; a press made while a draft is out waits and is
   carried out once if the form still shows what was pressed for, else the form says to look and press again; after a
   lost draft Save asks for the draft first;
+- `keys.ts` the phone's keyboard: how much of the window it takes (`--keys-h`), so a form's buttons stand over it and the box
+  being typed in stands between the bars;
+- `pick.ts` a long list of choices searched by typing, over the select the form posts (by its words without accents, the
+  ones in order of the server's groups); a short one and a form without script keep the browser's own list;
+- `code-box.ts` a scanner's Enter in a code's box goes to the next box;
 - `auth.ts` the show/hide password button;
 - `stale.ts` what a page says when what it shows is old: "Not updated since 14:32" or "Signed out, or no longer available"
   above every polled part without words of its own (a question mark on a menu entry's number), a notice with the way back
@@ -10516,7 +10522,25 @@ What one tab needed and the next ones will too lives in `core/`:
   (`EntryKey.note` / `record_of`, cross review F7): one mechanism. A key that already stands for a record of another
   kind (tampering, a broken client) is refused with a reason on the form, never a server error (F7c).
 - `Output` (`core/widgets.py`): a value the form shows but nobody types (a unit's volume), on a
-  disabled field so a posted value is never read.
+  disabled field so a posted value is never read. `CODE`: the attributes of a box for a code read off a bag or a plate (a lot,
+  a serial number), where a scanner's Enter goes to the next box instead of saving (`frontend/code-box.ts`).
+- **How a form asks** is said in the form's class and worked out on the server (`core/asking.py`), the same for the
+  islands' payload and the server's own field template (`{% asked field as ask %}`); the browser draws what it is told:
+  - `rare = (names)`: what is asked now and then. It stands folded as "More", last in its group, with the names of what is
+    in it and any value it starts with, and is open as soon as one is filled in or wrong. `Fieldset(…, rare=True)` folds a whole group under
+    its own name. What must be answered is never in it unless it starts with a value (`core/tests_asking.py`, every form);
+  - a unit at the end of a figure's name ("Feed given (kg)") stands in its box; a screen reader hears the whole name;
+  - of a long help the first sentence stands under the box and the rest behind "More about this". What is so of this record
+    (`asking.remark(form, name, text)`: what the day has already, what is left of a leave) and what a tick means are never behind it;
+  - "optional" is said of every box that may stay empty, once over a group of them; a list of four choices at most that must be
+    answered is drawn as buttons;
+  - what is usual is filled in and said under the box: `asking.suggest(form, name, value)` ("As last time": the feed a unit had last),
+    `mine = 'site'` (the person's own site, else the only one), `again = (names)` (what the next new record keeps of the one just
+    made, with "Create and add another" beside Create). Never for a figure somebody measures, counts or weighs;
+  - a refused form says over it how many things are to be put right, with a press to each box.
+- **From unit to unit** (`farm/onward.py`): the dialogs of one unit's dead fish, weight, meal and water sample offer "Save, then N-06", the
+  next unit with fish on the site as the list of units stands; the last one offers nothing. A round opened without a site
+  opens at the person's own (`farm/rounds.py`).
 - `core/formpayload.py`: a form as the JSON a new page's island draws (`?ui=next`). It is what Django's own renderer is
   handed for the old page (the bound field's label, help, required, errors; the widget's formatted value, attributes with
   the server's bounds, options), projected to JSON, so the server stays the only validator and the island posts the same
@@ -10703,7 +10727,8 @@ withdrawal's advice, a long note cut by the list). The list's title opens it for
 and the form has "View" beside its buttons for who may. It is made from the tab's own form (`core/readable.py`), so a
 field a form gets is on it the same day and there is no second list of fields: the inner tabs are its parts, each field
 is its label and its stored value in the form's words, the row lists are tables, and the latest 20 changes stand below
-(`core.audit.about`, the seal's rules kept). An empty value is said ("–"), never left out. A private field
+(`core.audit.about`, the seal's rules kept). An empty value is said ("–"); with four or more of them the page offers "Leave out the empty ones", a press of the person's
+own, never the page's (`readable.empties`; paper follows what is shown). A private field
 (`private_fields`) says "Private text", as in the log, unless the tab names it in `read_private`: a site's and a
 supplier's contacts are there to be called, so their phone and e-mail are shown, as links that call and write. A tab
 says what else it needs: `read_first` (the part that stands first: a site's Contact), `read_words(obj)` (a value the form
@@ -10734,6 +10759,8 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 2. The form on `TabbedForm` and the `Resource`, each in its own module (`farm/forms/<tab>.py`,
    `farm/resources/<tab>.py`, the model in `farm/models/<tab>.py`); the URLs and the admin follow from
    the registered resource and the model, nothing to add by hand.
+   Put the questions in the order a person knows the answers, name what is seldom asked in `rare`, what the next new one
+   keeps in `again`, and its site field in `mine` (Shared form parts, How a form asks).
    A form that names `copied` fields gives the tab a **Copy** (`Resource.copies`): the New form filled in from a record
    (`?copy=<id>`), saved by the same create. Name only what the record is, never what happened to it, and say on the form
    what is to be looked at again (Tanks, ponds & cages).

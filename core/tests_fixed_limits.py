@@ -34,6 +34,8 @@ NAMED = {
     ('frontend/save.ts', '500'): 'an HTTP status',
     ('frontend/date-input.ts', '24'): 'the hours of a day',
     ('frontend/date-input.ts', '60'): 'the minutes of an hour',
+    ('frontend/keys.ts', '1.05'): 'from which zoom the window is a part of the page, not one with a keyboard over it',
+    ('frontend/pick.ts', '340'): 'how high a list of choices stands under its box before it goes above it: the room of a window',
     ('frontend/whole.ts', '24'): 'from how many letters what a chip says is a sentence and takes two or three lines: the width of a page',
     ('frontend/wall.ts', '12'): 'how many steps the search for the size of the text takes: a bound on its cost',
     ('frontend/wall.ts', '0.25'): 'how near the search for the size of the text comes, in pixels',

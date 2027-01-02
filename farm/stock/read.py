@@ -1402,6 +1402,19 @@ def day_shown(units, day, model=StockMovement, own=False):
     return None if places and sealing.hidden_places(model, places, own=own) else day
 
 
+def next_with_fish(unit):
+    """The unit with fish after `unit` on its site, as the list of units stands (department, then code), of those whose data the
+    person may read; None when it is the last, or stands on no site."""
+    department = unit.production_department
+    if department.site_id is None:
+        return None
+    holding = {row['unit_id'] for row in fish_now('unit_id')}
+    after = Tank.objects.filter(Q(production_department__name__gt=department.name)
+                                | Q(production_department__name=department.name, code__gt=unit.code),
+                                production_department__site=department.site_id, pk__in=holding)
+    return next(iter(data_shown(after.select_related('production_department').order_by('production_department__name', 'code'))), None)
+
+
 def stock_of(units):
     """{unit id: UnitStock} of the units that hold fish now, of those whose data the person may read (`data_shown`); a
     unit without fish is left out."""

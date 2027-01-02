@@ -123,6 +123,15 @@ def feedings(unit_ids=None, since=None):
             in rows.values_list('pk', 'unit_id', 'date', 'amount_kg', 'meals', 'time', 'created_at', 'target')]
 
 
+def last_feeds(unit_ids):
+    """{(unit id, FeedTarget): the id of the feed those fish had last}, of the feedings the person may read: one read of the units,
+    each answered by its newest record (the index on unit and date), however long its history."""
+    had = {target: Subquery(FeedingRecord.objects.filter(unit=OuterRef('pk'), target=target).order_by('-date', '-created_at')
+                            .values('feed_id')[:1]) for target in FeedTarget.values}
+    return {(row['pk'], target): row[target] for row in Tank.objects.filter(pk__in=unit_ids).values('pk', **had)
+            for target in had if row[target] is not None}
+
+
 def _fed_by_day(since):
     """The live feedings of these units, each from a day of its own on (`since`: {unit id: day}), summed by the database, one
     fold.Feeding a unit, day and target. The parts of a sum are the sums of the parts but for the last digits of 28, so this is for a figure that is

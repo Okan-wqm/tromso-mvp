@@ -128,13 +128,13 @@ test('a field with the server\'s errors is invalid, says them in words and is de
   assert.match(field, /^<div class="field has-error">/);
   assert.match(field, /aria-invalid="true"/);
   const id = /<input id="([^"]+)"/.exec(field)?.[1] ?? '';
-  assert.match(field, new RegExp(`aria-describedby="${id}-help ${id}-errors"`));
+  assert.match(field, new RegExp(`aria-describedby="${id}-errors ${id}-help"`));
   assert.match(field, /<ul class="errorlist" id="[^"]+-errors"><li class="ui-field-error"><svg[^>]*>.*<\/svg>Enter nine digits\.<\/li><\/ul>/);
   assert.doesNotMatch(html(<TextField name="n" label="Name" />), /aria-invalid|has-error/);
-  assert.match(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
+  assert.match(html(<TextField name="c" label="Capacity" unit="kg" keys="decimal" />), /<span class="ui-unit"><input[^>]*inputMode="decimal"[^>]*><span class="ui-unit-label">kg<\/span>/);
   // a figure that may be below 0 has its ± inside the unit's frame too; any other has none (FBK-4)
-  assert.match(html(<TextField name="o" label="Offset" unit="°C" numeric sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
-  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" numeric />), /ui-sign/);
+  assert.match(html(<TextField name="o" label="Offset" unit="°C" keys="decimal" sign="Change the sign (+/−)" />), /<span class="ui-unit"><span class="ui-sign"><input[^>]*><button type="button" class="ui-sign-key" tabindex="-1" aria-label="Change the sign \(\+\/−\)">±<\/button><\/span><span class="ui-unit-label">/);
+  assert.doesNotMatch(html(<TextField name="c" label="Capacity" unit="kg" keys="decimal" />), /ui-sign/);
   assert.match(html(<SelectField name="s" label="Site" options={[{ value: '1', label: 'Test Site North' }]} />), /<select[^>]*><option value="1">Test Site North<\/option><\/select>/);
   assert.match(html(<CheckboxGroup name="x" label="Supplies" options={[{ value: 'f', label: 'Feed' }]} />), /^<fieldset class="field field-set"><legend>Supplies<\/legend>/);
   const form = html(<ServerForm action="/save/" csrfToken="t0k" formErrors={['Two people changed it.']} actions={<Button type="submit">Save</Button>}>x</ServerForm>);
@@ -238,11 +238,12 @@ test('the form parts draw the old page\'s markup, post the old names, and take e
   assert.match(wide, /<table class="ui-table grid-table" data-cards="">/);
   assert.ok(wide.includes('<td data-label="Feed"><input name="l-0-a"/></td>'), 'a cell named by its column');
   assert.ok(wide.includes('<td data-label="Cost"><input name="l-0-e"/></td>'));
-  // ... and at every width when its rows are many fields long (a delivery's line of ten): no table holds them side by side
-  const long = html(<RowGrid prefix="d" management={[{ name: 'd-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null} labelled
-    rows={[{ head: null, hidden: [], errors: [], cells: [<input key="a" name="d-0-a" />] }]} columns={['Product']} legend="Delivered" emptyText="" errors={[]} />);
-  assert.match(long, /<table class="ui-table grid-table" data-cards="always">/);
-  assert.ok(long.includes('<td data-label="Product"><input name="d-0-a"/></td>'));
+  // a row of many fields (a delivery's line of ten) is no row of a table: a group of its own, named by its number, its fields drawn
+  // as the form's own, those asked now and then folded last
+  const long = html(<RowGrid prefix="d" management={[{ name: 'd-TOTAL_FORMS', value: '1' }]} newRow={null} addLabel={null} labelled rowName="Row %(number)s"
+    rows={[{ head: null, hidden: [{ name: 'd-0-id', value: '7' }], errors: ['Test line error.'], cells: [<input key="a" name="d-0-a" />], more: <input name="d-0-rare" /> }]} columns={['Product']} legend="Delivered" emptyText="" errors={[]} />);
+  assert.match(long, /<fieldset class="ui-form-card"><legend>Row 1<\/legend><input type="hidden" name="d-0-id" value="7"\/><div class="ui-form-grid"><ul class="errorlist row-error"[^>]*><li>Test line error\.<\/li><\/ul><input name="d-0-a"\/><input name="d-0-rare"\/><\/div><\/fieldset>/);
+  assert.doesNotMatch(long, /<table/);
   assert.doesNotMatch(box + radios + file + ack + matrix + links + rows + wide + long, /style=/);
 });
 

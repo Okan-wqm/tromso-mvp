@@ -2,7 +2,7 @@ import re
 
 from django import forms, template
 
-from core import listprops
+from core import asking, listprops
 from core.crud import mount_of, mounted_name
 from core.formpayload import none_yet
 
@@ -49,6 +49,13 @@ def is_noted(field, notes):
     for a single control, and only for a help longer than NOTE_LONGER_THAN characters."""
     return bool(notes) and not field.use_fieldset and field.widget_type != 'checkbox' and \
         len(str(field.help_text or '')) > NOTE_LONGER_THAN
+
+
+@register.simple_tag
+def asked(field):
+    """How a field asks (core/asking.py): its words and unit, whether it may stay empty, its hint and the rest of its help,
+    what was filled in for the person. `{% asked field as ask %}`."""
+    return asking.asked(field)
 
 
 @register.filter

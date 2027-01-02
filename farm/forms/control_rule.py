@@ -10,6 +10,7 @@ CONTROL_RULE_TABS = [('rule', _('Rule'), ['production_form', 'from_fish', 'per_y
 
 
 class HealthControlRuleForm(TabbedForm):
+    rare = ('before_delivery_days', 'reference')
     tabs = CONTROL_RULE_TABS
 
     class Meta:

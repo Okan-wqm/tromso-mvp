@@ -12,12 +12,20 @@ import { changeSign, keepFocus } from '../../sign-key.js';
 import { Icon } from './Icon.js';
 import { drawIsland, readProps } from './mount.js';
 
-interface FieldBase {
-  name: string;
-  label: ReactNode;
+/** What a field says under its control: what is wrong first, then where a filled-in value is from, then the hint. */
+export interface Said {
   help?: ReactNode | undefined;
+  /** the rest of a long help, behind a press ("More about this"); the first sentence is the `help` */
+  more?: ReactNode | undefined;
+  /** what it says of a value that was filled in for the person ("As last time") */
+  suggested?: ReactNode | undefined;
   /** the server's messages for this field, in the page's language */
   errors?: string[] | undefined;
+}
+
+interface FieldBase extends Said {
+  name: string;
+  label: ReactNode;
   required?: boolean | undefined;
   /** across the whole form grid (a text area, a long name) */
   wide?: boolean | undefined;
@@ -30,32 +38,36 @@ interface FieldBase {
 
 /** The label's mark (required or optional), in words from the server. */
 export function FieldMark({ mark }: { mark?: ReactNode | undefined }) {
-  return mark ? <span className="ui-field-mark">{mark}</span> : null;
+  return mark ? <> <span className="ui-field-mark">{mark}</span></> : null;
 }
 
-function Described({ id, help, errors }: { id: string; help?: ReactNode | undefined; errors?: string[] | undefined }) {
+/** Under every control: FormParts.tsx's too. */
+export function Described({ id, help, more, suggested, errors }: Said & { id: string }) {
+  const { about } = useContext(FormWords);
   return (
     <>
-      {help ? <div className="help" id={`${id}-help`}>{help}</div> : null}
       {errors && errors.length ? (
         <ul className="errorlist" id={`${id}-errors`}>
           {errors.map((message) => <li key={message} className="ui-field-error"><Icon name="octagon" />{message}</li>)}
         </ul>
       ) : null}
+      {suggested ? <p className="ui-suggested" id={`${id}-suggested`}>{suggested}</p> : null}
+      {help ? <div className="help" id={`${id}-help`}>{help}</div> : null}
+      {more ? <details className="ui-about"><summary>{about}</summary><p className="help">{more}</p></details> : null}
     </>
   );
 }
 
-function describedBy(id: string, help?: ReactNode, errors?: string[]): string | undefined {
-  const ids = [help ? `${id}-help` : '', errors && errors.length ? `${id}-errors` : ''].filter(Boolean);
+export function describedBy(id: string, { help, suggested, errors }: Said): string | undefined {
+  const ids = [errors && errors.length ? `${id}-errors` : '', suggested ? `${id}-suggested` : '', help ? `${id}-help` : ''].filter(Boolean);
   return ids.length ? ids.join(' ') : undefined;
 }
 
 export interface TextFieldProps extends FieldBase {
   defaultValue?: string | undefined;
   type?: 'text' | 'email' | 'search' | 'password' | 'tel' | 'url' | undefined;
-  /** a figure: the decimal keyboard on a phone; the server reads "7,4" as 7.4 */
-  numeric?: boolean | undefined;
+  /** the keys a phone opens: a figure's with a comma ("7,4" is read as 7.4), or the digits alone for a whole number */
+  keys?: 'decimal' | 'numeric' | undefined;
   unit?: ReactNode | undefined;
   placeholder?: string | undefined;
   multiline?: boolean | undefined;
@@ -70,26 +82,31 @@ export interface TextFieldProps extends FieldBase {
   sign?: string | undefined;
   /** a code typed in capitals (the widget's data-uppercase): put in capitals while typing, as the classic page does */
   uppercase?: boolean | undefined;
+  /** a code read off a bag or a label, by hand or by a scanner: no spelling help, and the scanner's Enter goes to the next
+   * box (frontend/code-box.ts) */
+  code?: boolean | undefined;
 }
 
-export function TextField({ name, label, help, errors, required, wide, disabled, defaultValue, type = 'text', numeric,
-  unit, placeholder, multiline, min, max, step, autoComplete, mark, maxLength, dateInput, uppercase, sign, labelHidden }: TextFieldProps) {
+export function TextField({ name, label, help, more, suggested, errors, required, wide, disabled, defaultValue, type = 'text', keys,
+  unit, placeholder, multiline, min, max, step, autoComplete, mark, maxLength, dateInput, uppercase, code, sign, labelHidden }: TextFieldProps) {
   const id = useId();
   const box = useRef<HTMLInputElement>(null);
   const invalid = Boolean(errors && errors.length);
   const input = multiline ? (
     <textarea id={id} name={name} defaultValue={defaultValue} required={required} disabled={disabled}
-      placeholder={placeholder} maxLength={maxLength} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, help, errors)} />
+      placeholder={placeholder} maxLength={maxLength} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })} />
   ) : (
     <input id={id} ref={box} name={name} type={type} defaultValue={defaultValue} required={required} disabled={disabled}
-      placeholder={placeholder} inputMode={numeric ? 'decimal' : undefined} min={min} max={max} step={step}
-      autoComplete={autoComplete} maxLength={maxLength} data-date-input={dateInput} data-uppercase={uppercase ? '' : undefined}
+      placeholder={placeholder} inputMode={keys} min={min} max={max} step={step}
+      autoComplete={autoComplete ?? (code ? 'off' : undefined)} maxLength={maxLength} data-date-input={dateInput}
+      data-uppercase={uppercase ? '' : undefined} {...(code ? { 'data-code': '', autoCapitalize: uppercase ? 'characters' : 'off', autoCorrect: 'off',
+        spellCheck: false, enterKeyHint: 'next' as const } : {})}
       onInput={uppercase ? (event: FormEvent<HTMLInputElement>) => {
         const box = event.currentTarget;
         const { selectionStart, selectionEnd } = box;
         box.value = box.value.toUpperCase();
         box.setSelectionRange(selectionStart, selectionEnd);
-      } : undefined} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, help, errors)} />
+      } : undefined} aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })} />
   );
   const control = sign ? (
     <span className="ui-sign">{input}<button type="button" className="ui-sign-key" tabIndex={-1} aria-label={sign} onMouseDown={keepFocus}
@@ -99,7 +116,7 @@ export function TextField({ name, label, help, errors, required, wide, disabled,
     <div className={invalid ? 'field has-error' : 'field'} data-wide={wide ? '' : undefined}>
       <label htmlFor={id} className={labelHidden ? 'sr-only' : undefined}>{label}<FieldMark mark={mark} /></label>
       {unit ? <span className="ui-unit">{control}<span className="ui-unit-label">{unit}</span></span> : control}
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </div>
   );
 }
@@ -117,20 +134,20 @@ export interface SelectFieldProps extends FieldBase {
 /** A native select (the design's, with its chevron): the platform's own list on a phone, no popover to manage. */
 const optionOf = (option: SelectOption) => <option key={option.value} value={option.value} disabled={option.disabled || undefined}>{option.label}</option>;
 
-export function SelectField({ name, label, help, errors, required, wide, disabled, options, groups, defaultValue, mark, labelHidden }: SelectFieldProps) {
+export function SelectField({ name, label, help, more, suggested, errors, required, wide, disabled, options, groups, defaultValue, mark, labelHidden }: SelectFieldProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   return (
     <div className={invalid ? 'field has-error' : 'field'} data-wide={wide ? '' : undefined}>
       <label htmlFor={id} className={labelHidden ? 'sr-only' : undefined}>{label}<FieldMark mark={mark} /></label>
       <select id={id} name={name} defaultValue={defaultValue} required={required} disabled={disabled}
-        aria-invalid={invalid || undefined} aria-describedby={describedBy(id, help, errors)}>
+        aria-invalid={invalid || undefined} aria-describedby={describedBy(id, { help, suggested, errors })}>
         {options.map(optionOf)}
         {groups?.map((group, index) => (group.label
           ? <optgroup key={`${group.label}-${index}`} label={group.label}>{group.options.map(optionOf)}</optgroup>
           : group.options.map(optionOf)))}
       </select>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </div>
   );
 }
@@ -142,12 +159,12 @@ export interface CheckboxGroupProps extends FieldBase {
 }
 
 /** Boxes to tick, one or more (Supplies, Topics): a fieldset named by its legend. */
-export function CheckboxGroup({ name, label, help, errors, wide, disabled, options, defaultValues = [], mark, labelHidden }: CheckboxGroupProps) {
+export function CheckboxGroup({ name, label, help, more, suggested, errors, wide, disabled, options, defaultValues = [], mark, labelHidden }: CheckboxGroupProps) {
   const id = useId();
   const invalid = Boolean(errors && errors.length);
   return (
     <fieldset className={invalid ? 'field field-set has-error' : 'field field-set'} data-wide={wide ? '' : undefined}
-      aria-describedby={describedBy(id, help, errors)} aria-invalid={invalid || undefined} disabled={disabled}>
+      aria-describedby={describedBy(id, { help, suggested, errors })} aria-invalid={invalid || undefined} disabled={disabled}>
       <legend className={labelHidden ? 'sr-only' : undefined}>{label}<FieldMark mark={mark} /></legend>
       <div className="ui-checks">
         {options.map((option) => (
@@ -158,19 +175,19 @@ export function CheckboxGroup({ name, label, help, errors, wide, disabled, optio
           </label>
         ))}
       </div>
-      <Described id={id} help={help} errors={errors} />
+      <Described id={id} help={help} more={more} suggested={suggested} errors={errors} />
     </fieldset>
   );
 }
 
 /** A value chosen once and shown where its field stood ("Chosen once, at creation"). */
-export function FixedField({ label, value, help }: { label: ReactNode; value: ReactNode; help?: ReactNode }) {
+export function FixedField({ label, value, help, more }: { label: ReactNode; value: ReactNode; help?: ReactNode; more?: ReactNode }) {
   const id = useId();
   return (
     <div className="field">
       <span className="field-label" id={`${id}-label`}>{label}</span>
       <span className="ui-fixed" aria-labelledby={`${id}-label`}>{value}</span>
-      {help ? <div className="help">{help}</div> : null}
+      <Described id={id} help={help} more={more} />
     </div>
   );
 }
@@ -197,11 +214,18 @@ export interface ServerFormProps {
   redrawn?: ((props: unknown, refused: boolean) => boolean) | undefined;
   /** what an alert says when Esc stopped a save (it may already be recorded); none given, the page's (`FormWords`) */
   stopped?: string | undefined;
+  /** how many things are to be put right and where (core.formpayload.wrong), over the fields, each name a way to its box */
+  wrong?: Wrong | null | undefined;
+  /** its buttons stay in sight at the foot of the window while the form is (a form with boxes to fill in); a one-button form's
+   * stand where they are */
+  bar?: boolean | undefined;
 }
+
+export interface Wrong { said: string; boxes: { name: string; label: string }[] }
 
 /** The words a page gives every server form in it that does not bring its own: a record page's for the forms of its
  * panels (an own form, a row list), which have no props of their own for them (review D5-5). */
-export const FormWords = createContext<{ stopped?: string | undefined }>({});
+export const FormWords = createContext<{ stopped?: string | undefined; about?: string | undefined }>({});
 
 /** A field that changes the form itself (data-refresh) has changed: the form asks the server to draw it again with what was
  * entered, nothing saved (frontend/redraw.ts: what is typed or pressed meanwhile is kept, one rule for both looks). */
@@ -240,7 +264,7 @@ function FormNotes({ notes }: { notes: Note[] }) {
  * A field that changes the form itself asks for a draft (`sendDraft`; a button named with the marker too, Add factor): the
  * answer is drawn in place (`redrawn`), the fields stay open meanwhile, and a press waits for it (frontend/redraw.ts). */
 export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false,
-  redrawn, stopped: own }: ServerFormProps) {
+  redrawn, stopped: own, wrong, bar = true }: ServerFormProps) {
   const words = useContext(FormWords);
   const stopped = own ?? words.stopped;
   const form = useRef<HTMLFormElement>(null);
@@ -260,6 +284,14 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
     return Boolean(target);
   };
   useEffect(() => { toWrong(); }, []);
+  /** To the box of the list over the form: the fold it lies in is opened, the box focused and shown. */
+  const toBox = (name: string) => {
+    const box = [...form.current?.querySelectorAll<HTMLElement>(`[name="${CSS.escape(name)}"]`) ?? []].find((each) => !each.matches('[type="hidden"]'));
+    const fold = box?.closest('details');
+    if (fold) fold.open = true;
+    box?.focus({ preventScroll: true });
+    (box?.closest('.field') ?? box)?.scrollIntoView({ block: 'center' });
+  };
   /** This island's part of a page the server answered with, drawn in place. */
   const draw = (page: Document, refused: boolean): boolean => {
     const island = form.current?.closest<HTMLElement>('[data-island]');
@@ -327,12 +359,16 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
       for (const control of closed.current) control.inert = false;
       switched.current = [];
       closed.current = [];
-      for (const button of form.current?.querySelectorAll<HTMLButtonElement>('button[aria-busy]') ?? []) button.removeAttribute('aria-busy');
+      for (const button of form.current?.querySelectorAll<HTMLButtonElement>('button[aria-busy]') ?? []) {
+        button.removeAttribute('aria-busy');
+        delete button.dataset.saving;
+      }
     }
   }, [busy]);
   const save = async (element: HTMLFormElement, pressed: HTMLElement | null) => {
     const stop = out.current = new AbortController();
     const body = new FormData(element, pressed);
+    if (pressed) pressed.dataset.saving = word('saving');          // said in the button's own place (ds.css), which keeps its width
     const redraw = redrawOf(element);
     setBusy(true);
     redraw?.sent();
@@ -378,6 +414,13 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
           <ul className="ui-notice-body errorlist">{formErrors.map((message) => <li key={message}>{message}</li>)}</ul>
         </div>
       ) : null}
+      {wrong ? (
+        <div className="ui-wrong">
+          <Icon name="octagon" />
+          <p>{wrong.said}</p>
+          <ul>{wrong.boxes.map((box) => <li key={box.name}><button type="button" onClick={() => toBox(box.name)}>{box.label}</button></li>)}</ul>
+        </div>
+      ) : null}
       <div className="ui-form-grid" ref={fields}>{children}</div>
       {stopped && halted ? (
         <div className="ui-notice" data-tone="warning" role="alert">
@@ -386,7 +429,7 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
         </div>
       ) : null}
       {method === 'post' ? <FormNotes notes={said.notes} /> : null}
-      <div className="ui-form-actions">
+      <div className={bar ? 'ui-form-actions ui-form-bar' : 'ui-form-actions'}>
         {actions}
         {/* after the buttons: saying it never moves them under a finger on its way */}
         {method === 'post' ? <p className="help" role="status">{said.waits ? word(said.waits) : ''}</p> : null}

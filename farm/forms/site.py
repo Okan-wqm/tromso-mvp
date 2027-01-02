@@ -38,6 +38,7 @@ class OrganisationNumberField(forms.CharField):
 
 
 class SiteForm(CodedFormMixin, TabbedForm):
+    rare = ('description', 'status', 'closed_on', 'established_date', 'area_m2', 'water_capacity_m3', 'timezone', 'notes')
     tabs = SITE_FORM_TABS
 
     class Meta:

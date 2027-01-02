@@ -11,13 +11,30 @@ farm/round.html; a round adds its rows, its service and its words.
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 
-from core import already
+from django.shortcuts import redirect
+
+from core import already, asking
 from core.already import AlreadyRecorded
 from core.crud import done
+
+from .forms.rounds import PlacesForm
 
 # After a round of at most so many units each says what it holds now, as after one record; the page a longer one goes back to
 # says it of them all.
 STATES_SAID = 3
+
+
+def at_own_site(request):
+    """The address of the round at the person's own site (core.asking.own_site), for a round opened without saying where; None
+    once its address says, or when no site is theirs: the page then asks."""
+    if request.method != 'GET' or 'site' in request.GET:
+        return None
+    mine, _said = asking.own_site(PlacesForm, request.user)
+    if not mine:
+        return None
+    asked = request.GET.copy()
+    asked.update(mine)
+    return redirect(f'{request.path}?{asked.urlencode()}')
 
 
 def typed_off(data, prefixes, names, here):

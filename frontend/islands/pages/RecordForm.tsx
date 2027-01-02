@@ -12,13 +12,14 @@
 import { type FocusEvent, type FormEvent, Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { FormWords } from '../ui/Field.js';
+import { FormWords, type Wrong } from '../ui/Field.js';
+import { Fold, type FoldOf, Folds } from '../ui/Fold.js';
 import { tidy } from '../../date-input.js';
 import { DRAFT } from '../../redraw.js';
 import {
-  Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, Heading, type IconName,
+  Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FieldMark, FileField, FixedField, Heading, type IconName,
   LinkButton, LinkList, List, ListCellView, type ListColumn, ListItem, type ListRow, LoadingState, Notice, PermissionMatrix, RadioGroup,
-  RemoveBox, RowGrid, type GridRowOf, SelectField, sendDraft, ServerForm, Table, Tabs, TextField,
+  RemoveBox, RowGrid, type GridRowOf, SelectField, sendDraft, ServerForm, Table, Tabs, TextField, Within,
 } from '../ui/index.js';
 import type { ChartsProps } from '../ui/charts-parts.js';
 
@@ -43,8 +44,14 @@ export interface Field {
   noneYet?: string;
   name: string; label: string; help: Said | null; required: boolean; disabled: boolean; fieldset: boolean; errors: string[];
   widget: Widget; initial: { name: string; values: string[] } | null;
+  /** how it is asked (core/asking.py): whether it may stay empty; a figure's unit and the label without it; the rest of a long
+   * help; a short picklist as buttons; what was filled in for the person; one asked now and then (folded: `Tab.more`) */
+  optional?: boolean; unit?: string; words?: string; more?: string; buttons?: boolean; suggested?: string; rare?: boolean;
 }
-interface Tab { key: string; label: string; help: Said | null; hasErrors: boolean; fieldsets: { label: string; help: Said | null; fields: Field[] }[] }
+/** A group of a tab: under its heading, or `fold`ed under it; `optional`: every box in it may stay empty, said once. */
+interface Fieldset { label: string; help: Said | null; fields: Field[]; fold?: FoldOf; optional?: boolean }
+/** `more`: the tab's rare fields, folded last in it; `fold`: the whole part, of a new record's page (`flow`). */
+interface Tab { key: string; label: string; help: Said | null; hasErrors: boolean; fieldsets: Fieldset[]; more?: FoldOf; fold?: FoldOf }
 interface Entry { key: string; action: string; critical: boolean; by: { before: string; name: string; after: string }; when: string;
   changes: { label: string; old: string | null; new: string | null }[] }
 
@@ -56,6 +63,14 @@ export interface RecordFormProps {
   optional: string;
   tabsLabel: string;
   hasErrors: string;
+  /** the press that shows the rest of a field's long help ("More about this") */
+  about?: string;
+  /** a new record: its tabs follow one another on one page, so nothing that must be answered is out of sight */
+  flow?: boolean;
+  /** a refused form: how many things are to be put right, and each box by its name */
+  wrong?: Wrong;
+  /** the save that goes on with the next one of a round ("Save, then N-06", "Create and add another") */
+  again?: { name: string; value: string; label: string };
   /** the tab to open: the tab of the field whose change asked for a draft refresh (a tab with an error comes first) */
   openTab?: string | null;
   delete: { href: string; label: string } | null;
@@ -111,16 +126,17 @@ export type Block =
   | ({ kind: 'charts' } & ChartsProps)
   | FormBlock
   | RowsBlock;
-/** A row of a formset drawn as a table: its own heading (a replicate's name) where it has one, a cell a column. */
-export interface GridRow { head: string | null; hidden: { name: string; value: Value }[]; errors: string[]; cells: Field[][] }
+/** A row of a formset drawn as a table: its own heading (a replicate's name) where it has one, a cell a column; `more`: the
+ * rare fields of a row drawn as a card (`labelled`), folded last in it. */
+export interface GridRow { head: string | null; hidden: { name: string; value: Value }[]; errors: string[]; cells: Field[][]; more?: FoldOf }
 /** A formset as a table (a feeding table's bands, an experiment's groups): core.formpanels.grid. */
 export interface GridPart {
   kind: 'grid'; prefix: string; legend: string; columns: string[]; management: { name: string; value: Value }[];
   errors: string[]; rows: GridRow[]; empty: GridRow | null; add: string | null; emptyText: string;
   /** the legend in sight above the rows (a dialog's lines, as the classic dialog's legend) */
   caption?: boolean;
-  /** each row a card at every width, its fields under their names (a delivery's line of ten) */
-  labelled?: boolean;
+  /** each row a group of its own, its fields as the form's own (a delivery's line of ten), named by its number (`rowName`) */
+  labelled?: boolean; rowName?: string;
 }
 export interface ButtonPart { kind: 'button'; label: string; name: string; value: string; primary: boolean; disabled: boolean }
 export type FormPart = { kind: 'fields'; fields: Field[] } | { kind: 'heading'; text: string } | { kind: 'help'; text: string }
@@ -172,9 +188,6 @@ function fitted(fields: Field[], values: Record<string, string>): Record<string,
   return next;
 }
 
-/** A list of choices with no empty one among them: it holds an answer from the start. */
-const alwaysChosen = (widget: Widget): boolean => widget.kind === 'select' && options(widget).length > 0 && options(widget).every((option) => option.value !== '');
-
 /** One field of the payload, drawn by its kind. `source` is the value of the field a dependent select follows. In a row of
  * a list (`inRow`) a field is named by the list's heading row: its label is for a screen reader, without help or mark, as
  * the old row (crud/_row.html) draws it; a box keeps its words beside it (Remove, Primary). */
@@ -182,11 +195,12 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
   source: (name: string) => string | undefined; inRow?: boolean }) {
   const { widget } = field;
   const base = {
-    name: widget.name, label: field.label, help: inRow ? field.noneYet : field.noneYet ? <>{text(field.help)} {field.noneYet}</> : text(field.help), errors: field.errors,
-    // the control is required as the server drew it (a formset's row is not); the mark says what the field is: a tick box says
-    // none, since one left empty is an answer, and a question asked back is saved only with its box ticked; nor does a list
-    // that offers nothing empty, since one of its choices is always stored
-    required: Boolean(widget.attrs.required), mark: field.required || inRow || widget.kind === 'checkbox' || alwaysChosen(widget) ? undefined : optional, labelHidden: inRow,
+    // the unit stands in the box; a screen reader hears it with the name
+    name: widget.name, label: field.unit && !inRow ? <>{field.words}<span className="sr-only"> ({field.unit})</span></> : field.label,
+    more: inRow ? undefined : field.more, suggested: field.suggested, help: inRow ? field.noneYet : field.noneYet ? <>{text(field.help)} {field.noneYet}</> : text(field.help), errors: field.errors,
+    // the control is required as the server drew it (a formset's row is not); whether it may stay empty the server says
+    // (core.asking.may_be_empty), in a row of a table nobody: its heading names the column
+    required: Boolean(widget.attrs.required), mark: field.optional && !inRow ? optional : undefined, labelHidden: inRow,
   };
   const initial = field.initial ? field.initial.values.map((value) => <input key={value} type="hidden" name={field.initial?.name} value={value} />) : null;
   const disabledText = (): string => {
@@ -197,7 +211,7 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
     return str(widget.value);
   };
   if (widget.kind === 'output' || (field.disabled && !['matrix', 'links', 'checkbox'].includes(widget.kind))) {
-    return <>{<FixedField label={field.label} value={widget.kind === 'output' ? widget.shown ?? str(widget.value) : disabledText() || '–'} help={text(field.help)} />}{initial}</>;
+    return <>{<FixedField label={field.label} value={widget.kind === 'output' ? widget.shown ?? str(widget.value) : disabledText() || '–'} help={text(field.help)} more={field.more} />}{initial}</>;
   }
   let control: ReactNode;
   switch (widget.kind) {
@@ -206,12 +220,18 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
       const chosen = follows ? source(String(follows)) : undefined;
       const offered = (option: Option) => offers(widget, option, chosen);
       const own = source(widget.name);           // chosen since the form was drawn, still offered (`fitted`)
+      const now = options(widget).filter(offered).find((option) => (own === undefined ? option.selected : option.value === own))?.value;
+      if (field.buttons && !inRow) {
+        control = <RadioGroup {...base} buttons key={widget.name} defaultValue={now} options={options(widget).filter((option) => option.value !== '')
+          .map((option) => ({ value: option.value, label: option.label, disabled: Boolean(option.attrs.disabled) }))} />;
+        break;
+      }
       // each group under its heading, as the old page draws it; an option the server switched off stays off
       const groups = (widget.groups ?? []).map((group) => ({ label: group.label, options: group.options.filter(offered)
         .map((option) => ({ value: option.value, label: option.label, disabled: Boolean(option.attrs.disabled) })) }))
         .filter((group) => group.options.length);
       control = <SelectField {...base} key={follows ? `${widget.name}-${chosen ?? ''}` : widget.name} options={[]} groups={groups}
-        defaultValue={options(widget).filter(offered).find((option) => (own === undefined ? option.selected : option.value === own))?.value} />;
+        defaultValue={now} />;
       break;
     }
     case 'multiselect':
@@ -260,7 +280,8 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
       control = <TextField {...base} defaultValue={str(widget.value)} multiline={widget.kind === 'textarea'}
         wide={widget.kind === 'textarea'} placeholder={attr(widget, 'placeholder')}
         type={(['email', 'url', 'password'] as const).find((kind) => kind === widget.kind) ?? (widget.attrs.type === 'tel' ? 'tel' : 'text')}
-        numeric={widget.kind === 'number'} min={attr(widget, 'min')} max={attr(widget, 'max')} step={attr(widget, 'step')}
+        keys={(['decimal', 'numeric'] as const).find((keys) => keys === widget.attrs.inputmode) ?? (widget.kind === 'number' ? 'decimal' : undefined)}
+        unit={inRow ? undefined : field.unit} code={widget.attrs['data-uppercase'] !== undefined || widget.attrs['data-code'] !== undefined} min={attr(widget, 'min')} max={attr(widget, 'max')} step={attr(widget, 'step')}
         sign={attr(widget, 'data-sign')} maxLength={attr(widget, 'maxlength') ? Number(attr(widget, 'maxlength')) : undefined}
         autoComplete={attr(widget, 'autocomplete')} uppercase={widget.attrs['data-uppercase'] !== undefined}
         dateInput={(['day', 'time', 'moment'] as const).find((kind) => kind === widget.kind)} />;
@@ -360,16 +381,20 @@ const buttonOf = (part: ButtonPart) => (
 /** A formset of the payload (core.formpanels.grid) drawn by the library's one list of rows (ui/RowGrid.tsx): each cell's
  * fields by the form layer, a row's DELETE field as the design's remove button. */
 function GridOf({ part, optional }: { part: GridPart; optional: string }) {
+  const inRow = !part.labelled;
+  const fieldOf = (field: Field) => (field.widget.name.endsWith('-DELETE')
+    ? <RemoveBox key={field.name} name={field.widget.name} label={field.label} defaultChecked={Boolean(field.widget.attrs.checked)} />
+    : <FieldOf key={field.name} field={field} optional={optional} source={() => undefined} inRow={inRow} />);
   const rowOf = (row: GridRow): GridRowOf => ({
     head: row.head, errors: row.errors,
     hidden: row.hidden.map((each) => ({ name: each.name, value: str(each.value) })),
-    cells: row.cells.map((cell) => cell.map((field) => (field.widget.name.endsWith('-DELETE')
-      ? <RemoveBox key={field.name} name={field.widget.name} label={field.label} defaultChecked={Boolean(field.widget.attrs.checked)} />
-      : <FieldOf key={field.name} field={field} optional={optional} source={() => undefined} inRow />))),
+    cells: row.cells.map((cell) => cell.filter((field) => !row.more || !field.rare).map(fieldOf)).filter((cell) => inRow || cell.length),
+    more: row.more ? <Fold id={`${row.cells[0]?.[0]?.name ?? part.prefix}-more`} fold={row.more} optional={optional}>
+      {row.cells.flat().filter((field) => field.rare).map(fieldOf)}</Fold> : undefined,
   });
   const { empty } = part;
   return (
-    <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} labelled={Boolean(part.labelled)} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
+    <RowGrid prefix={part.prefix} legend={part.legend} caption={Boolean(part.caption)} labelled={Boolean(part.labelled)} rowName={part.rowName} columns={part.columns} errors={part.errors} emptyText={part.emptyText}
       management={part.management.map((each) => ({ name: each.name, value: str(each.value) }))}
       removeLabel={part.rows[0]?.cells.at(-1)?.[0]?.label ?? empty?.cells.at(-1)?.[0]?.label}
       rows={part.rows.map(rowOf)} addLabel={part.add}
@@ -467,7 +492,7 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
       );
     case 'post':
       return (
-        <ServerForm action={block.action} csrfToken={csrfToken} label={block.label}
+        <ServerForm action={block.action} csrfToken={csrfToken} label={block.label} bar={false}
           actions={<Button variant={block.primary ? 'primary' : 'secondary'} type="submit">{block.label}</Button>}>
           {block.fields.map((field) => <input key={field.name} type="hidden" name={field.name} value={field.value} />)}
         </ServerForm>
@@ -516,7 +541,7 @@ export function RecordForm(given: RecordFormProps) {
 
 function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
   question, panels = [], intro = [], danger = false, grid = null, last = [], after = [], focus = null, submitDisabled = false, stopped,
-  turn, refused, redrawn }: RecordFormProps & { turn: number; refused: number; redrawn: (props: unknown, refused: boolean) => boolean }) {
+  about, flow = false, wrong: refusal, again, turn, refused, redrawn }: RecordFormProps & { turn: number; refused: number; redrawn: (props: unknown, refused: boolean) => boolean }) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -528,7 +553,7 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
   const refresh = new Set(fields.filter((field) => field.widget.attrs['data-refresh']).map((field) => field.widget.name));
   const changed = (event: FormEvent<HTMLDivElement>) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    if (!target.name || !(target instanceof HTMLSelectElement)) return;
+    if (!target.name || !(target instanceof HTMLSelectElement || target.type === 'radio')) return;
     const { name, value } = target;
     choose((was) => ({ turn, values: fitted(fields, { ...(was.turn === turn ? was.values : initialValues), [name]: value }) }));
   };
@@ -548,20 +573,30 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
     return () => window.clearTimeout(timer);
   }, []);
   const left = tidied;
+  const folds = useRef(new Map<string, boolean>());         // what was opened by hand, kept when the form is drawn again
   const fieldOf = (field: Field) => <FieldOf key={field.name} field={field} optional={optional} source={(name) => values[name]} />;
-  // A tab is the design's two-column field grid; a group of fields (Fieldset) heads its fields across the grid.
-  const panel = (tab: Tab) => (
-    <div className="ui-form-grid">
+  // A tab is the design's field grid; a group of fields (Fieldset) heads its fields across the grid, one that is rarely asked is
+  // folded under its name, and the tab's rare fields are folded last in it.
+  const group = (fieldset: Fieldset) => {
+    const body = <>{fieldset.help ? <p className="help" data-wide="">{text(fieldset.help)}</p> : null}{fieldset.fields.filter((field) => !field.rare).map(fieldOf)}</>;
+    return fieldset.fold ? <Fold id={fieldset.label} fold={fieldset.fold} optional={optional}>{body}</Fold> : (
+      <>{fieldset.label ? <Heading className="ui-form-group">{fieldset.label}<FieldMark mark={fieldset.optional ? optional : undefined} /></Heading> : null}{body}</>);
+  };
+  const inside = (tab: Tab) => (
+    <>
       {tab.help ? <p className="help" data-wide="">{text(tab.help)}</p> : null}
-      {tab.fieldsets.map((fieldset, index) => (
-        <Fragment key={fieldset.label || `plain-${index}`}>
-          {fieldset.label ? <Heading className="ui-form-group">{fieldset.label}</Heading> : null}
-          {fieldset.help ? <p className="help" data-wide="">{text(fieldset.help)}</p> : null}
-          {fieldset.fields.map(fieldOf)}
-        </Fragment>
-      ))}
-    </div>
+      {tab.fieldsets.map((fieldset, index) => <Fragment key={fieldset.label || `plain-${index}`}>{group(fieldset)}</Fragment>)}
+      {tab.more ? <Fold id={`${tab.key}-more`} fold={tab.more} optional={optional}>
+        {tab.fieldsets.flatMap((fieldset) => fieldset.fields.filter((field) => field.rare)).map(fieldOf)}</Fold> : null}
+    </>
   );
+  const panel = (tab: Tab) => <div className="ui-form-grid">{inside(tab)}</div>;
+  // A new record: its parts one under another, each under its name; one with nothing that must be answered is folded.
+  const part = (tab: Tab) => (tab.fold ? <Fold key={tab.key} id={tab.key} fold={tab.fold} optional={optional}><Within>{inside(tab)}</Within></Fold> : (
+    <section key={tab.key} className="ui-form-part" aria-label={tab.label}>
+      <Heading>{tab.label}</Heading>
+      <Within>{panel(tab)}</Within>
+    </section>));
   const items = form.tabs.map((tab) => ({ id: tab.key, label: tab.hasErrors ? <>{tab.label}<span className="sr-only"> {hasErrors}</span></> : tab.label,
     content: panel(tab), ...(tab.hasErrors ? { count: <Chip kind="critical">!</Chip> } : {}) }));
   if (history) {
@@ -610,12 +645,12 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
   const [wanted, want] = useState({ refused, key: wrong ?? first });
   const select = (key: string) => want({ refused, key });
   const selected = opened(wanted.refused === refused ? wanted.key : wrong ?? wanted.key) ?? first;   // or a tab the form has no more
-  const tabbed = items.length > 1;
-  const recordForm = (body: ReactNode) => (
+  const tabbed = !flow && items.length > 1;
+  const recordForm = (body: ReactNode) => (<>
     <ServerForm action={form.action} csrfToken={csrfToken} formErrors={form.errors} label={submit} multipart={form.multipart} noValidate
-      redrawn={redrawn} stopped={stopped} actions={<>
-        {remove ? <LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton> : null}
+      redrawn={redrawn} stopped={stopped} wrong={refusal} actions={<>
         <LinkButton href={cancel.href}>{cancel.label}</LinkButton>
+        {again ? <Button type="submit" name={again.name} value={again.value} isDisabled={submitDisabled}>{again.label}</Button> : null}
         <Button variant={danger ? 'danger' : 'primary'} type="submit" isDisabled={submitDisabled}>{submit}</Button>
       </>}>
       {form.hidden.map((hidden) => <input key={`${hidden.name}-${turn}`} type="hidden" name={hidden.name} value={str(hidden.value)} />)}
@@ -628,7 +663,9 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
         label={submit} csrfToken={csrfToken} optional={optional} /> : null}</div> : null}
       {last.length ? <div key={`last-${turn}`} className="ui-form-grid" data-wide="">{last.map(fieldOf)}</div> : null}
     </ServerForm>
-  );
+    {/* apart from the form: never beside Save */}
+    {remove ? <p className="ui-form-end"><LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton></p> : null}
+  </>);
   // more on a record's tab: in sight while that tab is (every tab's while there are no tabs)
   const extras = onTab.map((each) => (
     <div key={`on-${each.key}`} hidden={tabbed && selected !== each.tab ? true : undefined}>
@@ -636,10 +673,12 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
     </div>
   ));
   // the page's words for every form of its panels too (an own form has no props of its own for them, review D5-5)
-  const words = { stopped };
-  if (!tabbed) return <FormWords.Provider value={words}>{recordForm(items[0]?.content)}{extras}</FormWords.Provider>;
-  return (
-    <FormWords.Provider value={words}><Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
+  const words = { stopped, about };
+  const page = (body: ReactNode) => <FormWords.Provider value={words}><Folds.Provider value={folds.current}>{body}</Folds.Provider></FormWords.Provider>;
+  if (flow) return page(<>{recordForm(form.tabs.map(part))}{extras}</>);
+  if (!tabbed) return page(<>{recordForm(items[0]?.content)}{extras}</>);
+  return page(
+    <Tabs label={tabsLabel} items={items} keepMounted selected={selected} onChange={select}
       layout={(panel) => (
         <>
           {/* the record's form and its actions stand with the record's own tabs; a list's tab has its own Save */}
@@ -649,6 +688,6 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
           {extras}
           {items.filter((item) => !recordTabs.has(item.id)).map((item) => panel(item.id))}
         </>
-      )} /></FormWords.Provider>
+      )} />
   );
 }

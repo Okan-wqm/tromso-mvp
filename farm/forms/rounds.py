@@ -11,6 +11,8 @@ class PlacesForm(forms.Form):
     """A site, and a production department or a system of it: the places of a round (a GET form: the round's address). A
     round that is asked for more of them (the water round's columns) adds its own fields."""
 
+    mine = 'site'           # opened without saying where: the person's own (farm.rounds.at_own_site)
+
     site = forms.ModelChoiceField(label=_('Site'), queryset=Site.objects.order_by('name'), required=False,
                                   empty_label=_('Select a site'))
     site.needed = True      # the round lists nothing before it is chosen: without a site the list says where one is added
@@ -43,8 +45,12 @@ class PlacesForm(forms.Form):
         return tuple(self.cleaned_data[name] for name in ('site', 'production_department', 'system'))
 
     def said(self):
-        """The places chosen in words: what the button says that they stand behind on a phone (farm/round.html)."""
+        """The places chosen in words: on paper they stand in the controls' place (farm/round.html)."""
         return ' · '.join(place.name for place in self.places() if place is not None)
+
+    def behind(self):
+        """What the button says that the choices stand behind: the places, and what else a round asks there."""
+        return self.said()
 
     @staticmethod
     def units(site, department, system):

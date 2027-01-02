@@ -16,6 +16,9 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
     department whose site was deleted. A department cannot be nested under itself or under what is below it: the
     form says so on the field, and a trigger refuses it whatever writes."""
 
+    rare = ('parent', 'manager', 'description')
+    again = ('site', 'parent')
+
     tabs = TABS
 
     class Meta:

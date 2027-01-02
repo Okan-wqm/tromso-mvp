@@ -32,6 +32,8 @@ class ProtocolForm(CodedFormMixin, TabbedForm):
     """A protocol's general fields. Its feeding table is a tab of its own, saved as a whole (ProtocolTableForm). Once
     it is assigned, its species, expected FCR, uneaten share and expected mortality are fixed and it cannot go back to draft (the model says why)."""
 
+    rare = ('uneaten_pct', 'mortality_pct_month', 'fcr_between', 'uneaten_between', 'sfr_between', 'notes')
+
     tabs = PROTOCOL_TABS
 
     class Meta:

@@ -38,6 +38,8 @@ TABS = [
 
 
 class SamplingPointForm(TabbedForm):
+    rare = ('is_active', 'description')
+    again = ('owner_type', 'unit', 'system', 'equipment')
     tabs = TABS
     fixed_after_creation = ('owner_type', *OWNER_FIELDS)
     refresh_on = ('owner_type', *OWNER_FIELDS, 'kind')

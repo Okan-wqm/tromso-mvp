@@ -33,6 +33,9 @@ class KnowledgeEntryForm(TabbedForm):
     reviewed it and when. Changing the statement, topics, species or source of a reviewed entry takes it back to
     draft (`returned_to_draft` says so after saving), so a review always covers what the entry says now."""
 
+    rare = ('section', 'quote')
+    again = ('topics', 'species', 'source_kind', 'document')
+
     tabs = ENTRY_FORM_TABS
     refresh_on = ('source_kind',)
 

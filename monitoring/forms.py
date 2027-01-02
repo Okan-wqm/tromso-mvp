@@ -34,6 +34,8 @@ def templates(field, empty):
 class MonitorBoardForm(TabbedForm):
     """A shared wall board. Its units come on their own tab, once the board exists."""
 
+    rare = ('description', 'card_width', 'refresh_seconds')
+
     tabs = BOARD_TABS
 
     class Meta:

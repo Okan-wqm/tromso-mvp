@@ -42,6 +42,9 @@ class DocumentForm(TabbedForm):
     """The document dialog. Saving a new PDF reads its text at once (Document.save); the File tab says what came
     of it."""
 
+    rare = ('volume', 'issue', 'page_range')
+    again = ('topics', 'species')
+
     tabs = DOCUMENT_FORM_TABS
 
     class Meta:

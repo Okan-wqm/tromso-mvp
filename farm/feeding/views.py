@@ -24,7 +24,7 @@ from core.crud import DRAFT, done, render_page
 from core.dates import read_day
 from core.ui import is_next
 
-from .. import placements
+from .. import onward, placements
 from ..clocks import clocks, own_days
 from ..forms.feeding import FeedingForm, feed_label
 from ..forms.stock import VoidForm
@@ -438,7 +438,7 @@ def record_feeding(request, pk):
     def shown(form, meal, **kwargs):
         form.say()
         return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
+            **context, 'form': form, 'meal': meal, 'onward': None if form['replaces'].value() else onward.offer(unit), 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
     if draft:
         # The day, the feed or whom it is for changed: the dialog again for them, nothing saved.
         return shown(FeedingForm(unit=unit, reads=reads, stock=stock, draft=request.POST), meal_asked())
@@ -460,7 +460,7 @@ def record_feeding(request, pk):
                     stock_views.state_now(request.user, unit)])))
                 for text in noticed(record, form.unlisted_said(record.feed, record.target)):
                     messages.warning(request, text)
-                return done(request, back)
+                return onward.answer(request, back, lambda then: reverse('farm:feeding_record', args=[then]))
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
         return shown(form, meal_asked(), refused=True)
     meal = meal_asked()

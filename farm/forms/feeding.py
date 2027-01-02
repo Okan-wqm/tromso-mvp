@@ -8,6 +8,7 @@ from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from core import asking
 from core.crud import DRAFT, BoundedModelForm
 from core.widgets import ClockInput, DayInput
 
@@ -110,6 +111,8 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     the unit's site) and notes. What is recorded of its fish on the day stands beside the amount (`say`) and travels
     with the dialog (`shown_mark`), so that a meal somebody else recorded meanwhile is asked about, as a round's row asks."""
 
+    rare = ('meals', 'time', 'feeder', 'notes')
+
     token = forms.UUIDField(widget=forms.HiddenInput)
     # the day whose feedings the dialog showed, then each of them as "whose fish:its id" (`read_day`)
     shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
@@ -152,7 +155,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
         if draft is not None:
             kwargs['initial'] = {**draft.dict(), 'unusual_ack': ''}        # a question drawn away is asked again, in its words
         super().__init__(*args, instance=FeedingRecord(unit=unit), **kwargs)
-        self.unit = unit
+        self.unit, self.draft = unit, draft
         # A new record: its own empty date would win over the field's. The unit's today while it holds fish; no day for
         # a unit that is empty now (`stock` None: the feeding is of a day its fish were there, flow fault S-04). Entered
         # again in a voided one's place (`initial`): on its day.
@@ -180,6 +183,17 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
         for name in self.refresh_on:
             if name in self.fields:
                 self.fields[name].widget.attrs['data-refresh'] = DRAFT
+        self._offer_last_feed()
+
+    def _offer_last_feed(self):
+        """The feed the unit had last, filled in while it is still in use; whether it suits the day's fish is said under it, as of
+        one chosen by hand (`say`), and the amount is never filled in. Of a unit with cleaner fish too, the production fish's."""
+        there = list(self.fish.of) if self.fish is not None else []
+        if not self.reads or not there:
+            return
+        last = feeding_read.last_feeds([self.unit.pk]).get((self.unit.pk, there[0] if len(there) == 1 else FeedTarget.PRODUCTION))
+        if last is not None and self.fields['feed'].queryset.filter(pk=last).exists():
+            asking.suggest(self, 'feed', last)
 
     def _typed_day(self, typed):
         try:
@@ -258,16 +272,13 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
         chosen = str(self['feed'].value() or '')
         feed = next((each for each in self.fields['feed'].queryset if str(each.pk) == chosen), None)
         target = (str(self['target'].value() or '') if 'target' in self.fields else '') or self._whose(feed)
-        self._help('feed', self.unlisted_said(feed, target))
+        asking.remark(self, 'feed', self.unlisted_said(feed, target))
         site, both = self.unit.production_department.site, self.fish is not None and len(self.fish.of) > 1
         for whose in [target] if target else FeedTarget.values:
             if records := self.recorded.get((self.unit.pk, whose)):
                 said = '; '.join(fed_said(record, site) for record in records)
-                self._help('amount_kg', f'{self.fields["amount_kg"].help_text} ' + _('Recorded already on %(date)s: %(said)s') % {
+                asking.remark(self, 'amount_kg', _('Recorded already on %(date)s: %(said)s') % {
                     'date': shown_date(self.fish.day), 'said': f'{FeedTarget(whose).label}: {said}' if both else said})
-
-    def _help(self, name, text):
-        self.fields[name].help_text = self[name].help_text = text           # on the field and on its drawn copy
 
     @property
     def fed_to(self):
@@ -328,13 +339,14 @@ class FeedingRoundForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
 class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     """One unit's fish of one target in a feeding round: the feed given, which feed, and a remark, with the questions of its own.
     Its prefix names both (`prefix_of`). `fish`: the day's (DaysFish; None: a day the person may not read); `feeds`: the active
-    feeds ({id as text: feed}); `meal`: what Record meal would fill in, whose feed the row is drawn with, never its amount; `recorded`:
+    feeds ({id as text: feed}); `meal`: what Record meal would fill in, whose feed the row is drawn with, never its amount; `usual`:
+    the id of the feed they had last, for a row without a next meal (said under it); `recorded`:
     the day's feedings of these fish, whose ids travel with the row (`shown_mark`), so that what somebody else recorded
     meanwhile is asked about."""
 
     amount_kg = forms.DecimalField(label=_('Feed given (kg)'), max_digits=10, decimal_places=3, min_value=0, required=False,
                                    localize=True, widget=forms.TextInput(attrs=DECIMAL))
-    # drawn with the next meal's feed: what it was drawn with travels beside it, so only a feed the person chose is an entry
+    # drawn with the next meal's feed or the last one's: what it was drawn with travels beside it, so only a feed the person chose is an entry
     feed = forms.ChoiceField(label=_('Feed'), required=False, show_hidden_initial=True)
     notes = forms.CharField(label=_('Remark'), max_length=2000, required=False)
     shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
@@ -343,7 +355,7 @@ class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     ack_fields = ('unusual_ack', 'high_rate_ack')
     none_given = False                  # 0 was typed
 
-    def __init__(self, *args, unit, target, fish=None, feeds=None, meal=None, recorded=(), **kwargs):
+    def __init__(self, *args, unit, target, fish=None, feeds=None, meal=None, usual=None, recorded=(), **kwargs):
         super().__init__(*args, prefix=self.prefix_of(unit.pk, target), **kwargs)
         self.unit, self.target, self.fish, self.feeds, self.meal = unit, target, fish, feeds or {}, meal
         self.suiting = fish.suiting(self.feeds.values()).get(target, set()) if fish is not None else set()
@@ -351,6 +363,8 @@ class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
         next_feed = meal['feed'] if meal is not None else None
         if next_feed is not None and str(next_feed.pk) in self.feeds:
             self.fields['feed'].initial = str(next_feed.pk)
+        elif str(usual) in self.feeds:
+            asking.suggest(self, 'feed', str(usual))
         self.fields['shown_mark'].initial = ','.join(str(record.pk) for record in recorded)
 
     @staticmethod

@@ -220,7 +220,7 @@ class TankRoundTripTests(TankTestCase):
         self.assertContains(response, 'class="modal-head"')
         for tab in ('general', 'location', 'dimensions', 'capacity', 'details'):
             self.assertContains(response, f'data-tab="{tab}"')
-        self.assertContains(response, 'Choose the kind on the General tab')
+        self.assertContains(response, 'Choose the kind first: its dimensions are asked here.')
         self.assertNotContains(response, 'name="volume_m3"')
 
 

@@ -193,6 +193,15 @@
   .ui-more > summary::-webkit-details-marker, .ui-more[open] .ui-more-closed, .ui-more:not([open]) .ui-more-open { display: none; }
   .panel-help:has(+ .ui-more:not([open])), .ui-notice:has(+ .ui-more:not([open])) .ui-notice-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
+/* A round's hall is chosen once: its choices stand behind the button that names it at the desk too (templates/farm/round.html). */
+@media screen and (min-width: 640px) {
+  .round-scope > .ui-filters { display: block; }
+  .round-scope > .ui-filters > .ui-btn { display: inline-flex; width: fit-content; margin: 0; list-style: none; }
+  .round-scope > .ui-filters > .ui-btn::-webkit-details-marker { display: none; }
+  .round-scope > .ui-filters:not([open]) ~ * { display: none !important; }
+  .round-scope > .ui-filters[open] { margin-bottom: var(--space-3); }
+  .round-scope .field-set > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-1) var(--space-4); }
+}
 
 /* ====================================================================================================== Table ===
    A real <table class="ui-table"> in a ui-table-wrap that scrolls inside itself and shades the edge it goes on past.
@@ -517,6 +526,131 @@
 .ui-form-panel > p { margin: 0; }
 .ui-form-panel > .ui-form-group:first-child { margin-top: 0; }
 .ui-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* A form's buttons, in one place in every form: a bar at the foot of the window while the form is in sight (over the phone's
+   bottom bar and, while it is open, over the keyboard: frontend/keys.ts), at the form's end when that is. The server's forms of
+   the same kind (.record-form, .round-form) have the same bar. Delete never stands in it (.ui-form-end). */
+.ui-form-bar, [data-ui="next"] :is(.record-form, .round-form) > .form-actions {
+  position: sticky; bottom: var(--bar-foot, 0px); z-index: var(--z-sticky); max-width: none;
+  margin: var(--space-5) calc(-1 * var(--bar-side, 0px)) 0; padding: var(--space-3) var(--bar-side, 0px);
+  border-top: 1px solid var(--line-hair); background: var(--surface-canvas);
+}
+[data-ui="next"] :is(.record-form, .round-form) > .form-actions { justify-content: flex-start; }
+.ui-plate-body > .round-form > .form-actions { background: var(--surface-sheet); }          /* a round stands on a plate */
+[data-ui="next"] { --bar-foot: var(--keys-h, 0px); }
+@media (max-width: 1023px) { [data-ui="next"] { --bar-foot: max(var(--keys-h, 0px), calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px))); } }
+html:has(.ui-form-bar, .record-form > .form-actions, .round-form > .form-actions):not([data-wall]) { scroll-padding-bottom: calc(var(--bar-foot, 0px) + 5.5rem); }
+.ui-form-bar > .help { margin: 0; }
+.ui-form-bar > .help:empty { display: none; }
+@media (max-width: 639px) {
+  [data-ui="next"] { --bar-side: var(--edge); }
+  .ui-form-bar { flex-wrap: nowrap; gap: var(--space-2); }
+  .ui-form-bar > .ui-btn { min-width: 0; padding-inline: var(--space-3); white-space: normal; line-height: 1.2; }
+  .ui-form-bar > .ui-btn:is([data-variant="primary"], [data-variant="danger"]) { flex: 1 1 auto; }
+  .ui-form-bar > .help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* the button says it */
+}
+/* a phone on its side with the keyboard open: what is left of the window is the form's */
+@media (max-height: 480px) { [data-keys] .ui-form-bar { position: static; } }
+/* the button that was pressed says "Saving…" in its own place; its width stays, so nothing moves under the finger */
+.ui-btn[data-saving] { position: relative; color: transparent !important; }
+.ui-btn[data-saving] > * { visibility: hidden; }
+.ui-btn[data-saving]::after { content: attr(data-saving); position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-1); }
+.ui-btn[data-saving]:is([data-variant="primary"])::after { color: var(--on-primary); }
+.ui-btn[data-saving]:is([data-variant="danger"])::after { color: var(--on-crit); }
+.ui-form-end { margin: var(--space-5) 0 0; }
+/* what is to be put right, over a refused form: each name leads to its box */
+.ui-wrong { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-4); padding: var(--space-2) var(--space-3); border-left: 4px solid var(--crit); background: var(--crit-tint); color: var(--crit-text); }
+.ui-wrong > .icon { align-self: center; width: var(--icon-inline); height: var(--icon-inline); }
+.ui-wrong > p { margin: 0; font-weight: 600; }
+.ui-wrong > ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0; padding: 0; list-style: none; }
+.ui-wrong button { min-height: 32px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ui-wrong button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+/* a value filled in for the person: said, never silent */
+.ui-suggested { margin: 0; color: var(--text-2); font-size: var(--fs-caption); }
+.ui-suggested::before { content: "↺ "; content: "↺ " / ""; }
+/* the rest of a long help, behind a press */
+:is(.ui-about, .places-note) > summary { display: inline-flex; align-items: center; width: fit-content; min-height: 24px; color: var(--action); font-size: var(--fs-caption); list-style: none; cursor: pointer; }
+:is(.ui-about, .places-note, .ui-fold) > summary::-webkit-details-marker { display: none; }
+:is(.ui-about, .places-note) > summary::after { content: "▾"; content: "▾" / ""; margin-left: 4px; }
+:is(.ui-about, .places-note)[open] > summary::after { content: "▴"; content: "▴" / ""; }
+.panel-help + .ui-about { margin: calc(-1 * var(--space-3)) 0 var(--space-3); }
+:is(.ui-about, .places-note, .ui-fold) > summary:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+/* a part that is asked now and then, closed under its name with the names of what is in it (ui/Fold.tsx) */
+.ui-fold { grid-column: 1 / -1; border: 1px solid var(--line-hair); border-radius: var(--radius-object); }
+.ui-fold > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-3); min-height: var(--h); padding: var(--space-2) var(--space-3); list-style: none; cursor: pointer; }
+.ui-fold > summary::after { content: "▾"; content: "▾" / ""; grid-column: 2; grid-row: 1 / span 2; color: var(--text-2); }
+.ui-fold[open] > summary::after { content: "▴"; content: "▴" / ""; }
+.ui-fold > summary:hover { background: var(--surface-sunken); }
+.ui-fold-name { font-weight: 600; }
+.ui-fold-holds { color: var(--text-2); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.ui-fold[open] > summary > .ui-fold-holds { display: none; }
+.ui-fold > .ui-form-grid { padding: var(--space-2) var(--space-3) var(--space-4); }
+/* a new record's parts, one under another */
+.ui-form-body > :is(.ui-form-part, .ui-fold) + :is(.ui-form-part, .ui-fold) { margin-top: var(--space-5); }
+.ui-form-body > .ui-fold + .ui-fold { margin-top: var(--space-3); }
+.ui-form-part > :is(h2, h3) { margin: 0 0 var(--space-3); font-family: var(--font-display); font-size: var(--fs-h3, 1.05rem); font-weight: 600; }
+/* rows drawn as groups of their own (RowGrid `labelled`: a delivery's lines) */
+.ui-form-cards { display: grid; gap: var(--space-4); }
+.ui-form-card { min-width: 0; margin: 0; padding: var(--space-3) var(--space-3) var(--space-4); border: 1px solid var(--line-hair); border-radius: var(--radius-object); }
+.ui-form-card > legend { padding: 0 var(--space-1); color: var(--text-2); font-size: var(--fs-small); font-weight: 600; }
+.ui-form-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+/* a short list of choices as buttons side by side, the chosen one pressed */
+.field:has(> .ui-choice) > legend { padding-bottom: 6px; }         /* a legend takes no part in the field's gap */
+.ui-choice { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.field .ui-choice > label { position: relative; display: inline-flex; align-items: center; min-height: var(--h); margin: 0; padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface-sheet); font-size: var(--fs-body); font-weight: 400; cursor: pointer; }
+.field .ui-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.field .ui-choice > label:hover { background: var(--surface-sunken); }
+.field .ui-choice > label:has(:checked) { border-color: var(--action); background: var(--action-tint); box-shadow: inset 0 0 0 1px var(--action); font-weight: 600; }
+.field .ui-choice > label:has(:focus-visible) { outline: 2px solid var(--action); outline-offset: 2px; }
+.field.has-error .ui-choice > label { border-color: var(--crit); }
+.field .ui-choice > label:has(:disabled) { opacity: .5; cursor: not-allowed; }
+/* what a role may do, an area a row: on a phone the area's name over its boxes, each with its word beside it and a finger wide,
+   where the last columns stood past a sideways scroll (ui/FormParts.tsx PermissionMatrix) */
+.matrix-word { display: none; }
+@media (max-width: 639px) {
+  .matrix:has(.matrix-word), .matrix:has(.matrix-word) tbody { display: block; }
+  .matrix:has(.matrix-word) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .matrix:has(.matrix-word) tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line-hair); }
+  .matrix:has(.matrix-word) tr.matrix-group { padding: 0; }
+  .matrix:has(.matrix-word) :is(th, td) { padding: 0; border: 0; text-align: start; }
+  .matrix:has(.matrix-word) tr.matrix-group > th { width: 100%; padding: var(--space-2) var(--space-3); }
+  .matrix:has(.matrix-word) :is(th[scope="row"], .matrix-note > td) { flex: 1 0 100%; }
+  .matrix:has(.matrix-word) tr:has(+ .matrix-note) { border-bottom: 0; padding-bottom: 0; }
+  .matrix:has(.matrix-word) td:empty { display: none; }
+  .matrix:has(.matrix-word) .matrix-check { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 48px; padding: 0 var(--space-2) 0 0; font-weight: 400; }
+  .matrix-word { display: inline; font-size: var(--fs-small); }
+}
+/* a record as it is read, without what nobody filled in when the person asks for that (crud/record.html) */
+.read-empties { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: var(--space-2); width: fit-content; min-height: var(--h); margin: 0; font-size: var(--fs-body); cursor: pointer; }
+.ui-plates:has(> .read-empties :checked) :is(.facts > [data-empty], .facts:not(:has(> :not([data-empty]))), .drawer-subhead:has(+ .facts:not(:has(> :not([data-empty]))))) { display: none; }
+.ui-plates:has(> .read-empties :checked) > .ui-plate:has(.facts):not(:has(.facts > :not([data-empty]), .ui-table, p)) { display: none; }
+/* a remark of a round's row: a line until it is pressed, so a row is the figure and what it is of */
+.places-note > textarea, .places-note > input { width: 100%; }
+/* a long list of choices, searched by typing (frontend/pick.ts): under its box at the desk, over the window on a phone */
+.ui-pick { position: fixed; inset: var(--at-y) auto var(--at-foot) var(--at-x); display: none; flex-direction: column; width: max(var(--at-w), 22rem); max-width: calc(100vw - var(--at-x) - 8px); max-height: min(28rem, var(--at-h)); margin: 0; padding: 0; border: 1px solid var(--line-control); border-radius: var(--radius-object); background: var(--surface-sheet); color: var(--text-1); box-shadow: var(--shadow-raised); overflow: hidden; }
+.ui-pick[open] { display: flex; }
+.ui-pick::backdrop { background: transparent; }
+.ui-pick-head { display: flex; gap: var(--space-2); padding: var(--space-2); border-bottom: 1px solid var(--line-hair); }
+.ui-pick-head > input { flex: 1; min-width: 0; min-height: var(--h); padding: 0 var(--space-3); border: 1px solid var(--line-control); border-radius: var(--radius-control); background: var(--surface-sheet); color: inherit; font: inherit; }
+.ui-pick-head > input:focus { outline: 2px solid var(--action); outline-offset: -1px; }
+.ui-pick > ul { flex: 1; min-height: 0; margin: 0; padding: var(--space-1) 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.ui-pick li { padding: 8px var(--space-3); line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+.ui-pick li.ui-pick-group { position: sticky; top: calc(-1 * var(--space-1)); padding-block: 6px; background: var(--surface-sunken); color: var(--text-2); font-size: var(--fs-small); font-weight: 600; cursor: default; }
+.ui-pick li[aria-selected="true"] { font-weight: 600; }
+.ui-pick li[aria-selected="true"]::after { content: " ✓"; content: " ✓" / ""; color: var(--action); }
+.ui-pick li:is([data-at], [data-option]:hover) { background: var(--action-tint); }
+.ui-pick li[data-at] { box-shadow: inset 3px 0 0 var(--action); }
+.ui-pick li[aria-disabled] { color: var(--text-3); cursor: not-allowed; }
+.ui-pick-none { margin: 0; padding: var(--space-3); color: var(--text-2); }
+.ui-pick-none:empty { display: none; }
+@media (pointer: coarse) { .ui-pick li[role="option"] { display: flex; align-items: center; min-height: 48px; } }
+@media (max-width: 639px) {
+  .ui-pick { inset: 0 0 var(--keys-h, 0px); width: auto; max-width: none; height: auto; max-height: none; border: 0; border-radius: 0; }
+}
+@media print {
+  .ui-form-bar, .ui-form-end, .ui-about > summary { display: none; }
+  :is(.ui-fold, .ui-about, .places-note)::details-content { content-visibility: visible; display: block; height: auto; }
+  .ui-fold > summary::after { content: none; }
+}
 
 /* Chips in the new look: 13/600, square, glyph and word; ok is the word and its check in ok-text, no fill. */
 [data-ui="next"] :is(.ui-chip, .badge) { font-size: var(--fs-small); }
@@ -653,17 +787,6 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="warning"] { box-shadow: var(--edge-warn); }
 }
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
-/* A row of many fields (a delivery's line has ten) is a card at every width, each field under its name and as many beside each
-   other as fit: in one table no width holds them, the product chosen read "A feed" and the last fields lay past the edge. */
-@media screen and (min-width: 640px) {
-  table.grid-table[data-cards="always"], table.grid-table[data-cards="always"] > tbody { display: block; width: 100%; }
-  table.grid-table[data-cards="always"] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table.grid-table[data-cards="always"] > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3) var(--space-4); align-items: end; padding: var(--space-3); border-bottom: 1px solid var(--line-control); }
-  table.grid-table[data-cards="always"] > tbody > tr:last-child { border-bottom: 0; }
-  table.grid-table[data-cards="always"][data-cards] > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; }
-  table.grid-table[data-cards="always"] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: var(--space-1); color: var(--text-1); font-size: var(--fs-small); font-weight: 600; }
-}
-
 /* ======================================================================================================= Plate ===
    ui-plate: the design's top-level panel, a hairline-framed sheet (with the marks in the new look) and a head: title
    (h2), a badge, the meta (text-3), a link at the right ("Alarms →"). A safety notice may stand under the head. Plates
@@ -907,7 +1030,7 @@ a.ui-chart-mark { cursor: pointer; }
 @media (max-width: 639px) { .ui-changes > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* A field's required or optional mark after its label, in words (the design's caption type). */
-.ui-field-mark { margin-left: var(--space-1); color: var(--text-3); font-size: var(--fs-caption); font-weight: 400; }
+.ui-field-mark { color: var(--text-3); font-size: var(--fs-caption); font-weight: 400; }
 
 /* The critical acknowledgement (the design's "ack" block): the notice framed in the critical colour, its box below. */
 .ui-ack { border: 2px solid var(--crit); }
@@ -921,6 +1044,7 @@ a.ui-chart-mark { cursor: pointer; }
 
 /* The delete confirmation (the new look's ConfirmDelete): its question large, each group of the delete plan under its head. */
 .ui-confirm-question { margin: 0; font-family: var(--font-display); font-size: var(--fs-tab); font-weight: 600; }
+.ui-confirm-outcome { margin: 0; max-width: 60ch; color: var(--text-2); }
 .ui-confirm-group :is(h2, h3) { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-label); }
 
 /* Stacked bar (frontend/islands/ui/StackedBar.tsx, templates/ui/_stack.html): one whole cut into its parts, each segment
@@ -1103,7 +1227,7 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   :is(.content, .modal) :is(.ui-seg, .ui-segmented) > :is(a, button), .topbar .user-trigger { justify-content: center; min-width: 44px; min-height: 44px; }
   .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn[data-variant="link"], .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
   :is(.content, .modal) label.check.check { min-width: 44px; min-height: 44px; }
-  .content .calc-fields.calc-fields > :is(.field, .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
+  .content :is(.calc-fields.calc-fields > .field, .calc-fields.calc-fields > .field > .ui-sign) > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
   /* a box that stands by itself (the question before an unusual loss is saved) was 18 px, its words above it: its words stand
      beside it, and the whole row ticks it */
   .field:has(> label + input[type="checkbox"]) { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
@@ -1120,7 +1244,7 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   }
   .content .msg-delete { padding: 15px; margin-block: -13px; margin-right: -13px; }
   .content .op-void { padding: 14px var(--space-3); margin-block: -14px; margin-right: calc(-1 * var(--space-3)); }
-  .content summary { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
+  .content summary:not(.ui-fold > summary) { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
 }
 
 /* The other sampling points of a unit's chart (templates/farm/_unit_chart.html), one under another: 17 px of words was the

@@ -85,7 +85,7 @@ def _harvest_row(row):
             L.named(str(words.TRANSPORT), transport, record.vessel)], keep=1,
             chips=[L.chip('neutral', record.get_purpose_display())] if record.purpose != HarvestPurpose.FOOD else ())
         if record else L.cell(DASH),
-        'notes': L.cell(operation.notes or None, sub=notes, chips=chips),
+        'notes': L.cell(operation.notes or None, sub=notes, chips=chips, cut=True),
     }, actions, voided=operation.is_deleted)
 
 

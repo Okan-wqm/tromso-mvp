@@ -280,7 +280,7 @@ def records_props(request, context):
             'feeder': L.cell(record.feeder.name if record.feeder else DASH),
             'by': L.cell(recorder(record.created_by),
                          sub=[formats.date_format(site_clock(record.created_at, site), 'DATETIME_FORMAT')]),
-            'notes': L.cell(record.notes or None, sub=notes),
+            'notes': L.cell(record.notes or None, sub=notes, cut=True),
         }, actions, voided=record.is_deleted))
     filters = [
         L.choice('site', str(words.SITE), params['site'], [('', str(words.ALL_SITES)), *((s.pk, s.name) for s in choices['site'])]),

@@ -32,7 +32,7 @@ def _row(row):
         'reason': L.cell(', '.join(row['reasons']) or DASH),
         'by': L.cell(recorder(operation.created_by),
                      sub=[formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')]),
-        'notes': L.cell(operation.notes or None, sub=[row['voided_by']]),
+        'notes': L.cell(operation.notes or None, sub=[row['voided_by']], cut=True),
     }, actions, voided=operation.is_deleted)
 
 

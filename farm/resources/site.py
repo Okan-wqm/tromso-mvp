@@ -112,9 +112,9 @@ class SiteResource(Resource):
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),
                 'biomass': biomass(site),
                 # a duty said in a sentence is read whole: the sign that must stand in its tone, wherever the card is read
-                'fallow': L.cell(site.fallow_said or None, cut=False),
-                'sign': L.cell(alert=L.chip('hold', site.sign_said)) if site.sign_up else L.cell(site.sign_said or None, cut=False),
-                'controls': L.cell(site.controls_said or None, cut=False),
+                'fallow': L.cell(site.fallow_said or None),
+                'sign': L.cell(alert=L.chip('hold', site.sign_said)) if site.sign_up else L.cell(site.sign_said or None),
+                'controls': L.cell(site.controls_said or None),
                 'contact': L.cell(site.contact_email or None),
                 'created': L.cell(_('Created %(date)s') % {
                     'date': formats.date_format(site_clock(site.created_at, site), 'DATE_FORMAT')}),

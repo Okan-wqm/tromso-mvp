@@ -91,7 +91,7 @@ class RoleResource(Resource):
             'rows': [L.row(role.pk, {
                 'role': L.title(view, context, role, role.name),
                 'users': L.cell(len(role.user_set.all())),
-                'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet')),
+                'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet'), cut=True),
             }, [L.link(reverse('core:group_opens', args=[role.pk]), gettext('What the role “%(name)s” opens') % {'name': role.name}, 'printer'),
                 *L.edit_delete(view, context, role, role.name)]) for role in objects],
         }

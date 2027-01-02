@@ -67,7 +67,7 @@ def chip(kind, text):
 # What one small line under a cell's value holds: a name and its place ("Test Hall A · Test Site North"). A line alone may be a
 # little longer before it is a sentence.
 LINE, ALONE = 38, 52
-PROSE = 80      # a value longer than this is prose (a question, why a ration cannot be worked out): its start stands in the cell
+PROSE = 80      # prose (a cell's `cut`: a note, a question) longer than this has its start alone in the cell
 
 
 def _kept(items):
@@ -87,12 +87,13 @@ def _start(text):
 
 
 def cell(text=None, *, href=None, strong=False, sub=(), keep=None, chip=None, chips=(), gauge=None, details=None, pips=None,
-         figure=False, more=None, alert=None, cut=True):
+         figure=False, more=None, alert=None, cut=False):
     """One cell, read in one glance: its text (a link to `href`) or its `chip`, and one line under it of the items of `sub` (empty
     ones left out): as many as the line holds, or the first `keep` of them. The items after those go to the row's own fold-out
     ("Details"), each cell's under its column's name, and so does `more` (`details` below: how a water value was worked out).
-    A text that is prose (PROSE) is cut, and the whole of it is the first thing the fold-out says (`whole`); one that must be read at
-    once (an alarm, a warning somebody went past) never is (`cut=False`).
+    A text stands whole, however long: the last words of a withdrawal, a limit or a warning may be the ones that count. Only prose that
+    its list names as such (`cut=True`: a note, a question, what a table holds) is cut past PROSE letters, and the whole of it is the
+    first thing the fold-out says (`whole`).
     What a person must not miss is never an item of `sub` that may be folded: it is the `chip`, one of `chips`, or the
     `alert`, a line of its own in its kind's tone. A `gauge` (below) is the line under the text; `details` is drawn in place of the
     text, closed; `pips` (below) before it; `figure`: the text is the row's figure, drawn large (the meal board's next meal)."""

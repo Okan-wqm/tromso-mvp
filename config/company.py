@@ -57,8 +57,8 @@ def _sites(user, now, attention, asked=None):
         from farm.water.views import _latest
         latest = _latest(None)
         for row in rows.values():
-            row['water'] = {'critical': 0, 'warning': 0, 'points': 0, 'measured': 0, 'partly': 0, 'worst': None, 'stale_since': None,
-                            'silent': 0}
+            row['water'] = {'critical': 0, 'warning': 0, 'points': 0, 'measured': 0, 'partly': 0, 'borrowed': 0, 'worst': None,
+                            'stale_since': None, 'silent': 0}
         for water_row in latest['rows']:
             point, water = water_row['point'], water_row['water']
             # A unit with no point of its own is a row of its own (farm.water.views._latest: read at its system, or its
@@ -79,6 +79,7 @@ def _sites(user, now, attention, asked=None):
             elif water.point_status == Status.WARNING:
                 said['warning'] += 1
             said['partly'] += bool(water.not_judged)            # a value it has is not judged: never a plain OK
+            said['borrowed'] += bool(water.borrowed)            # nor where the limits of grown fish judge eggs or alevins
             # The site's line says its worst value as the Water page judges it (PointWater.worst_alert: a critical
             # first, a fresh one before an old one), the first such point in the page's order; or, with no alert, since
             # when a point with limited values has had no recent data.

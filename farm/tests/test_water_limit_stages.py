@@ -14,13 +14,14 @@ from django.urls import reverse
 from alarms import engine
 from alarms.tests import farm_alarms, ran_clean
 from core import platform
+from config import company, company_props, control
 from core.models import AuditLog
 from sensors.read import bands_of
 
 from ..feeding import services as feeding
 from ..models import Feed, WaterLimit
 from ..stock import services as stock
-from ..water import effect, read, starts
+from ..water import effect, parameters, read, starts
 from ..water.evaluate import EGGS_ALEVINS, Exposure, Limits, Status
 from .helpers import role, stock_fish
 from .test_stock import make_unit
@@ -441,6 +442,37 @@ class SetupTests(StageCase):
         self.staged('eggs', critical_high=8)
         self.staged('alevins', critical_high=8)
         self.assertEqual(read.borrowed_limits(), [])
+
+    def test_eggs_by_the_limits_of_grown_fish_are_a_sign_on_every_overview(self):
+        """The check of 2027-01-02, 4: Water limits warned of it, and the Control centre was in order, the production overview said "Nothing
+        needs attention" and the company overview a plain OK."""
+        for parameter in parameters.LIMITED:
+            if parameter.code != TEMP:
+                self.limit(parameter.code, critical_high=parameter.high)
+        self.eggs()
+        self.sample(temperature_c=10, oxygen_mg_l=9)
+        self.assertEqual((self.unit_water().status, read.missing_limits()), (Status.OK, []))
+        self.user.groups.add(role('Site reader', 'view_site', 'view_stockoperation', 'view_watermeasurement', 'view_waterlimit'))
+        reader = type(self.user).objects.get(pk=self.user.pk)                                  # without the rights it had before
+
+        def said():
+            pages = {look: self.client.get(reverse('production_home'), {'ui': look}) for look in ('classic', 'next')}
+            site = next(row for row in company.overview(reader)['sites']['rows'] if row['site'].pk == self.bergen.pk)
+            return ([(sign.status, sign.text) for sign in control.water(reader)], pages, company_props._water_chip(site['water'], self.now))
+        signs, pages, chip = said()
+        self.assertEqual(signs, [('warning', '1 kind of fish whose eggs or alevins are judged by the limits of grown fish')])
+        for look, page in pages.items():
+            with self.subTest(look=look):
+                self.assertContains(page, 'Eggs or alevins judged by the limits of grown fish: ')
+                self.assertNotContains(page, 'Nothing needs attention')
+        self.assertEqual(chip, {'kind': 'neutral', 'text': 'OK, by the limits of grown fish'})
+        for stage in ('eggs', 'alevins'):
+            for parameter in parameters.LIMITED:
+                self.staged(stage, parameter.code, critical_high=parameter.high)
+        signs, pages, chip = said()
+        self.assertEqual((signs, chip), ([], {'kind': 'ok', 'text': 'OK'}))
+        for page in pages.values():
+            self.assertNotContains(page, 'limits of grown fish')
 
     def test_no_eggs_no_word_of_them(self):
         self.stock()

@@ -347,6 +347,14 @@ def not_judged_of(waters):
     return _('Water values no limit says anything of now: %(values)s.') % {'values': ', '.join(found)} if found else ''
 
 
+def borrowed_of(waters):
+    """'Eggs or alevins judged by the limits of grown fish: Temp. (°C). They need limits of their own: ask your vet.' of several points
+    (read.PointWater.borrowed), '' where none has any."""
+    found = list(dict.fromkeys(str(reading.parameter.short) for water in waters for reading in water.borrowed))
+    return _('Eggs or alevins judged by the limits of grown fish: %(values)s. They need limits of their own: ask your vet.') % {
+        'values': ', '.join(found)} if found else ''
+
+
 def unevaluated(reading):
     """What a page and an alarm say of a value the limits would judge that the core refused to work out
     (read.Reading.refused, its reason): the one wording of it (the verification of 2026-11-18, V-A)."""

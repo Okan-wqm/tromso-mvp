@@ -65,7 +65,8 @@ def _water_chip(water, now):
     with "No recent data" when that value is old, a critical one first; then a unit with fish whose oxygen has no fresh
     value ("O₂ (mg/L): no recent data", critical: owner decision of 2026-11-23, PointWater.silent_oxygen, for every
     viewer); then a warning value; else "No recent data · <age>" for a point whose values grew old; else "Not measured",
-    "Not all judged" (a point has a value that is not judged) or OK. The count of critical and warning points stays the
+    "Not all judged" (a point has a value that is not judged) or OK, which says so where the limits of grown fish judge eggs or
+    alevins (read.PointWater.said). The count of critical and warning points stays the
     tiles' and the Water page's."""
     from django.utils.timesince import timesince
 
@@ -87,6 +88,8 @@ def _water_chip(water, now):
         return {'kind': 'nodata', 'text': _('Not measured')}
     if water.get('partly'):
         return {'kind': 'neutral', 'text': _('Not all judged')}
+    if water.get('borrowed'):
+        return {'kind': 'neutral', 'text': _('OK, by the limits of grown fish')}
     return {'kind': 'ok', 'text': _('OK')}
 
 

@@ -3067,8 +3067,9 @@ counts beside them for whatever none of them covers, so a stage nobody set is ne
 either unit (mg/L or %) is the stage's: the species' own in the other unit does not judge those fish as well. Every reader of a limit gets the
 same rows: the status, the history (by the stage of that day), the curves' bands, the calculator's limits, the calculated CO₂, the cards,
 the alarms, the effect of a limit and the meal board. The sensors' own rules (Sensors › Alarm rules) hold the numbers set in them and read no
-water limit. **Eggs or alevins judged by the species' own limits are said so**: an OK reads "OK, by the limits of grown fish", the water
-page, the drawer and the card name the values (`PointWater.why_borrowed`), and Water limits lists them, with a start for the temperature of
+water limit. **Eggs or alevins judged by the species' own limits are said so**: an OK reads "OK, by the limits of grown fish", the production overview, the company overview and the Control centre
+have it as a sign, the water
+page, the drawer and the card name the values and the stages that have no limit (`PointWater.why_borrowed`), and Water limits lists them, with a start for the temperature of
 salmon eggs and alevins (`water.read.borrowed_limits`, `starts.YOUNG`).
 
 **What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold

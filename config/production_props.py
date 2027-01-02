@@ -131,6 +131,11 @@ def _attention(context, clock):
                          ', '.join(dict.fromkeys(row['owner'].code for row in not_judged)),
                          water['not_judged_said'],
                          {'href': water['url'], 'label': _('Water chemistry')}, None))
+    if borrowed := (water or {}).get('borrowed'):
+        rows.append(_row('borrowed-limits', 'unevaluated', {'kind': 'warning', 'text': _('Limits of grown fish')},
+                         ', '.join(dict.fromkeys(row['owner'].code for row in borrowed)),
+                         water['borrowed_said'],
+                         {'href': water['url'], 'label': _('Water chemistry')}))
     for hold in context.get('holds', ()):
         rows.append(_row(f'hold-{hold["unit"].pk}', 'withdrawal', {'kind': 'hold', 'text': _('Withdrawal')},
                          hold['unit'].code, ' · '.join(f'{block.batch.code}: {harvest_from(block)}' for block in hold['blocks']),

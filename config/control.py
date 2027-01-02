@@ -77,7 +77,7 @@ def water(user):
     found = views.overview(user)
     if found is None:
         return None
-    limits = read.missing_limits() if user.has_perm('farm.view_waterlimit') else ()
+    limits, borrowed = (read.missing_limits(), read.borrowed_limits()) if user.has_perm('farm.view_waterlimit') else ((), ())
     shares = points.share_notes() if user.has_perm('farm.view_samplingpoint') else ()
     return [
         *_counted([
@@ -94,6 +94,10 @@ def water(user):
                 '%(count)s sampling points with a value that cannot be judged', n), found['url']),
             (WARNING, len(limits), lambda n: ngettext(
                 '%(count)s kind of fish with a value no limit judges', '%(count)s kinds of fish with a value no limit judges', n),
+             reverse('farm:waterlimit_list')),
+            (WARNING, len(borrowed), lambda n: ngettext(
+                '%(count)s kind of fish whose eggs or alevins are judged by the limits of grown fish',
+                '%(count)s kinds of fish whose eggs or alevins are judged by the limits of grown fish', n),
              reverse('farm:waterlimit_list')),
             (WARNING, len(shares), lambda n: ngettext(
                 '%(count)s place whose outlets do not add up to 100 %%', '%(count)s places whose outlets do not add up to 100 %%', n),

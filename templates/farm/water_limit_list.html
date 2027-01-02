@@ -3,9 +3,17 @@
 {% block above %}{% if missing %}
 <section class="notice notice-warning water-missing" aria-labelledby="water-missing-title">
   <h2 id="water-missing-title">{% trans "Fish with no limit" %}</h2>
-  <p>{% trans "These fish are kept today, and no limit judges these values for them: their monitoring cards say “No limit” whatever the value is. Add the limits your vet or guideline gives." %}</p>
+  <p>{% trans "These fish are kept today, and no limit judges these values for them: their water does not read OK while it has such a value. Add the limits your vet or guideline gives." %}</p>
   <ul role="list">{% for entry in missing %}
     <li><strong>{{ entry.species.shown_name }}</strong> ({{ entry.water_type_label }}){% if entry.species.is_deleted %} · {% trans "deleted species" %}{% endif %}: {% for parameter in entry.parameters %}{{ parameter.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+  {% endfor %}</ul>
+</section>
+{% endif %}{% if borrowed %}
+<section class="notice notice-warning water-missing" aria-labelledby="water-borrowed-title">
+  <h2 id="water-borrowed-title">{% trans "Eggs and alevins judged by the limits of grown fish" %}</h2>
+  <p>{% trans "Eggs and alevins are kept today with no limit of their own for these values: the limits for every stage judge them, which are the grown fish’s. They need limits of their own, the temperature above all. Add the limits your vet or your egg supplier gives." %}</p>
+  <ul role="list">{% for entry in borrowed %}
+    <li><strong>{{ entry.species.shown_name }}</strong> ({{ entry.water_type_label }}): {% for parameter in entry.parameters %}{{ parameter.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</li>
   {% endfor %}</ul>
 </section>
 {% endif %}{% endblock %}
@@ -26,21 +34,22 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}<p class="panel-help">{% trans "The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any water. Nothing is filled in for you: enter the values your vet or guideline gives, and say where they come from." %}</p>{% endblock %}
+{% block notice %}<p class="panel-help">{% trans "The water each species is kept in. A value outside the warning bounds is a warning, outside the critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type wins over the row for any water, a row for a life stage over the row for every stage. Nothing is set for you: enter the values your vet or guideline gives, and say where they come from." %}</p>{% endblock %}
 {% block empty_text %}{% trans "The bounds a water value is judged by, per species and parameter: a warning outside one pair, critical outside the other." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th scope="col">{% trans "Parameter" %}</th><th scope="col">{% trans "Water type" %}</th><th scope="col" class="num">{% trans "Critical below" %}</th><th scope="col" class="num">{% trans "Warning below" %}</th><th scope="col" class="num">{% trans "Warning above" %}</th><th scope="col" class="num">{% trans "Critical above" %}</th><th scope="col">{% trans "Source of the values" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+      <tr><th scope="col">{% trans "Parameter" %}</th><th scope="col">{% trans "Life stage" %}</th><th scope="col">{% trans "Water type" %}</th><th scope="col" class="num">{% trans "Critical below" %}</th><th scope="col" class="num">{% trans "Warning below" %}</th><th scope="col" class="num">{% trans "Warning above" %}</th><th scope="col" class="num">{% trans "Critical above" %}</th><th scope="col">{% trans "Source of the values" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>
     {% regroup objects by species as by_species %}
     {% for group in by_species %}
     <tbody>
-      <tr class="group-row"><th scope="rowgroup" colspan="8">{{ group.grouper.common_name }}{% if group.grouper.local_name %} <span class="muted">· {{ group.grouper.local_name }}</span>{% endif %}</th></tr>
+      <tr class="group-row"><th scope="rowgroup" colspan="9">{{ group.grouper.common_name }}{% if group.grouper.local_name %} <span class="muted">· {{ group.grouper.local_name }}</span>{% endif %}</th></tr>
       {% for limit in group.list %}
       <tr>
         <td>{% if can_change %}<a class="row-title" href="{% url 'farm:waterlimit_edit' limit.pk %}" data-modal>{{ limit.get_parameter_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:waterlimit_detail' limit.pk %}" data-modal>{{ limit.get_parameter_display }}</a>{% endif %}</td>
+        <td>{% if limit.stage %}{{ limit.stage_said }}{% else %}{% trans "Every stage" %}{% endif %}</td>
         <td>{{ limit.get_water_type_display }}</td>
         <td class="num">{{ limit|bound:"critical_low" }}</td>
         <td class="num">{{ limit|bound:"warning_low" }}</td>

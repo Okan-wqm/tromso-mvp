@@ -110,6 +110,7 @@ class NeedsAttentionTests(OverviewTestCase):
         self.assertIn('Critical, no recent data', section(self.page(), 'Needs attention'))
 
     def test_nothing_abnormal_says_so_in_words(self):
+        self.limit('oxygen_mg_l', critical_low=6)          # every value measured has a limit: one without needs a look as well
         self.sample(self.t1, co2_mg_l='8')
         self.sample(self.t2, co2_mg_l='8')        # both stocked units: one without a sample needs attention (M-20)
         html = self.page()

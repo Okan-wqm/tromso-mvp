@@ -137,7 +137,7 @@ class LadderTests(TestCase):
         test_an_oxygen_the_water_judges_silent_is_critical.)"""
         mixed = water(reading('ph', 7.2, hours=1), reading('temperature_c', 9),
                       reading('oxygen_mg_l', 9, hours=72, status=Status.STALE))
-        self.assertEqual(mixed.status, Status.OK)                          # the water's own status ranks OK above stale
+        self.assertEqual(mixed.status, Status.PARTLY)                      # the water's own status: OK, the old oxygen not judged
         self.assertNotEqual(mixed.status, Status.STALE)
         state = card(water=(mixed,)).state
         self.assertEqual(state.key, 'blind')
@@ -242,7 +242,7 @@ class LadderTests(TestCase):
 
     def test_an_oxygen_value_no_row_judges_in_either_unit_is_never_ok(self):
         """The owner's rule: the oxygen is one quantity; farm/water/read.py judges a % through the mg/L row (and the
-        reverse) and leaves `uncovered` only the fish no row of either unit judges. What it leaves is "No limit"."""
+        reverse) and leaves `uncovered` only the fish no row of either unit judges. What it leaves is "Not all judged"."""
         judged = reading('oxygen_saturation_pct', 35, status=Status.CRITICAL)                  # through the mg/L row
         self.assertEqual(self.key(water=(self.fine(judged),)), 'critical')
         unjudged = reading('oxygen_saturation_pct', 35, status=Status.NO_LIMIT)               # no temperature to convert
@@ -261,7 +261,7 @@ class LadderTests(TestCase):
 
     def test_every_state_has_one_word(self):
         self.assertEqual([key for key, _word in read.STATES], list(read.RANK))
-        self.assertEqual(read.State('unjudged').word, 'No limit')
+        self.assertEqual(read.State('unjudged').word, 'Not all judged')
         self.assertEqual(read.State('blind').word, 'No recent data')
 
 

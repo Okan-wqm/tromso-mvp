@@ -245,7 +245,7 @@ class GoldenTests(GoldenFarm):
 
     def test_the_farm_has_every_state_a_card_can_be_in(self):
         states = {card['state'] for card in self.scenarios()['all-simple'].values()}
-        self.assertEqual(states, {'Critical', 'Warning', 'No recent data', 'No limit', 'Note', 'OK', 'Empty'})
+        self.assertEqual(states, {'Critical', 'Warning', 'No recent data', 'Not all judged', 'Note', 'OK', 'Empty'})
 
 
 class NormaliserTests(SimpleTestCase):

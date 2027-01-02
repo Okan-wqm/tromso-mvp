@@ -55,7 +55,7 @@ function serve(monitor: string, alarms: string): Promise<Server> {
 /** {rung: count} the strip's words in full say (`data-said`, its title) ("2 units critical · 1 unit with a warning"). */
 function counted(text: string): Record<string, number> {
   const words: [string, RegExp][] = [['critical', /(\d+) units? critical/], ['warning', /(\d+) units? with a warning/],
-    ['blind', /(\d+) units? with no recent data/], ['unjudged', /(\d+) units? with no limit/]];
+    ['blind', /(\d+) units? with no recent data/], ['unjudged', /(\d+) units? with values not judged/]];
   return Object.fromEntries(words.map(([rung, pattern]) => [rung, Number(pattern.exec(text)?.[1] ?? 0)]));
 }
 

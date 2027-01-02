@@ -73,8 +73,8 @@ class CompanyOverviewTests(CompanyFixture):
         # never as a point
         self.assertEqual((rows['TR']['water']['critical'], rows['TR']['water']['points'], rows['TR']['water']['silent']),
                          (1, 0, 1))
-        self.assertEqual(rows['AL']['water'], {'critical': 0, 'warning': 0, 'points': 0, 'measured': 0, 'worst': None,
-                                              'stale_since': None, 'silent': 0})
+        self.assertEqual(rows['AL']['water'], {'critical': 0, 'warning': 0, 'points': 0, 'measured': 0, 'partly': 0,
+                                              'borrowed': 0, 'worst': None, 'stale_since': None, 'silent': 0})
 
     def test_the_sites_are_counted_by_status_with_the_statuses_they_have(self):
         found = overview(self.admin)['sites']

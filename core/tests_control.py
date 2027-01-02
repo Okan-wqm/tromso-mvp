@@ -334,7 +334,7 @@ NOTICES = {
     'farm/resources/equipment.py': {"'unlinked'": 'facility'},
     'farm/resources/production_department.py': {"'without-site'": 'facility'},
     'farm/resources/system.py': {"'without-department'": 'facility', "'water-flow'": 'facility'},
-    'farm/resources/water_limit.py': {"'missing'": 'water'},
+    'farm/resources/water_limit.py': {"'missing'": 'water', "'borrowed'": 'water'},
     'farm/resources/water_point.py': {"'shares'": 'water'},
     'farm/water/days_next.py': {"'catching-up'": 'water'},
     'farm/water/page_next.py': {"'sensors-failed'": 'water', "'clipped'": SHOWN},

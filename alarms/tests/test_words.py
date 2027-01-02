@@ -196,7 +196,9 @@ class ProducersTests(AlarmsCase):
 
 # Words of alarms/sources.py that no alarm says: the log's, of why an alarm cleared.
 LOGGED_ONLY = {'Limit removed', 'No removed limit row found: the fish have no limit row for it.', 'Alarm rule', 'Deleted', 'Inactive',
-               'Why it is switched off'}
+               'Why it is switched off', 'Life stage',
+               'No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and no limit is set for the '
+               'stage they are in.'}
 
 
 class SpokenCase(AlarmsCase):

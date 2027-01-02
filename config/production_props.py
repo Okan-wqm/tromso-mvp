@@ -23,8 +23,8 @@ from farm.templatetags.health import harvest_from
 from farm.templatetags.water import reading_figure, source, status_label
 
 # a point's status as its chip (farm/_water_chip.html)
-POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'ok': 'ok', 'stale': 'stale',
-              'not_measured': 'nodata'}
+POINT_CHIP = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'partly': 'neutral', 'ok': 'ok',
+              'stale': 'stale', 'not_measured': 'nodata'}
 
 
 def _tile(key, card, label=None, sub=None, status=None):
@@ -125,7 +125,8 @@ def _attention(context, clock):
             where = ', '.join([*([point.shown_name] if point is not None else []), department.name,
                                *([department.site.name] if department.site else [])])
         # A unit with fish whose oxygen has no fresh value says why (PointWater.why_silent, owner decision of 2026-11-23).
-        where = ' · '.join([where, *(str(why) for why in (*row['water'].why_silent, *row['water'].why_unshown))])
+        where = ' · '.join([where, *(str(why) for why in (*row['water'].why_silent, *row['water'].why_calculated,
+                                                          *row['water'].why_unshown))])
         key = f'water-{point.pk}' if point is not None else f'water-unit-{owner.pk}'
         rows.append(_row(key, 'water', _chip(status, row['water'].old_alert), owner.code, where,
                          {'href': row['history_url'], 'label': _('History')},
@@ -134,6 +135,16 @@ def _attention(context, clock):
     for row in (water or {}).get('unevaluated', ()):
         rows.append(_row(f'unevaluated-{row["owner"].pk}', 'unevaluated', _chip('unevaluated'), row['owner'].code,
                          ' '.join(str(why) for why in row['water'].why_unevaluated),
+                         {'href': water['url'], 'label': _('Water chemistry')}))
+    if not_judged := (water or {}).get('not_judged'):
+        rows.append(_row('not-judged', 'unevaluated', {'kind': 'neutral', 'text': _('Not all judged')},
+                         ', '.join(dict.fromkeys(row['owner'].code for row in not_judged)),
+                         water['not_judged_said'],
+                         {'href': water['url'], 'label': _('Water chemistry')}, None))
+    if borrowed := (water or {}).get('borrowed'):
+        rows.append(_row('borrowed-limits', 'unevaluated', {'kind': 'warning', 'text': _('Limits of grown fish')},
+                         ', '.join(dict.fromkeys(row['owner'].code for row in borrowed)),
+                         water['borrowed_said'],
                          {'href': water['url'], 'label': _('Water chemistry')}))
     for hold in context.get('holds', ()):
         rows.append(_row(f'hold-{hold["unit"].pk}', 'withdrawal', {'kind': 'hold', 'text': _('Withdrawal')},

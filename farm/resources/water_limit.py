@@ -2,17 +2,19 @@ from django.utils.translation import gettext_lazy as _, ngettext, pgettext
 
 from core import listprops as L
 from core.crud import Resource, filter_by, offered
+from core.query import starting
 
 from ..forms.water import WaterLimitForm
 from ..models import Species, WaterLimit
 from ..models.species import in_reading_order
-from ..water import read as water_read
+from ..water import read as water_read, starts
 from ..water.parameters import LIMIT_CHOICES
 
 
 class WaterLimitResource(Resource):
     """Setup › Reference data › Water limits: per species and parameter, the bounds a value is judged by; above them,
-    what the fish kept today have no limit for (water.read.missing_limits), which their cards say as "No limit"."""
+    what the fish kept today have no limit for (water.read.missing_limits), which their
+    cards say is not judged, and a start with its source for what has one (water.starts): a link to the new limit's form, never a row."""
 
     model = WaterLimit
     form_class = WaterLimitForm
@@ -25,6 +27,9 @@ class WaterLimitResource(Resource):
 
     @classmethod
     def form(cls, request, *args, **kwargs):
+        # (a start's link, water.starts: the new form opens with its values, and nothing is saved)
+        if not args and 'instance' not in kwargs and 'copy_of' not in kwargs and request.method == 'GET':
+            kwargs['initial'] = starting(cls.form_class, request.GET, starts.NAMES)
         return super().form(request, *args, user=request.user, **kwargs)
 
     @classmethod
@@ -39,7 +44,7 @@ class WaterLimitResource(Resource):
         return objects, {
             'species_list': species, 'chosen_species': chosen_species,
             'parameters': LIMIT_CHOICES, 'chosen_parameter': chosen_parameter,
-            'missing': water_read.missing_limits(),
+            'missing': water_read.missing_limits(), 'borrowed': water_read.borrowed_limits(),
         }
 
     # The list in the new look (core/listprops.py), in the classic list's words (farm/water_limit_list.html): a plate per
@@ -66,14 +71,28 @@ class WaterLimitResource(Resource):
         notices = []
         if context['missing']:
             missing = context['missing']
+            nitrite = any(parameter.code == 'nitrite_n_mg_l' for entry in missing for parameter in entry.parameters)
             notices.append(L.notice('missing', 'warning', ngettext(
                 '%(count)s kind of fish with a value no limit judges', '%(count)s kinds of fish with a value no limit judges', len(missing))
-                % {'count': len(missing)} + '.', detail=_(
-                    'These fish are kept today. Their monitoring cards say “No limit” whatever the value is. Add the limits your vet or '
-                    'guideline gives.'),
+                % {'count': len(missing)} + '.', detail=' '.join([_(
+                    'These fish are kept today, and no limit judges these values for them: their water does '
+                    'not read OK while it has such a value. Add the limits your vet or guideline gives.'),
+                    *([str(starts.NITRITE)] if nitrite else [])]),
                 items=[f"{entry.species.shown_name} ({entry.water_type_label})"
                        + (f" · {_('deleted species')}" if entry.species.is_deleted else '')
                        + ': ' + ', '.join(str(parameter.label) for parameter in entry.parameters) for entry in missing]))
+        if context['borrowed']:
+            notices.append(L.notice('borrowed', 'warning', _('Eggs and alevins judged by the limits of grown fish') + '.', detail=_(
+                'Eggs and alevins are kept today with no limit of their own for these values: the limits for every stage judge them, '
+                'which are the grown fish’s. They need limits of their own, the temperature above all. Add the limits your vet or your egg supplier gives.'),
+                items=[f"{entry.species.shown_name} ({entry.water_type_label}): "
+                       + ', '.join(str(parameter.label) for parameter in entry.parameters) for entry in context['borrowed']]))
+        offers = starts.offered(context['missing'], context['borrowed']) if view.request.user.has_perm(cls.perm('add')) else []
+        if offers:
+            notices.append(L.notice('starts', 'info', _('Start from a published value') + '.', detail=_(
+                'Published values to start from. Each opens a new limit with the values and their source filled in: look at '
+                'them with your vet, change what does not fit your fish, and save. Nothing is set until you save.'),
+                more=[(offer.url, offer.said) for offer in offers]))
         rows, groups = [], []
         for at, (_species, limits) in enumerate(groupby(objects, key=lambda limit: limit.species_id)):
             limits = list(limits)
@@ -83,12 +102,14 @@ class WaterLimitResource(Resource):
                 name for name in (species.common_name, species.local_name) if name), [limit.pk for limit in limits]))
             rows += [L.row(limit.pk, {
                 'parameter': L.title(view, context, limit, limit.get_parameter_display()),
+                'stage': L.cell(limit.stage_said or _('Every stage')),
                 'water_type': L.cell(limit.get_water_type_display()),
                 **{name: L.cell(str(bound(limit, name))) for name in BOUNDS},
                 'reference': L.cell(limit.reference or '–'),
             }, L.edit_delete(view, context, limit, str(limit))) for limit in limits]
         return {
-            'columns': [L.column('parameter', _('Parameter')), L.column('water_type', _('Water type')),
+            'columns': [L.column('parameter', _('Parameter')), L.column('stage', _('Life stage')),
+                        L.column('water_type', _('Water type')),
                         L.column('critical_low', _('Critical below'), numeric=True),
                         L.column('warning_low', _('Warning below'), numeric=True),
                         L.column('warning_high', _('Warning above'), numeric=True),

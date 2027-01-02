@@ -112,7 +112,8 @@ LINES = {
 GONE_PAST = {'Handling warnings acknowledged', 'Withdrawal warnings acknowledged', 'Warnings acknowledged', 'Limits gone past',
              'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result',
              # said by the program itself: a harvest it found inside a withdrawal, and what the records knew of a treatment's effect
-             'Found inside a medicine withdrawal', 'What the records said then', 'Withdrawal worked out'}
+             'Found inside a medicine withdrawal', 'What the records said then', 'Withdrawal worked out',
+             'Fed although the water said do not feed'}
 _TICK = 'Tick the box below to go on anyway.'
 _CAGE = '(akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). ' + _TICK
 _MTB = '(MTB, akvakulturdriftsforskriften § 47). ' + _TICK
@@ -138,6 +139,9 @@ ASKED = {
     'Check the amount, the dose and their units.': 'amount percent given basis limit',
     '%(amount)s of %(medicine)s is %(percent)s %% below the %(given)s its dose gives (%(basis)s; asked above %(limit)s %%). '
     'Check the amount, the dose and their units.': 'amount percent given basis limit',
+    # water that said do not feed (farm/feeding/meal_water.py)
+    'Do not feed: %(label)s %(value)s, critical below %(bound)s (%(age)s ago).': 'value bound',
+    'Do not feed: %(label)s %(value)s, critical above %(bound)s (%(age)s ago).': 'value bound',
     # a weight or a number of fish that looks typed wrong (farm/stock/unusual.py)
     '%(count)s fish is %(percent)s %% of the %(book)s fish of %(batch)s in %(unit)s on %(date)s (asked above %(limit)s %%). '
     'Check the number and the unit.': 'count percent book limit',
@@ -158,6 +162,8 @@ ASKED = {
         'value limit',
     '%(label)s %(value)s at %(point)s: the last one, of %(time)s, was %(last)s. A change of more than %(limit)s is asked about: '
     'check the value, its unit and the point.': 'value last limit',
+    '%(label)s at %(point)s: %(value)s is below %(limit)s, under which a value is asked about: check the value and its unit.': 'value limit',
+    'Is it %(value)s mg/L as CaCO₃, or %(value)s mmol/L (meq/L), which is %(converted)s mg/L?': 'value converted',
     f'Late result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}.': 'value newer',
     f'Earlier result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}.': 'value newer',
     f'Superseded result: %(status)s %(value)s at %(point)s on %(time)s, {_LATER}; whether it was entered late could not be '

@@ -356,6 +356,8 @@ def _slots(found):
             slot = slot_of(reading.code)
             if slot not in slots or RANK[reading.judged] < RANK[slots[slot].judged]:
                 slots[slot] = reading
+    if found.calculated is not None and found.calculated.value is not None:
+        slots[found.calculated.code] = found.calculated
     return slots
 
 
@@ -709,6 +711,14 @@ def _water_subjects(unit, found, failed, rules, now, works):
                     'at': now, 'severity': severity, 'summary': _level_said(point, reading, unit, severity, now, works),
                     'source': Source.WATER_LIMIT, 'point': point, 'parameter': reading.code, **where},
                 **_unjudged(reading), note=partial(_note_own, reading, severity, rules, unit_id)))
+    measured_co2 = found.get(parameters.CO2)
+    if found.calculated is None and measured_co2 is not None and measured_co2.value is not None and measured_co2.fresh(now):
+        # A measured CO₂ that no newer pH or alkalinity contradicts stands before the calculated one (farm/water/worked_co2.py): it
+        # alone says whether the level the calculated one raised is over, by the same evidence; its own levels are its own.
+        subjects += [Subject(
+            water_key(unit_id, parameters.CO2_CALC.code, severity), False,
+            lambda state, severity=severity: not failed and clear_evidence(measured_co2, severity, rules, state.last_bad_at, now),
+            now, severity, None, **_unjudged(measured_co2)) for severity in HOLDS]
     return subjects
 
 
@@ -759,17 +769,22 @@ def _unjudged(reading):
 
 def _removed_limit(reading):
     """{label: the water limit row of the reading's parameter last removed for the fish it no longer judges, who removed
-    it and when}, in English at rest."""
-    codes = [reading.code, *([parameters.SAME_QUANTITY[reading.code]] if reading.code in parameters.SAME_QUANTITY
+    it and when}, in English at rest; where none was removed and one is set for another life stage, that the fish have left that stage
+    (the independent check of 2027-01-02, 8: the first feeding of fish with a limit for eggs alone)."""
+    codes = [parameters.limit_code(reading.code), *([parameters.SAME_QUANTITY[reading.code]] if reading.code in parameters.SAME_QUANTITY
                              else [])]                    # the oxygen judged through its other unit's row too
     row = (WaterLimit.all_objects.filter(parameter__in=codes, species_id__in=reading.uncovered, is_deleted=True)
            .select_related('species', 'deleted_by').order_by('-deleted_at').first())
     with audit.source_language():
         label = str(_('Limit removed'))
         if row is None:
+            if stages := ', '.join(water_read.stages_with_a_limit(codes, reading.uncovered)):
+                return {str(_('Life stage')): str(_('No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and '
+                                                    'no limit is set for the stage they are in.') % {'stages': stages})}
             return {label: str(_('No removed limit row found: the fish have no limit row for it.'))}
         who = row.deleted_by.get_username() if row.deleted_by else '-'
-        return {label: f'#{row.pk} ({row.species}, {row.get_parameter_display()}, {row.get_water_type_display()}) '
+        which = ', '.join(str(each) for each in (row.species, row.get_parameter_display(), row.get_water_type_display(), row.stage_said) if each)
+        return {label: f'#{row.pk} ({which}) '
                        f'by {who} {row.deleted_at.isoformat() if row.deleted_at else ""}'.strip()}
 
 

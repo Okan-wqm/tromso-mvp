@@ -27,6 +27,9 @@
         <tr{% if row.errors %} class="has-error"{% endif %}>
           <th scope="row"><span class="unit-code">{{ row.unit.code }}</span> <span class="ui-cell-sub">{% if not one_department %}{{ row.unit.production_department.name }} · {% endif %}{% if row.cleaner %}{% trans "Cleaner fish" %} · {% endif %}{% if row.stock %}{{ row.stock.batches|join_codes }} · {% blocktrans trimmed with fish=row.stock.count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}{% trans "not in the unit any more" %}{% endif %}</span>
             {% if row.placements %}<span class="ui-cell-sub">{% include "farm/_placements.html" with chips=row.placements %}</span>{% endif %}
+            {% for text in row.water.stops %}<span class="ui-cell-sub">{% include "ui/_chip.html" with kind="critical" %}</span>{% endfor %}
+            {% if row.water.said %}<span class="ui-cell-sub">{{ row.water.said }}</span>{% endif %}
+            {% for text in row.water.notes %}<span class="ui-cell-sub"><span class="ui-why warn-text">{{ text }}</span></span>{% endfor %}
             {% for text in row.ration %}<span class="ui-cell-sub">{{ text }}</span>{% endfor %}
             {% for text in row.source %}<span class="ui-cell-sub">{{ text }}</span>{% endfor %}
             {% for text in row.warnings %}<span class="ui-cell-sub"><span class="ui-why warn-text">{{ text }}</span></span>{% endfor %}

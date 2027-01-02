@@ -53,6 +53,11 @@ def _status(context):
     return L.choice('status', _('Status'), context['chosen_status'], [('', _('All statuses')), *context['statuses']])
 
 
+def _not_judged(water):
+    """What the point's status does not cover, each with its reason; where nothing is judged the status says why itself."""
+    return [] if water.why_no_limit else water.why_not_judged
+
+
 def latest_props(request, context):
     """Latest: a row per point (a unit's middle point, a loop, another point sampled lately), its status and its latest
     values, each with its origin and age; its history (Tank › Water for a unit, the history page for the others)."""
@@ -67,7 +72,8 @@ def latest_props(request, context):
             'point': L.cell(owner.code, href=row['history_url'], strong=True,
                             sub=[point.name_and_kind if point else _('No middle point'), place]),
             'status': L.cell(chip=L.chip(POINT_CHIP.get(water.status, 'neutral'), said),
-                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_unshown]),
+                             sub=[water.why_no_limit, *water.why_unevaluated, *water.why_silent, *water.why_calculated, *water.why_borrowed,
+                                  *_not_judged(water), *water.why_unshown]),
             **{parameter.code: value_cell(reading, whole=True)
                for parameter, reading in zip(context['columns'], row['cells'])},
         }
@@ -142,7 +148,7 @@ def history_props(request, context):
             'reason': sample.void_reason, 'name': recorder(sample.deleted_by)}] \
             if sample.is_deleted else []
         cells = {
-            'measured': L.cell(moment, sub=voided),
+            'measured': L.cell(moment, sub=[*voided, *row.why_calculated]),
             'point': L.cell(sample.point.owner.code, href=row.history_url, strong=True,
                             sub=[sample.point.name_and_kind]),
             'source': L.cell(sample.get_source_display(), sub=[sample.notes]),

@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _, ngettext
 from alarms import read as alarms_read
 from core import ui
 from core.navigation import name_of
+from core.text import first_named
 from farm import words
 from farm.harvest import read as harvest_read
 from farm.health import cases, effect, notices, read as health_read
@@ -52,12 +53,6 @@ class Ask:
     count: int = 1
     said: str = ''
     page: str = ''
-
-
-def _named(names, count):
-    """The first of them, and how many more there are."""
-    more = count - len(names)
-    return ', '.join([*names, *([_('and %(more)s more') % {'more': more}] if more > 0 else [])])
 
 
 def inside(user):
@@ -186,7 +181,7 @@ def rounds(user):
         records = site is not None and user.has_perm(RECORD)
         asked = {'site': site.pk, **({'date': each.day.isoformat()} if late else {})} if records else {}
         address = f"{reverse('farm:mortality_round')}?{urlencode(asked)}" if records else reverse('farm:production_units')
-        units = {'units': _named([unit.code for unit in each.units], len(each.units)), 'day': shown_date(each.day)}
+        units = {'units': first_named([unit.code for unit in each.units], len(each.units)), 'day': shown_date(each.day)}
         rows.append(Ask('round', f'round-{"yesterday-" if late else ""}{site.pk if site else "none"}', 'list-checks', _('No round'),
                         site.name if site else _('No site'),
                         (_('Nobody is recorded as having looked for dead fish yesterday, %(day)s, in %(units)s. Record that round if somebody '
@@ -212,7 +207,7 @@ def observations(user):
         named = [' '.join(filter(None, (', '.join(unit.code for unit in event.units.all()) or str(words.WHOLE_SITE), shown_date(event.date),
                                         f"({', '.join(map(str, event.sign_labels()))})" if event.signs else ''))) for event in events]
         rows.append(Ask('observation', f'observation-{site.pk}', 'stethoscope', _('Observation'), site.name, _(
-            '%(events)s. Look into it: write what it is or what to do, or close it.') % {'events': _named(named[:LISTED], len(named))},
+            '%(events)s. Look into it: write what it is or what to do, or close it.') % {'events': first_named(named[:LISTED], len(named))},
             reverse('farm:healthevent_edit', args=[events[0].pk]) if len(events) == 1 else
             f"{reverse('farm:healthevent_list')}?{urlencode({'site': site.pk, 'kind': 'observation', 'state': 'open'})}",
             _('Health event') if len(events) == 1 else _('Health events'), head, page=reverse('farm:healthevent_list')))
@@ -230,7 +225,7 @@ def plans(user):
     names = [f'{plan.get_kind_display()} {plan.unit.code} {shown_date(plan.date)}' for plan in plans.first]
     return [Ask('plans', 'plans', 'clock', _('Overdue'), title, _(
         '%(plans)s. Record what was done from its plan, move the plan to a new day, or cancel it.') % {
-            'plans': _named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
+            'plans': first_named(names, plans.count)}, plans.url, _('Harvest plan'), title)]
 
 
 def courses(user):
@@ -247,7 +242,7 @@ def courses(user):
     names = [f"{course.medicine.name if course.medicine else course.get_method_display()} "
              f"{'+'.join(unit.code for unit in course.units.all())} {shown_date(course.end_date)}" for course in courses[:LISTED]]
     text = _('%(courses)s. Say whether each was given until its planned last day: the withdrawal counts from that day.') % {
-        'courses': _named(names, len(courses))}
+        'courses': first_named(names, len(courses))}
     return [Ask('last-day', 'last-day', 'clock', str(words.GIVEN_AS_PLANNED), title,
                 f"{text} {_('A last day older than %(date)s cannot be changed.') % {'date': shown_date(first)}}",
                 f"{reverse('farm:treatments')}?{urlencode({'show': LAST_DAY, 'from': first.isoformat()})}", _('Treatments'),
@@ -267,7 +262,7 @@ def planned(user):
     names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.start_date)}" for each in found[:LISTED]]
     return [Ask('planned', 'planned', 'calendar', str(words.PLANNED), title, _(
         '%(treatments)s. See that the medicine is there and that whoever gives it knows the dose.') % {
-            'treatments': _named(names, len(found))},
+            'treatments': first_named(names, len(found))},
         f"{reverse('farm:treatments')}?{urlencode({'show': PLANNED})}", _('Treatments'), title)]
 
 
@@ -283,7 +278,7 @@ def effects(user):
         'count': len(found)}
     names = [f"{each.what} {'+'.join(unit.code for unit in each.units.all())} {shown_date(each.end_date)}" for each in found[:LISTED]]
     return [Ask('effect', 'effect', 'clock', str(words.EFFECT_NOT_EVALUATED), title, _(
-        '%(treatments)s. Say how each worked, before the same medicine is used again.') % {'treatments': _named(names, len(found))},
+        '%(treatments)s. Say how each worked, before the same medicine is used again.') % {'treatments': first_named(names, len(found))},
         f"{reverse('farm:treatments')}?{urlencode({'show': EFFECT})}", _('Treatments'), title)]
 
 
@@ -304,7 +299,7 @@ def _temperatures(user, holds, here):
     if today.sensors_failed:
         text = f"{text} {_('Live sensor values could not be read: samples only.')}"
     query = {**({'unit': missing[0].pk} if len(missing) == 1 else {}), 'next': here}
-    return [Ask('temperature', 'temperature', 'droplet', chip, _named([unit.code for unit in missing[:LISTED]], len(missing)), text,
+    return [Ask('temperature', 'temperature', 'droplet', chip, first_named([unit.code for unit in missing[:LISTED]], len(missing)), text,
                 f"{reverse('farm:water_record')}?{urlencode(query)}", _('Record water sample'), chip)]
 
 
@@ -325,7 +320,7 @@ def _calibrations(user):
     title = ngettext('%(count)s probe to calibrate', '%(count)s probes to calibrate', len(probes)) % {'count': len(probes)}
     names = [f'{probe.channel}: {calibration_said(probe)[1]}' for probe in probes[:LISTED]]
     text = _('%(probes)s. Calibrate each and record it on its channel, also when nothing had to be changed.') % {
-        'probes': _named(names, len(probes))}
+        'probes': first_named(names, len(probes))}
     return [Ask('calibration', 'calibration', 'clock', _('To calibrate'), title, text,
                 f"{reverse('sensors:channel_list')}?calibration=due", _('Sensor channels'), title)]
 

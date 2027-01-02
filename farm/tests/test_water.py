@@ -112,11 +112,11 @@ class JudgeTests(SimpleTestCase):
         self.assertEqual(judge(D(-1), self.limit(critical_high=4)), Status.OK)
 
     def test_the_worst_species_wins_and_a_water_type_row_beats_the_any_row(self):
-        salmon = SimpleNamespace(species_id=1, parameter='ph', water_type='any', critical_low=D('6.5'),
+        salmon = SimpleNamespace(species_id=1, parameter='ph', water_type='any', stage='', critical_low=D('6.5'),
                                  warning_low=D(7), warning_high=None, critical_high=None)
-        salmon_sea = SimpleNamespace(species_id=1, parameter='ph', water_type='saltwater', critical_low=D('7.5'),
+        salmon_sea = SimpleNamespace(species_id=1, parameter='ph', water_type='saltwater', stage='', critical_low=D('7.5'),
                                      warning_low=D('7.8'), warning_high=None, critical_high=None)
-        lumpfish = SimpleNamespace(species_id=2, parameter='ph', water_type='any', critical_low=None,
+        lumpfish = SimpleNamespace(species_id=2, parameter='ph', water_type='any', stage='', critical_low=None,
                                    warning_low=D('7.2'), warning_high=None, critical_high=None)
         limits = Limits([salmon, salmon_sea, lumpfish])
         self.assertEqual(limits.assess('ph', D('7.1'), [(1, 'freshwater')]), (Status.OK, [salmon]))
@@ -684,8 +684,8 @@ class LimitTests(WaterTestCase):
     def test_one_live_row_per_species_parameter_and_water_type_on_the_form(self):
         self.client.post(self.url, self.data())
         response = self.client.post(self.url, self.data(critical_low='50'))
-        self.assertEqual(response.context['form'].errors['water_type'],
-                         ['This species already has limits for this parameter and water type.'])
+        self.assertEqual(response.context['form'].errors['stage'],
+                         ['This species already has limits for this parameter, water type and life stage.'])
         self.assertEqual(self.client.post(self.url, self.data(water_type='saltwater')).status_code, 302)
         WaterLimit.objects.get(water_type='any').soft_delete(self.user)
         self.assertEqual(self.client.post(self.url, self.data()).status_code, 302)       # a deleted row frees it
@@ -904,7 +904,7 @@ class PageTests(WaterTestCase):
         self.assertEqual((sample.point, sample.temperature_c, sample.oxygen_mg_l, sample.notes),
                          (self.mid1, D('8.5'), D('10.20'), 'Morning'))
 
-    def test_an_oxygen_entry_needs_a_temperature_and_a_salinity_where_there_is_none(self):
+    def test_an_oxygen_entry_needs_a_temperature_where_there_is_none(self):
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
         url = f'{reverse("farm:water_record")}?unit={self.t1.pk}'
         form = self.client.get(url, headers={'X-Modal': '1'}).context['form']
@@ -912,9 +912,7 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(oxygen_saturation_pct='95'))
         self.assertEqual(response.context['form'].errors['temperature_c'],
                          ['Needed with the oxygen: no fresh temperature here at that time to work the other unit out with.'])
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],                  # never a hint of 0 (R2-7)
-                         [str(services.BASIS_NEEDED['salinity_ppt'])])
-        self.assertTrue(response.context['form'].errors['salinity_ppt'][0].startswith('Type the measured salinity'))
+        self.assertNotIn('salinity_ppt', response.context['form'].errors)         # at sea it is kept without (the vet's finding 16)
         self.assertFalse(WaterMeasurement.objects.exists())
 
     def test_the_worked_out_oxygen_says_what_it_was_worked_out_from(self):
@@ -946,7 +944,7 @@ class PageTests(WaterTestCase):
         response = self.post(url, self.record_data(ph='25', oxygen_mg_l='7.123'))
         self.assertEqual(response.context['form'].errors['ph'], ['Ensure this value is less than or equal to 12.'])
         self.assertEqual(response.context['form'].errors['oxygen_mg_l'],
-                         ['Ensure that there are no more than 2 decimal places.'])
+                         ['At most 2 decimals.'])
         future = timezone.localtime(self.now + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
         response = self.post(url, self.record_data(measured_at=future, ph='7'))
         self.assertEqual(response.context['form'].errors['measured_at'], ['The time cannot be in the future.'])
@@ -1201,7 +1199,7 @@ class ProductionUnitsTests(WaterTestCase):
         self.sample(point=side, hours=2, co2_mg_l='15.6')              # the side outlet's is critical
         unit = read.unit_water([self.t1])[self.t1.pk]
         self.assertEqual(unit.status, Status.CRITICAL)                  # computed for the unit
-        self.assertEqual(unit.point_status, Status.OK)                  # measured at the middle point
+        self.assertEqual(unit.point_status, Status.PARTLY)              # measured at the middle point (its oxygen has no limit here)
         self.assertIn('East side outlet', unit.get('co2_mg_l').note)   # says which point drove it
         outlet = read.latest([side])[side.pk]
         self.assertEqual((outlet.status, outlet.point_status), (Status.CRITICAL, Status.CRITICAL))

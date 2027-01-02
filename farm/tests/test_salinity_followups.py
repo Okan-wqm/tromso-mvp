@@ -8,7 +8,6 @@ mixed loop are counted on the value's day. N1: beyond PSS-78's 42 ‰ no salinit
 from datetime import timedelta
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.urls import reverse
 
@@ -106,14 +105,13 @@ class ConductivityProvesSaltTests(SourcesCase):
 
     def test_beyond_pss78_no_salinity_and_no_0(self):
         """N1: 70 000 µS/cm is 47.9 ‰ by PSS-78, beyond its 42: no salinity from it, and fresh water's 0 is not taken
-        either: the oxygen is judged on its bounds; the door asks for the salinity."""
+        either: the oxygen is judged on its bounds; the door keeps it with none."""
         self.sample(hours=1, oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='70000')
         reading = self.latest().get(PCT)
         self.assertIsNotNone(reading.through.bounds)
         self.assertIn('beyond the range of PSS-78', reading.through.bounds_why)                     # review 7, N4
-        with self.assertRaises(ValidationError) as caught:
-            self.record(oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='70000')
-        self.assertIn(SALINITY, caught.exception.message_dict)
+        kept = self.record(oxygen_saturation_pct='58.0', temperature_c='12.0', conductivity_25_us_cm='70000')
+        self.assertIsNone(kept.oxygen_basis_salinity_ppt)
 
 
 class SeaWaterConductivityTests(SourcesCase):

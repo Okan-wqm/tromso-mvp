@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
+from farm.water import parameters
 from sensors.models.alarm import Severity
 
 from .models import (ATTEMPTS_BOUNDS, CLOCK_SKEW_BOUNDS, CLOCK_WINDOW_BOUNDS, DELAY_BOUNDS, ESCALATION_BOUNDS, ON_DELAY_BOUNDS,
@@ -114,7 +115,7 @@ class Rules:
 
     def deadband(self, code):
         """The parameter's deadband, in its unit; none without a row."""
-        return self.deadbands.get(code, Decimal(0))
+        return self.deadbands.get(parameters.limit_code(code), Decimal(0))
 
 
 def current():

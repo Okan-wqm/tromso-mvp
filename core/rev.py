@@ -25,6 +25,8 @@ for the stored water the plan's B3 builds:
   production departments (a unit's site and clock), the equipment and the systems it serves (whose units an equipment
   point is judged for), the platform settings (the clock tolerance), the sensors' bindings and channels (which channel
   counts where, its scale, its freshness).
+Not tracked yet: the feeding records, whose first one ends the egg and alevin stage of a batch (farm/water/stages.py: which limits
+judge its water). Nothing is stored by these revisions today; what will be has to track them first.
 No trigger sits on a table the ingest (sensors-ingest, Rust) writes: NEVER_TRACKED, which a test holds equal to the
 tables its database role may write. A live value is proved by its channel's state itself (the reader compares it), never
 by a revision.

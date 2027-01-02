@@ -151,7 +151,7 @@ def most_lines(user, rows, limited):
 
     def what(row):
         alarm, place = row.newest, row.place
-        if row.source == Source.WATER_LIMIT and place is not None and alarm.parameter in parameters.BY_CODE:
+        if row.source == Source.WATER_LIMIT and place is not None and alarm.parameter in parameters.NAMED:
             judged = _('Dissolved oxygen') if alarm.parameter in parameters.SAME_QUANTITY else parameters.get(alarm.parameter).label
             return f'{judged} · {place.code}'
         if row.rule is not None and (row.rule.channel_id or row.channel is not None):
@@ -162,7 +162,7 @@ def most_lines(user, rows, limited):
         """What it comes from: (address, name, icon), the address '' where there is none to open."""
         if row.source == Source.WATER_LIMIT:
             entry = navigation.place('farm.view_waterlimit').entry
-            codes = {row.newest.parameter, parameters.SAME_QUANTITY.get(row.newest.parameter)} & limited
+            codes = {parameters.limit_code(row.newest.parameter), parameters.SAME_QUANTITY.get(row.newest.parameter)} & limited
             asked = f"?{urlencode({'parameter': codes.pop()})}" if len(codes) == 1 else ''     # both units: the whole list
             return entry.url() + asked if entry.allowed_for(user) else '', entry.label, 'gauge'
         if row.rule is not None and not row.rule.is_deleted:

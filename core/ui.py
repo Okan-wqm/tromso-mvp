@@ -143,7 +143,8 @@ def attention_words(attention):
         (UNITS, attention.warning, lambda n: ngettext('%(count)d unit with a warning', '%(count)d units with a warning', n)),
         (UNITS, attention.blind,
          lambda n: ngettext('%(count)d unit with no recent data', '%(count)d units with no recent data', n)),
-        (UNITS, attention.unjudged, lambda n: ngettext('%(count)d unit with no limit', '%(count)d units with no limit', n)))
+        (UNITS, attention.unjudged,
+         lambda n: ngettext('%(count)d unit with values not judged', '%(count)d units with values not judged', n)))
     return [(what, words(count) % {'count': count}) for what, count, words in counts if count]
 
 

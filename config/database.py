@@ -144,10 +144,10 @@ VIEWER = Viewer(
         'treatments': _('The treatments given to the fish: baths, medicated feed, vaccinations and treatments without '
                         'medicine, with dose and dates.'),
         'unit_system_periods': _('Which system each unit was in, and from when to when.'),
-        'water_freshness': _('How long a water value counts as current, how often it is sampled and how big a change '
-                             'is asked about, per parameter.'),
-        'water_limits': _('The water each species can be kept in: from which value each parameter is a warning and '
-                          'from which it is critical.'),
+        'water_freshness': _('How long a water value counts as current, how often it is sampled, and how big a change '
+                             'and how low a value is asked about, per parameter.'),
+        'water_limits': _('The water each species can be kept in, or one life stage of it: from which value each parameter is a '
+                          'warning and from which it is critical.'),
         'water_measurements': _('The water samples: what was measured at one place at one moment, such as temperature, '
                                 'oxygen and pH.'),
         'water_sampling_points': _('The named places where water samples are taken: on a unit, a system or a piece of '

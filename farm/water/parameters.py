@@ -93,7 +93,8 @@ MEASURED = [
                  'total-scale pH (a seawater sensor calibrated with TRIS) reads 0.09 to 0.15 lower in water of 5 to '
                  '35 ‰: typed here as NBS, the NH₃ worked out is 19 to 28 % too low.')),
     _parameter('alkalinity_mg_l', _('Alkalinity (mg/L as CaCO₃)'), _('Alkalinity (mg/L)'), 0, 0, 1000, 'acid',
-               _('Total alkalinity. A kit in dKH: multiply by 17.85.')),
+               # 1 mmol of acid (H⁺) per litre, as NS-EN ISO 9963-1 reports it, is half a mmol of CaCO₃ (100.09 g/mol): 50.04 mg/L.
+               _('Total alkalinity, in whole mg/L as CaCO₃. In mmol/L (of H⁺) or meq/L: multiply by 50. In dKH: multiply by 17.85.')),
     _parameter('hardness_mg_l', _('Total hardness (mg/L as CaCO₃)'), _('Hardness (mg/L)'), 0, 0, 10000, 'acid',
                _('Calcium and magnesium together, as CaCO₃. A kit in dGH: multiply by 17.85. With the alkalinity it '
                  'gives the fresh water’s ionic strength when no conductivity is measured.')),
@@ -146,6 +147,15 @@ NH4_N = _parameter('nh4_n_mg_l', _('Ammonium (mg/L NH₄⁺ as N)'), _('NH₄-N 
                    inputs=AMMONIA_INPUTS, uncounted=AMMONIA_UNCOUNTED)
 
 BY_CODE = {parameter.code: parameter for parameter in (*MEASURED, NH3_N, NH4_N)}
+# The CO₂ of a water nobody measured it in, as the calculator works it out (farm/water/worked_co2.py): judged by the carbon
+# dioxide's own limit, kept fresh by its hours and moved by its deadband (`limit_code`). Apart from BY_CODE: it is no column, no
+# limit can be set on it, and a measured CO₂ is never mixed with it.
+CO2 = 'co2_mg_l'
+CO2_CALC = _parameter('co2_calc_mg_l', _('Carbon dioxide, calculated (mg/L CO₂)'), _('CO₂ calc. (mg/L)'), 1, 0, 200,
+                      measured=False, inputs=('ph', 'alkalinity_mg_l', 'temperature_c', 'salinity_ppt'),
+                      uncounted=('conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l'))
+# Every quantity a value, an alarm or a reason may be of.
+NAMED = {**BY_CODE, CO2_CALC.code: CO2_CALC}
 # The worked-out parameters, each never fresher than its oldest input (`inputs`).
 DERIVED = tuple(parameter.code for parameter in BY_CODE.values() if not parameter.measured)
 COLUMNS = [parameter.code for parameter in MEASURED]
@@ -165,7 +175,12 @@ SAME_QUANTITY = {OXYGEN_MG_L: OXYGEN_PCT, OXYGEN_PCT: OXYGEN_MG_L}
 
 
 def get(code):
-    return BY_CODE[code]
+    return NAMED[code]
+
+
+def limit_code(code):
+    """The parameter whose limit, hours and deadband a quantity takes: the measured CO₂'s for the calculated one, else its own."""
+    return CO2 if code == CO2_CALC.code else code
 
 
 # ---- the phosphate's unit ---------------------------------------------------------------------------------------

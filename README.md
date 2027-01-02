@@ -1344,8 +1344,9 @@ the withdrawal (the word; its batches and dates in its title, and "until 25.11.2
 a source that could not be read and the flip link (to Detailed) are on the frame.
 The **calculated CO₂** is the figure the chemistry core's analysis gives for the unit's chart (from the pH, the
 alkalinity, the temperature and the salinity; owner decision 2: a probe's value never enters the chart), tagged
-"calculated" with the age of the oldest of those four values. It is SHOWN, NOT JUDGED: the card's state is what the
-readings say, so a card can say OK while its pH window shows the water in the CO₂ region.
+"calculated" with the age of the oldest of those four values. Past the fish's CO₂
+limit it is a reason of the card where no CO₂ is measured ("CO₂ calc. (mg/L) 34.6 > critical limit 15.0", a warning unless the
+platform owner set otherwise: › Judged on read), so a card never says OK while its pH window shows the water in the CO₂ region.
 The **pH window** (`monitoring.cards.render.ph_window`, drawn by the server as an SVG in percentages, with no script and
 no style attribute) is the Deffeyes chart's one-line slice at the unit's own alkalinity, on the scale the farm has set for the unit's
 WATER TYPE (owner decision 15, 2026-11-16: `monitoring.PhWindowScale`, one row for each of the product's water types,
@@ -1370,13 +1371,14 @@ critical, an old one too: "CO₂: Critical, no recent data", the water page's ru
 reading, an old one too, over capacity, an estimate that says weigh now); **no recent data** (a stocked unit whose
 temperature is missing or older than its freshness, or with no middle point, or whose live sensors could not be read:
 the water's own status ranks OK above stale, so a fresh pH would hide a three-day-old temperature; never OK, never red, the
-age is printed; not worked out when the water is hidden); **no limit** (a value of the stocked unit that no water limit row judges for
+age is printed; not worked out when the water is hidden); **not all judged** (`PointWater.not_judged`: a value of the stocked unit that is
+old, that could not be worked out, or that no water limit row judges for
 every species of its fish, "pH (NBS scale): no limit for these fish": a row for the salmon does not judge it for the lumpfish
 beside them (`Limits.uncovered`); what it means for the fish is not known, so it is never OK. The dissolved oxygen is one
 quantity (owner, 2026-11-07): a % with no row of its own is worked out to mg/L with the solubility (its own observation's
 temperature, else the point's fresh one, the salinity and the site's pressure) and judged by the mg/L row, and the reverse;
-one that cannot be worked out is "no limit". Both values are shown with their origin and age); note (a withdrawal in force,
-weigh soon, a ration that cannot be
+one that cannot be worked out has no limit. Both values are shown with their origin and age); note (a withdrawal in force,
+weigh soon, eggs or alevins judged by the limits of grown fish, a ration that cannot be
 worked out with its reason, an open health event); ok; empty. Word, shape and reasons, never colour alone; the words are
 `read.STATES`, the one list the card, the strip, the announcer and the designer read.
 
@@ -1433,7 +1435,7 @@ water's own judgement of the point, the one that makes the card's state (`cards 
 point by `read.water_rungs`, its oxygen with no fresh value critical, a value the chemistry core refuses a warning, a
 missing or old temperature no recent data; any other point by `PointWater.status`), never better, the values the card
 shows making it only worse (an old value, one with no figure or not measured: no recent data; a value that takes a
-limit and has none for these fish: no limit; NH₄-N, which takes none, never), and "no data", inset as its rows, where
+limit and has none for these fish: not all judged; NH₄-N, which takes none, never), and "no data", inset as its rows, where
 it has no value (REVIEW-2 R2-H1, R2-M1). The "Next meal" box holds
 "No ration" beside the dash where there is none, the day as the design's line, after the next meal's feed as the
 meal board names it ("TF-3, 3 mm · Ration … · Fed today … · N meals · Remaining …", each term kept with its figure:
@@ -2423,8 +2425,22 @@ squares say its own batch's meals ("1 meal done, 4 planned" on the lumpfish's li
 "0 kg" while they are fed). **Record meal** opens the existing feeding dialog with today,
 now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
 and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
-unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
+unchanged (`farm.feeding.services.record_feeding`) and comes back to the board.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
+
+**The water where a meal is recorded** (`farm/feeding/meal_water.py`, the one reader; the science audit of 2027-01-01, finding 4). The
+Meal board, the feeding dialog, the feeding round and the page that chooses the unit say the unit's water status beside the amount, in
+the words every page has for it ("Water: OK, 2 values not judged · O₂ (mg/L) 8.90, 12 minutes ago"). While a value is critical they say,
+first, **"Do not feed: O₂ (mg/L) 4.00, critical below 6.00 (4 minutes ago)."**: fish use more oxygen for hours after a meal. The same of
+ammonia, CO₂ or any other value past its critical limit, the oxygen's before them. It warns and never refuses: a box, "Record the feeding
+anyway", stands there from the start; the service asks for it first of all its questions (`services._past_water`), and going on is kept
+with the feeding (`FeedingRecord.water_ack`, seen in Records and its file) and with its words in the record's log entry, which is then
+critical. The tick answers which value is past which limit, not its figure, which a probe changes every second; a value that became
+critical after the page was opened is asked about. Oxygen with no recent value counts as not known: of a probe that stopped sending that is
+"Do not feed: the oxygen is not known", asked about in the same way; of a unit measured by hand, where it is so for most of the day,
+"Measure it before feeding" is said and nothing asked, for a tick at every meal is one nobody reads. Values past a warning limit are said
+and not asked about. Who may record feedings but not read the water is told not to feed, without the value. Only a feeding of today is
+asked about: of a day gone by the water of now says nothing.
 
 **A hall's meals on one page: the feeding round** (`/operations/feeding/board/round/`, the button **Feeding round** on the Meal board,
 with the board's filters; `farm/feeding/feeding_round.py`). A round as the mortality round is (`farm/rounds.py`): a site, or a
@@ -2434,8 +2450,8 @@ is filled in as given**: the next meal and what is left of the day's ration are 
 (`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
 a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand,
 or, without one, the feed the unit had last, said under it ("As last time"). A row
-without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
-water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
+without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration and its reasons
+stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
 `record_feeding_round`), all of them together or none: what one dialog refuses or asks (the feed above the usual rate, the time a
 fast's first day needs, medicated feed that brings a harvest inside its withdrawal) stands under the row it is about, on all such
@@ -2652,7 +2668,9 @@ basis in its label and its column's name, so a value can never be relabelled int
 nitrogen is always recorded as N (owner decision 3; the help of each field gives the kit conversions,
 NO₂⁻ ÷ 3.28, NO₃⁻ ÷ 4.43, NH₄⁺ ÷ 1.29, NH₃ ÷ 1.22: each the ion's molar mass over nitrogen's; 46.0055 / 14.0067 =
 3.2845 for nitrite, which said 3.29 until the water-chemistry audit of 2026-11-19, F7). Each has a plausible range, which catches a typing slip and is a
-database check (the ranges are argued in the bug document), its precision and how long a value is fresh. The
+database check (the ranges are argued in the bug document), its precision and how long a value is fresh. The alkalinity's help gives
+mmol/L (of H⁺, as NS-EN ISO 9963-1 reports it) and meq/L × 50 beside dKH × 17.85, and a decimal typed in a whole-number field is refused with
+that help (`services.decimals_said`: 2.0 mmol/L was refused with no word of the unit). The
 hardness and the conductivity compensated to 25 °C are the fresh water's ionic-strength inputs of the chemistry (formula 3,
 Water-chemistry core); a conductivity at the water's own temperature is the sensors' process quantity `conductivity_us_cm`
 and the chemistry never reads it (cross review F8: a meter's temperature compensation on, referred to 25 °C). A limit's
@@ -2964,8 +2982,8 @@ The judge's rule for each point (`judge.point_verdict`):
   salinity" (the salted units named; sea or brackish water: "… and none is assumed; measure the salinity"), the alarm
   system's warning on the unit (`alarms/sources.py` `_refused_subjects`), in sea and brackish water too (the
   coordinator accepted the loud side, 2026-11-29). Many units' such warnings of one site are one flood kind
-  (alarms/floods.py: the oxygen in mg/L and in % one). The write door asks for the measured salinity, never
-  suggesting 0, and names the salted units (`messages.salinity_needed`, review 3, R3-8). A sensor pH on another scale
+  (alarms/floods.py: the oxygen in mg/L and in % one). The write door keeps an oxygen without a salinity and says what is
+  then not known, never suggesting 0 (since 2027-01-02; before, it refused the oxygen). A sensor pH on another scale
   is refused for its salinity as before. A measured salinity works everything out and judges it
   (`farm/tests/test_salt_added_salinity.py`: the read, the write door, the chart and the replay).
 - **An oxygen whose other unit is not known exactly is judged on its bounds** (reviews 2 and 3 of water-owner-keys,
@@ -3105,13 +3123,39 @@ fine: it points the other way), compression is left for later.
 **Limits** (Setup › Reference data › Water limits) are rows per species, parameter (every measured one,
 and the un-ionised ammonia NH₃-N) and water type, or any water: critical below, warning below, warning
 above, critical above, any of them open, and where the values come from. The bounds go up, each is in
-its parameter's range and precision, and there is one live row per species, parameter and water type;
+its parameter's range and precision, and there is one live row per species, parameter, water type and life stage;
 the database checks all of it, and the form says it on the field. The unit is the parameter's. **Nothing
 is seeded**: the owner enters the values a vet or a guideline gives (starting points for Atlantic salmon
 are in the bug document, not in the database).
 
+**A limit can be for one life stage** (2027-01-02; the finding: eggs at 10 °C read "OK" by a limit of 18 °C that was set for the grown fish).
+A row without a stage is the species' own and judges every fish that has no row for its stage, as before; a row for a stage wins over it
+for the fish of that stage (`Limits.judging`, the one place that picks the rows; within a stage the row for the water type wins for the
+weights it is for). Which fish are of which stage is what the farm has recorded anyway (`farm/water/stages.py`):
+- **eggs and alevins**: the fish of a batch stocked as eggs, or as larvae (alevins), until their first recorded feeding, or until they
+  average a gram, which no egg or alevin of any species weighs (an opening balance of fish stocked as eggs long ago). The feeding is
+  **per unit and batch**: one in the start-feeding tank says nothing of the alevins still in the trays, and fish that are moved take with
+  them whether they were fed. Fed and unfed fish of one batch put together are judged as both. Fish moved on the very day of the first
+  feeding may have left before it, so they stay young where they come to. The day of hatching is not recorded, so a batch stocked as eggs
+  is judged by both rows;
+- **fry, parr, smolt and post-smolt, on-growing**: by the average weight in the unit that day, from the stock ledger, and the weights the
+  row itself gives (from, up to but not including). Where two stages meet is the farm's to say, so the product gives an example and sets
+  none. A weight so old that the pages say "Weigh soon" (the farm's days, Platform settings › Feeding) is a least weight: fish only grow,
+  so every row above it counts too. The feed-based estimate is not used: it reads the water's temperature, and a limit must not hang on
+  what it judges. An unknown weight is judged by every row.
+
+Where several rows apply (two batches, hatched or not, weights that overlap, an old weight) the strictest decides, and the species' own
+counts beside them for whatever none of them covers, so a stage nobody set is never judged by nothing. An oxygen limit of the stage in
+either unit (mg/L or %) is the stage's: the species' own in the other unit does not judge those fish as well. Every reader of a limit gets the
+same rows: the status, the history (by the stage of that day), the curves' bands, the calculator's limits, the calculated CO₂, the cards,
+the alarms, the effect of a limit and the meal board. The sensors' own rules (Sensors › Alarm rules) hold the numbers set in them and read no
+water limit. **Eggs or alevins judged by the species' own limits are said so**: an OK reads "OK, by the limits of grown fish", the production overview, the company overview and the Control centre
+have it as a sign, the water
+page, the drawer and the card name the values and the stages that have no limit (`PointWater.why_borrowed`), and Water limits lists them, with a start for the temperature of
+salmon eggs and alevins (`water.read.borrowed_limits`, `starts.YOUNG`).
+
 **What a limit would change now** (the owner's suggestions, A10; `farm/water/effect.py`) is said in its form as the bounds are typed: how many of the units that hold
-the species would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
+fish it is for would be critical (five of them named), or have a warning, how many are until now, and apart, never as OK, how many have only
 an old value, one that cannot be evaluated, or none. The pages' own read and judge are asked twice, as the limits stand and with this one
 (`evaluate.trying`): there is no second judge, and nothing is written. A limit sent before that was seen, which would change
 a unit now, comes back once with the sentence; the next Save keeps it. It is told only to a person who may read the water, of the units whose fish they may see.
@@ -3120,12 +3164,46 @@ a unit now, comes back once with the sentence; the next Save keeps it. It is tol
 - Inside the warning bounds a value is ok, outside them a warning, outside the critical bounds critical;
   a value on a bound is in the inner band.
 - A value is judged for the species in its unit on the day it was measured (any time of that day, from
-  the stock ledger), against the row for the unit's water type, else the row for any water; with
-  several species the worst wins. A loop's sample is judged for every unit of the loop. **A unit without
+  the stock ledger), against the row for its stage, else the species' own, for the unit's water type, else for any water; with
+  several species or stages the worst wins. A loop's sample is judged for every unit of the loop. **A unit without
   fish shows its values with "no limit"** (owner decision 1). A value without a limit says why, under a point's status on
   the water page: "No fish in the unit", or "No water limit is set for the fish in the unit" (`Reading.why_no_limit`; the
   species is not named, the water's readers need not read the stock). A person a trial shared its water with, and not its
   fish, is told so in place of "No fish in the unit" (`PointWater.fish_withheld`), beside a missing oxygen too.
+- **A point never reads plain "OK" while a value it has is not judged** (2027-01-02; the finding: nitrite-N 3.0 mg/L and a total gas of
+  115 % beside good values read "Water OK"). The status is then `Status.PARTLY`, "OK, 2 values not judged", and each is named with its
+  reason (`PointWater.not_judged`, `why_not_judged`): no limit for these fish, old, or cannot be worked out (a TAN without a pH gives
+  no NH₃). It is a status of its own, between "cannot be evaluated" and OK, made only by the roll-up (`evaluate.partly`), so nothing
+  that reads "ok" takes it for one: no green check, on Production units, the drawer, Water chemistry, the cards, the strip and the
+  overviews. What is critical, a warning or cannot be evaluated stays that, and still names what is not judged. It raises no alarm.
+  Until then a value without a limit was left out of the status on purpose (its row said "no limit", and the farm was to set one): a
+  farm that had set none could not see that the status did not cover it. The other side: a farm that measures salinity, conductivity
+  or hardness and sets no limits for them will read "not all judged" on most units until it does. That is true, and the way out is a
+  limit, not a quieter word. A value last measured before the read's window (30 days) is not among the point's values, so it is not said.
+- **A CO₂ nobody measured is worked out and judged** (2027-01-02; the finding: 12 °C, pH 6.85 and an alkalinity of 100 mg/L read "OK"
+  while the calculator said 34.6 mg/L beside a limit of 15). Where a place has a pH and an alkalinity and no fresh CO₂
+  (`farm/water/worked_co2.py`), it is worked out from the same values as the unit's chart (`calculation.taken`) by the same core, so the
+  two never say different figures, and judged by the fish's CO₂ limit. It is kept apart from the measured values
+  (`PointWater.calculated`, `parameters.CO2_CALC`) and says what it was worked out from: "Calculated CO₂ 34.6 mg/L, above the critical
+  limit 15.0. No CO₂ is measured here: … Measure it." Past the critical limit it is a **warning**, unless the platform owner ticks "A
+  calculated CO₂ past the critical limit is critical" (Platform settings › Water), as the worked-out NH₃ always was. It is as fresh as
+  its oldest input; one that cannot be worked out (no temperature, no salinity at sea) is a value not judged, and where nobody measured
+  the salinity of sea, brackish or salted water the conductivity gives it, here as on the unit's chart and in the calculator
+  (`calculation.offers`).
+  **A fresh measured CO₂ stands before it only as long as no pH or alkalinity measured later than it gives a worse answer.** When one
+  does, and the figure is past a limit, the calculated one is judged, by the same setting, and the words say both: "… CO₂ was measured at
+  5.0 mg/L on 30.12.2026 10:12, but what was measured since does not fit that: pH 6.85 (02.01.2027 08:12). … Measure the CO₂ again." A
+  calculated one that is no worse than the measured is not said. A CO₂ probe's fresh value is the water's now, so no pH is later than it
+  (`worked_co2.of`; until 2027-01-02 a measured one hid the calculated one for its whole freshness, 72 hours).
+  A count of points has it once: at the point where the pH and the alkalinity were both taken, else (the pH at the tank, the alkalinity
+  at its loop) at the unit's own. Water chemistry with its history, the drawer, the cards, the overviews, the effect of a CO₂ limit and
+  the alarms read it from there. Its alarm has levels of its own (`water:unit:<unit>:co2_calc_mg_l:<severity>`): it ends on a newer pH
+  or alkalinity, or on a CO₂ measured since, never on a temperature alone, and it never ends the alarm of a measured CO₂. Only the CO₂
+  is worked out so: the NH₃ and the oxygen's other unit already were.
+- **Water limits offers a start** for what the fish kept today have no limit for (`farm/water/starts.py`): a published figure with its
+  source, as a link that opens the new limit with the values typed in. Nothing is saved or judged by it until a person saves. There is
+  a start for total gas pressure, CO₂, NH₃-N and nitrate, and for the temperature of salmon eggs and alevins; for nitrite there is
+  none, because what it does depends on the chloride.
 - **A point's status is the worst of its values**, and an old critical or warning value still counts: the point reads
   "Critical, no recent data" (`Reading.judged` keeps what the limits said when the value grew old, `PointWater.old_alert`),
   never hidden by a fresh OK of another parameter and never "No limit" (HA-K02's side outlet: a CO₂ of 15.6 three days old
@@ -3188,8 +3266,12 @@ published values):
   channel, when measured; held by `chk_water_measurements_oxygen_basis_*`: only beside an oxygen, never beside the
   sample's own value) and in the activity log; the worked-out value then says it ("The temperature is system sensor #1,
   08.11.2026 10:00."). The basis is read only by the oxygen's conversion: it never becomes the point's latest temperature
-  or salinity. With nothing fresh to work it out with, the forms ask for the value ("Needed with the oxygen: no fresh
-  temperature here at that time ..."); a sample written otherwise (an import, a test) is kept without a basis and its
+  or salinity. With no fresh temperature the forms ask for it ("Needed with the oxygen: no fresh
+  temperature here at that time ..."); **with no salinity the oxygen is kept as measured** (the veterinarian's finding 16, the sea and
+  water salt was added to: a keeper without a salinometer left the oxygen out), no salinity is taken for it, and the page says so when
+  it is recorded ("O₂ (%) is not known at VM-01 › Middle: there is no salinity to work it out with. Enter a measured salinity: it is used
+  from its own time on.", `messages.oxygen_without_salinity`): it is judged in its own unit, and in the other within every salinity the
+  water can have. A sample written otherwise (an import, a test) is kept without a basis too and its
   other unit says what it needs. When both units are entered and differ by more than 10 %, both are
   kept and flagged. **A basis whose own sample is voided is not taken any more** (WAT-1, 27.12.2026: 25.0 °C typed for
   5.0 went on giving 5.80 mg/L 70.2 %, OK, after it was voided, where it is 45.4 %, critical): the read asks the same
@@ -3242,6 +3324,10 @@ activity log as critical, with the words. Farm 0094 seeds it wide (5 °C, 4 mg/L
 100 of nitrate, 10 of CO₂, 100 of alkalinity): none of the 1,520 samples of the filled test farm's five weeks would have been asked about. A
 sensor's value is not compared, a command or an import is not asked, and the last sample is the last one the person may read; in
 the log the question tells neither its value nor its time to a reader who may not.
+**A value too low for its unit is asked about the same way**, with nothing before it to compare with: below **Ask about a value below** of
+Water freshness, unless the last one at the point was below it too (soft water is asked about once). Farm 0101 seeds it for the alkalinity
+alone, 10 mg/L: a plain 2 meant as mmol/L was stored as 2 mg/L, a fiftieth of it, so the question reads the unit back ("Is it 2 mg/L as
+CaCO₃, or 2 mmol/L (meq/L), which is 100 mg/L?").
 
 **A unit's water** is read for its middle point (`read.middle_points`, the one definition; `read.unit_water`): what
 Production units, its drawer, the overview tile, the status dot and the calculator show of it. By owner rule A9 (below,
@@ -8275,9 +8361,10 @@ from which device, how late) is logged. The server side is built; the push trans
   another point's newer OK value ends it; an own full OK sample ends it only when the other values are clear too; an
   own TAN without its pH changes nothing; the bad sample voided ends it only where a value taken after it is clear.
   Either way another bad value holds it, a refused value is never evidence, a
-  value that only goes stale ends nothing, and the limit removed or no fish end it with that cause. Every combination is
-  a test: `alarms/tests/test_who_ends_a_level.py`. 0014 decides nothing for the levels open when it lands: the first
-  pass works out who holds each (F3-8).
+  value that only goes stale ends nothing, and the limit removed or no fish end it with that cause (fish that left the one life
+  stage a limit is set for end it as a limit removed, and the log says that none was: "the fish are not of that stage any more").
+  Every combination is a test: `alarms/tests/test_who_ends_a_level.py`. 0014 decides nothing for the levels open when it lands: the
+  first pass works out who holds each (F3-8).
   **Decision (2026-11-19, F3-9, under the owner's standing rule):** a critical or warning measured on the unit is
   confirmed over only by measuring the unit again. When the unit's own bad value goes stale and its loop's OK value
   stands in, the level stays open and keeps escalating, and the page, the card and the alarm agree: the unit is
@@ -8467,7 +8554,7 @@ from which device, how late) is logged. The server side is built; the push trans
   list's own asking never reads the water of every unit), from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
-  for (blind, no limit, over capacity, weigh now), and nothing is promised.
+  for (blind, not all judged, over capacity, weigh now), and nothing is promised.
 - **What opens most** (the third of the Alarms page's `Show`, `/alarms/?state=most`; `alarms/tally.py`): the alarms opened on
   the days asked (From and To, the company's; the last 30 by default, a year at most), counted by what they are about, so a
   farm sees which rule or limit to tune and, after a change, whether it helped. A line is a sensor rule on one channel, a
@@ -8664,7 +8751,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
   - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
     `tasks/services.py`). A shorter plan removes no task that is made.
   - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges
-    neither (1 to 100 %, 10; `oxygen_tolerance`, `farm/water/read.py`); and when a unit marked fresh water looks salted
+    neither (1 to 100 %, 10; `oxygen_tolerance`, `farm/water/read.py`); whether a CO₂ nobody measured, calculated past the
+    critical limit, is critical by itself (off: a warning; `calculated_co2_counts`, `farm/water/worked_co2.py`); and when a unit marked fresh water looks salted
     (`salted_rules`, `alarms/sources.py`): proofs of salt within the last 7 days (2 to 31), the first and the last more
     than 24 hours apart (1 to 720, and less than the window holds: a database check, since hours that fit in no window
     would turn the warning off without a word).
@@ -10099,8 +10187,8 @@ never two.
   stocked unit on the monitoring cards' own ladder, rungs 1 to 4, by the one rule the cards apply
   (`monitoring.read.upper_state` over `water_rungs`, which `_ladder` calls too): critical, warning (from the water, the
   stock over capacity, or an estimate that says weigh now), blind (an old or missing temperature or oxygen, no point at
-  all, live values not read), unjudged (no limit for the fish). The strip and the cards never disagree: a card that says
-  Over capacity or Weigh now is a unit with a warning on the strip too. The line says every count, none hidden behind
+  all, live values not read), unjudged (no limit for the fish, an old value, one not worked out). The strip and the cards never disagree: a
+  card that says Over capacity or Weigh now is a unit with a warning on the strip too. The line says every count, none hidden behind
   another ("1 open alarm · 3 units critical · 2 units with no recent data"; the words are `core.ui.attention_words`, the
   one wording of an Attention, with `core.ui.attention_said` its text-only form for the Overview), and "No open alarms" only when nothing is open and every stocked unit is OK or a note. A
   unit whose water or feeding cannot be read is read on its own, as the engine reads it, and a unit whose state cannot be
@@ -10116,7 +10204,7 @@ never two.
   "1 unit critical"). The Alarms page says, from the same reading, "On the Monitoring screen: 1 unit critical." and, for the units whose
   water is critical or past a warning (what the engine raises a water alarm for) with no open water alarm at their own
   points, "1 unit with critical or warning water has no open alarm." (never a promise that one will open; nothing for
-  blind, no limit, over capacity or weigh now), with a link to Monitoring (`alarms.views.units_note`), so a red strip
+  blind, not all judged, over capacity or weigh now), with a link to Monitoring (`alarms.views.units_note`), so a red strip
   never leads to an empty
   page (on a server where the alarm engine is not running, the cards' state is there before any alarm).
 - **Drawn with the page, then asked for** (`core:ui_strip`, every 30 s): the page has the last reading kept (`kept()` of
@@ -10148,7 +10236,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   Open alarms are the status strip's one reader, the farm and its sites from one reading of the water
   (`alarms.read.attention_all`): the figure counts open alarms (a site's holds the farm-wide ones too, and says how many
   of them are for the whole farm); the line under it counts stocked units on the monitoring cards' ladder, in the strip's
-  words ("2 units critical", "1 unit with no recent data", "1 unit with no limit", "1 unit cannot be read"), so a
+  words ("2 units critical", "1 unit with no recent data", "1 unit with values not judged", "1 unit cannot be read"), so a
   critical unit shows before its alarm is raised (one wording, `core.ui.attention_said`, the strip's and the Overview's). The Open alarms plate says "No alarm is open." only when nothing needs a look (`Attention.quiet`); else it says the units' line. A site's water chip says a value of a sampling point, never a count, and never "OK" while the site's units are flagged: then it says their line. A page load reads the shared, cached reading the strip reads. Held
   to the classic page
   by `core.pagesays` in three languages (`farm/tests/test_company_overview.py`); its island is checked in a browser in
@@ -10576,7 +10664,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
   `templates/farm/water_next.html`): the tabs, the alarms' safety line (`{% alarm_watch promise=True %}`), "How values
   are judged" and a history's heading are the server's, as on the classic page; the table is the shared list page over the
   rows the view read. Latest: a row per point with its status chip in the classic words ("Warning, no recent data") and
-  why (no limit, cannot be evaluated), each value as Production units says it (`units_next.value_cell` with `whole`:
+  why (no limit, cannot be evaluated, each value that is not judged with its reason), each value as Production units says it (`units_next.value_cell` with `whole`:
   in its status's chip when critical, a warning, stale or cannot be evaluated, never drawn as OK; what was measured; the
   unit's own older value; worked out and by what; why a "?" could not be worked out; its origin and age), its history.
   History: the samples of the span a page at a time, each value judged, a voided sample struck through with who voided it

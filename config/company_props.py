@@ -63,8 +63,10 @@ def _water_chip(water, now):
     """A site's water in a chip, as the design words it: its worst value as the Water page judges it ("CO₂ (mg/L) 15.6"),
     with "No recent data" when that value is old, a critical one first; then a unit with fish whose oxygen has no fresh
     value ("O₂ (mg/L): no recent data", critical: owner decision of 2026-11-23, PointWater.silent_oxygen, for every
-    viewer); then a warning value; else "No recent data · <age>" for a point whose values grew old; else "Not measured"
-    or OK. The count of critical and warning points stays the tiles' and the Water page's."""
+    viewer); then a warning value; else "No recent data · <age>" for a point whose values grew old; else "Not measured",
+    "Not all judged" (a point has a value that is not judged) or OK, which says so where the limits of grown fish judge eggs or
+    alevins (read.PointWater.said). The count of critical and warning points stays the
+    tiles' and the Water page's."""
     from django.utils.timesince import timesince
 
     from farm.water.messages import no_fresh_oxygen_short
@@ -83,6 +85,10 @@ def _water_chip(water, now):
         return {'kind': 'stale', 'text': f"{_('No recent data')} · {timesince(water['stale_since'], now, depth=1)}"}
     if not water['measured']:
         return {'kind': 'nodata', 'text': _('Not measured')}
+    if water.get('partly'):
+        return {'kind': 'neutral', 'text': _('Not all judged')}
+    if water.get('borrowed'):
+        return {'kind': 'neutral', 'text': _('OK, by the limits of grown fish')}
     return {'kind': 'ok', 'text': _('OK')}
 
 
@@ -194,7 +200,7 @@ def _site_water(row, now):
     then the units' line in the worst status, so the row never says "OK" beside a critical unit."""
     chip, found = _water_chip(row['water'], now), row['attention']
     flagged = units_said(found) if found is not None else []
-    if flagged and (chip is None or chip['kind'] == 'ok'):
+    if flagged and (chip is None or chip['kind'] in ('ok', 'neutral')):
         return {'kind': 'critical' if found.critical or found.unreadable else 'warning', 'text': ' · '.join(flagged)}
     return chip
 

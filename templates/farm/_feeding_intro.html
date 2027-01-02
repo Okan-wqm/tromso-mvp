@@ -1,4 +1,7 @@
 {% load i18n stock feeding %}{% comment %} What the feeding dialog says before its fields (farm/feeding_form.html). Drawn by the classic dialog and, as text blocks (core.formpanels.blocks_of), by the new look's dialog page: one source of its words. {% endcomment %}
+{% for stop in form.water.stops %}<p class="notice notice-warning">{{ stop }}</p>{% endfor %}
+{% if form.water.said %}<p class="op-batch">{{ form.water.said }}</p>{% endif %}
+{% for note in form.water.notes %}<p class="notice notice-warning">{{ note }}</p>{% endfor %}
 {% if fasting %}<p class="notice notice-warning">{{ fasting }}{% if not fasting_feeds %} {% trans "A feeding can still be recorded." %}{% endif %}</p>{% endif %}
 {% if split %}
 <p class="op-batch">{% if split.at_start %}{% blocktrans trimmed with date=split.day|date:"DATE_FORMAT" %}Split by the book biomass at the start of {{ date }}:{% endblocktrans %}{% else %}{% blocktrans trimmed with date=split.day|date:"DATE_FORMAT" %}Split by the book biomass at the end of {{ date }}:{% endblocktrans %}{% endif %}

@@ -25,6 +25,8 @@ class UnmeasuredUnitTests(OverviewTestCase):
 
     def test_a_stocked_unit_without_a_water_sample_needs_attention_and_an_empty_one_does_not(self):
         self.stock()
+        self.limit('co2_mg_l', critical_high=15)            # a value no limit judges is listed there too, of its own
+        self.limit('oxygen_mg_l', critical_low=6)
         # (each sample with its oxygen: a unit with fish and no fresh oxygen is critical, owner decision of 2026-11-23)
         self.sample(self.t1, co2_mg_l='8', oxygen_mg_l='9')
         self.assertIn('Nothing needs attention', section(self.page(), 'Needs attention'))   # T-02 is empty: not asked

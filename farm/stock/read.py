@@ -25,7 +25,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Case, Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value, When
+from django.db.models import (
+    Case, Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Subquery, Sum, Value, When,
+)
 from django.db.models.functions import Coalesce, Least
 
 from core import platform, sealing
@@ -185,6 +187,24 @@ def open_cages(unit_ids):
 def live_lines():
     """The stock ledger's live lines (their operation not voided): what every count of fish is summed from."""
     return StockMovement.objects.filter(operation__is_deleted=False)
+
+
+class CameIn(NamedTuple):
+    """Fish of a batch that came into a unit on a day: stocked there (`source` None) or moved from the unit `source`."""
+    batch_id: object
+    unit_id: object
+    day: object
+    source: object = None
+
+
+def came_in(batch_ids):
+    """[CameIn] of the fish of these batches, oldest first and in the order they were entered within a day; a recount is none. One
+    query. As the system, as the ledger is (`_read_lines`): where the fish of a batch have been is the same whoever looks."""
+    left = StockMovement.objects.filter(operation=OuterRef('operation'), pair=OuterRef('pair'), kind=MovementKind.TRANSFER_OUT)
+    with sealing.system('the stock fold: where the fish of a batch came from'):
+        return [CameIn(*row) for row in live_lines().filter(
+            batch_id__in=batch_ids, kind__in=(MovementKind.INPUT, MovementKind.TRANSFER_IN)).order_by('operation__date', 'id')
+            .annotate(source=Subquery(left.values('unit_id')[:1])).values_list('batch_id', 'unit_id', 'operation__date', 'source')]
 
 
 def lines_of_operation(operation):

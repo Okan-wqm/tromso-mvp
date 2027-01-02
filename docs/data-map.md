@@ -498,7 +498,7 @@ Who did what to which record, and when. Nobody can edit it. What was changed is 
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_text.py` and 260 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_text.py` and 263 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -641,7 +641,7 @@ What the farm’s server said of itself at its last check: backups, disk and ser
 |---|---|---|---|---|---|---|
 | name | varchar(80) |  |  | system: primary key |  |  |
 | state | varchar(8) |  |  | system: what the server's heartbeat found, and when | config, core | config, core |
-| moment | timestamp with time zone | yes |  | system: what the server's heartbeat found, and when | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, hr, inventory, sensors, sensors-ingest/src, tasks | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, hr, inventory, sensors, tasks |
+| moment | timestamp with time zone | yes |  | system: what the server's heartbeat found, and when | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, farm/water, hr, inventory, sensors, sensors-ingest/src, tasks | core, farm, farm/feeding, farm/handling, farm/harvest, farm/stock, farm/water, hr, inventory, sensors, tasks |
 | amount | smallint | yes |  | system: what the server's heartbeat found, and when | core, farm, farm/calculator, farm/health, monitoring | core, farm, farm/calculator, farm/health, monitoring |
 | said_at | timestamp with time zone |  |  | system: not editable: set by the code | core | core |
 
@@ -702,7 +702,7 @@ The company’s own rules for the whole program, such as how far back a record m
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_off_text_withdrawal (check); chk_platform_settings_same_substance_days (check); chk_platform_settings_treatment_effect_days (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feed_plan_cover_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_ration_ack_factor (check); chk_platform_settings_capacity_high_percent (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_unusual_dose_percent (check); chk_platform_settings_unusual_bath_percent (check); chk_platform_settings_least_weighed_fish (check); chk_platform_settings_weight_spread_percent (check); chk_platform_settings_least_feed_per_growth (check); chk_platform_settings_report_weighing_days (check); chk_platform_settings_duty_soon_days (check); chk_platform_settings_task_ahead_days (check); chk_platform_settings_share_ending_days (check); chk_platform_settings_oxygen_tolerance_pct (check); chk_platform_settings_salted_window_days (check); chk_platform_settings_salted_spread_hours (check); chk_platform_settings_device_offline_intervals (check); chk_platform_settings_calibration_soon_days (check); chk_platform_settings_round_by_hour (check); chk_platform_settings_round_named_until_hour (check); chk_platform_settings_server_silent_minutes (check); chk_platform_settings_sea_unit_max_fish (check); chk_platform_settings_fallow_months (check); chk_platform_settings_cage_max_density (check); chk_platform_settings_chitin_months (check); chk_platform_settings_weigh_order (check); chk_platform_settings_salted (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 62 more
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 63 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -760,6 +760,7 @@ The company’s own rules for the whole program, such as how far back a record m
 | task_ahead_days | smallint |  |  | PlatformSettingsForm › Tasks | core, tasks | the read page of platform settings, core, tasks |
 | share_ending_days | smallint |  |  | PlatformSettingsForm › Experiments | core, experiments | the read page of platform settings, core, experiments |
 | oxygen_tolerance_pct | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
+| calculated_co2_counts | boolean |  |  | PlatformSettingsForm › Water | core, farm/water | the read page of platform settings, core, farm/water |
 | salted_window_days | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
 | salted_spread_hours | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
 | device_offline_intervals | smallint |  |  | PlatformSettingsForm › Sensors | core, sensors | the read page of platform settings, core, sensors |
@@ -1137,7 +1138,7 @@ A group of fish that came in together: species, origin, supplier and year class.
 | code | varchar(30) |  |  | system: not editable: set by the code | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors-ingest/src, tasks, templates | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, tasks, templates |
 | name | varchar(100) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, reports, reports/compute |
 | species_id | uuid |  | species (PROTECT) | BatchInputForm, OpeningBalanceForm | experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
-| input_stage | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm | farm |
+| input_stage | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm, farm/water | farm, farm/water |
 | origin | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm, farm/health, farm/stock, farm/water | farm, farm/health, farm/stock, farm/water |
 | supplier_id | uuid | yes | suppliers (PROTECT) | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock | farm, farm/stock |
 | supplier_batch_ref | varchar(100) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock | farm, farm/stock |
@@ -1429,7 +1430,7 @@ The feed given: to which unit, on which day, which feed and how many kilos, and 
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`, `FeedingRoundForm`, `FeedingRowForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_log_names.py` and 65 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_log_names.py` and 66 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1452,6 +1453,7 @@ The feed given: to which unit, on which day, which feed and how many kilos, and 
 | feeder_id | uuid | yes | equipment (PROTECT) | FeedingForm | farm/feeding | farm/feeding |
 | notes | varchar(2000) |  |  | FeedingForm, FeedingRowForm | farm/feeding, farm/handling, farm/resources, farm/stock | farm/feeding, farm/handling, farm/resources |
 | high_rate_ack | boolean |  |  | FeedingForm, FeedingRowForm | farm, farm/feeding | farm, farm/feeding |
+| water_ack | boolean |  |  | FeedingForm, FeedingRowForm | farm, farm/feeding | farm, farm/feeding |
 | void_reason | varchar(500) |  |  | system: the reason typed in the void dialog | elsewhere: beside the voided record: the feeding records and the unit’s drawer (record.void_reason) |  |
 | replaces_id | uuid | yes | feeding_records (PROTECT) | system: not editable: set by the code | farm/feeding, farm/stock | farm/feeding |
 | placed_by | timestamp with time zone | yes |  | system: not editable: set by the code | farm/feeding, inventory | farm/feeding, inventory |
@@ -1469,7 +1471,7 @@ The feeds the farm uses: the maker, the pellet, the analysis and the price.
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
 - **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check); chk_feeds_lead_time (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_asking.py` and 104 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_asking.py` and 106 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2187,7 +2189,7 @@ The farm’s sites, on land or at sea: address, site number, form of production 
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 209 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 210 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2300,7 +2302,7 @@ The species the farm keeps: names, codes, the water they live in and the farm’
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 53 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_log_numbers.py` and 54 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2353,7 +2355,7 @@ Every movement of fish: how many of which batch came into or left which unit, or
 | unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | count_delta | integer |  |  | MortalityForm.count, MortalityRowForm.count, CullForm.count, LegForm.count, OutputForm.count, HarvestForm.count, DeliveryForm.count, EscapeForm.count, CountCorrectionForm.count, InputLineForm.count | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
-| avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
+| avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, farm/water, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, farm/water, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
 | measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
 | pair | smallint | yes |  | system: ties the out line and the in line of a transfer | farm/feeding, farm/stock | farm/feeding, farm/stock |
 | reason | varchar(20) |  |  | CullForm, TransferForm, CountCorrectionForm | farm/health, farm/models, farm/stock | farm/health, farm/stock |
@@ -2882,7 +2884,7 @@ Which system each unit was in, and from when to when.
 <a id="farmwaterfreshness"></a>
 ### farm.WaterFreshness (`water_freshness`)
 
-How long a water value counts as current, how often it is sampled and how big a change is asked about, per parameter.
+How long a water value counts as current, how often it is sampled, and how big a change and how low a value is asked about, per parameter.
 
 - **create**: none, by design: migration 0037 makes one row per water parameter
 - **edit**: water freshness tab (`/water-freshness/<uuid:pk>/`)
@@ -2890,8 +2892,8 @@ How long a water value counts as current, how often it is sampled and how big a 
 - **read**: water freshness tab (`/water-freshness/`, `/water-freshness/<uuid:pk>/view/`)
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › water_freshness
 - **forms**: `WaterFreshnessForm`
-- **constraints**: uq_water_freshness_parameter (unique: parameter); chk_water_freshness_hours (check); chk_water_freshness_sample_days (check); chk_water_freshness_ask_change (check); chk_water_freshness_kept (check)
-- **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_rev.py`, `core/tests_workspaces.py` and 11 more
+- **constraints**: uq_water_freshness_parameter (unique: parameter); chk_water_freshness_hours (check); chk_water_freshness_sample_days (check); chk_water_freshness_ask_change (check); chk_water_freshness_ask_below (check); chk_water_freshness_kept (check)
+- **tests that mention it**: `core/tests_kept_rows.py`, `core/tests_rev.py`, `core/tests_workspaces.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2908,11 +2910,12 @@ How long a water value counts as current, how often it is sampled and how big a 
 | fresh_hours | integer |  |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
 | sample_days | smallint | yes |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
 | ask_change | numeric(8, 2) | yes |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
+| ask_below | numeric(8, 2) | yes |  | WaterFreshnessForm › Freshness | farm, farm/resources, farm/water | the read page of water freshness, farm, farm/resources, farm/water |
 
 <a id="farmwaterlimit"></a>
 ### farm.WaterLimit (`water_limits`)
 
-The water each species can be kept in: from which value each parameter is a warning and from which it is critical.
+The water each species can be kept in, or one life stage of it: from which value each parameter is a warning and from which it is critical.
 
 - **create**: water limits tab (`/water-limits/new/`)
 - **edit**: water limits tab (`/water-limits/<uuid:pk>/`)
@@ -2920,8 +2923,8 @@ The water each species can be kept in: from which value each parameter is a warn
 - **read**: water limits tab (`/water-limits/`, `/water-limits/<uuid:pk>/view/`)
 - **delete kind**: soft delete through the delete plan; restored on the page Deleted records; **database viewer**: Facility › water_limits
 - **forms**: `WaterLimitForm`
-- **constraints**: uq_water_limits_live (unique: species, parameter, water_type); chk_water_limits_parameter (check); chk_water_limits_water_type (check); chk_water_limits_any_bound (check); chk_water_limits_critical_low (check); chk_water_limits_warning_low (check); chk_water_limits_warning_high (check); chk_water_limits_critical_high (check); chk_water_limits_order (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 32 more
+- **constraints**: uq_water_limits_live (unique: species, parameter, water_type, stage); chk_water_limits_stage (check); chk_water_limits_stage_weights (check); chk_water_limits_weights (check); chk_water_limits_parameter (check); chk_water_limits_water_type (check); chk_water_limits_any_bound (check); chk_water_limits_critical_low (check); chk_water_limits_warning_low (check); chk_water_limits_warning_high (check); chk_water_limits_critical_high (check); chk_water_limits_order (check)
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 36 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2937,6 +2940,9 @@ The water each species can be kept in: from which value each parameter is a warn
 | species_id | uuid |  | species (CASCADE) | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, farm, farm/resources, farm/water |
 | parameter | varchar(30) |  |  | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, alarms, farm, farm/resources, farm/water |
 | water_type | varchar(20) |  |  | WaterLimitForm › Limit | alarms, farm, farm/models, farm/resources, farm/water | the read page of water limits, farm, farm/resources, farm/water |
+| stage | varchar(20) |  |  | WaterLimitForm › Limit | core, farm, farm/models, farm/water | the read page of water limits, core, farm, farm/water |
+| min_weight_g | numeric(10, 2) | yes |  | WaterLimitForm › Limit | farm/models | the read page of water limits |
+| max_weight_g | numeric(10, 2) | yes |  | WaterLimitForm › Limit | farm/models | the read page of water limits |
 | critical_low | numeric(10, 4) | yes |  | WaterLimitForm › Limit | alarms, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors | the read page of water limits, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors |
 | warning_low | numeric(10, 4) | yes |  | WaterLimitForm › Limit | alarms, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors | the read page of water limits, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors |
 | warning_high | numeric(10, 4) | yes |  | WaterLimitForm › Limit | alarms, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors | the read page of water limits, farm/resources, farm/templatetags, farm/water, monitoring/cards, sensors |
@@ -2979,7 +2985,7 @@ The water samples: what was measured at one place at one moment, such as tempera
 | hardness_mg_l | numeric(5, 0) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | co2_mg_l | numeric(4, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm, farm/calculator, farm/water, monitoring/cards, sensors | core, farm, farm/calculator, farm/water, monitoring/cards, sensors |
 | tan_mg_l | numeric(6, 3) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | core, farm/calculator, farm/water, monitoring/cards, sensors | core, farm/calculator, farm/water, monitoring/cards, sensors |
-| nitrite_n_mg_l | numeric(6, 3) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
+| nitrite_n_mg_l | numeric(6, 3) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/resources, farm/water | farm/resources, farm/water |
 | nitrate_n_mg_l | numeric(5, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | tgp_pct | numeric(4, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/water | farm/water |
 | salinity_ppt | numeric(3, 1) | yes |  | dynamic: one field for each water parameter (farm.forms.water.MEASURED) | farm/calculator, farm/water | farm/calculator, farm/water |
@@ -2991,7 +2997,7 @@ The water samples: what was measured at one place at one moment, such as tempera
 | oxygen_basis_temperature_channel | integer | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_temperature_at | timestamp with time zone | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_temperature_sample | uuid | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
-| oxygen_basis_salinity_ppt | numeric(3, 1) | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
+| oxygen_basis_salinity_ppt | numeric(3, 1) | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | farm/water | farm/water |
 | oxygen_basis_salinity_source | varchar(20) |  |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_salinity_channel | integer | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
 | oxygen_basis_salinity_at | timestamp with time zone | yes |  | computed: what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis) | elsewhere: the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py) |  |
@@ -3068,7 +3074,7 @@ The ways an average weight can be measured, such as a sample weighed by hand or 
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | name | varchar(100) |  |  | WeightSourceForm › Weight source | crud, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, monitoring | the read page of weight sources, crud, experiments, farm, farm/feeding, farm/resources, monitoring |
-| code | varchar(30) |  |  | WeightSourceForm › Weight source | farm, farm/management/commands, farm/models, farm/resources, farm/stock, monitoring | the read page of weight sources, farm, farm/resources, monitoring |
+| code | varchar(30) |  |  | WeightSourceForm › Weight source | farm, farm/feeding, farm/management/commands, farm/models, farm/resources, farm/stock, monitoring | the read page of weight sources, farm, farm/feeding, farm/resources, monitoring |
 | notes | varchar(500) |  |  | WeightSourceForm › Weight source | experiments, farm/resources, farm/stock | the read page of weight sources, farm/resources |
 
 <a id="farmwithdrawalacknowledgement"></a>
@@ -5129,7 +5135,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 |---|---|---|---|---|---|---|
 | channel_no | integer |  |  | computed: the stored value of a channel at the device's time, with the run it closes | farm/water, sensors, sensors-ingest/src, sensors/management/commands, sensors/models | farm/water, sensors |
 | ts | timestamp with time zone |  |  | computed: the stored value of a channel at the device's time, with the run it closes | sensors, sensors-ingest/src, sensors/management/commands, sensors/models | sensors |
-| value | double precision |  |  | computed: the stored value of a channel at the device's time, with the run it closes | alarms, config, core, farm, farm/stock, farm/templatetags, farm/water, monitoring, monitoring/cards, monitoring/templatetags, sensors, sensors-ingest/src, sensors/management/commands, sensors/models | config, core, farm, farm/stock, farm/templatetags, farm/water, monitoring, monitoring/cards, monitoring/templatetags, sensors |
+| value | double precision |  |  | computed: the stored value of a channel at the device's time, with the run it closes | alarms, config, core, farm, farm/feeding, farm/stock, farm/templatetags, farm/water, monitoring, monitoring/cards, monitoring/templatetags, sensors, sensors-ingest/src, sensors/management/commands, sensors/models | config, core, farm, farm/feeding, farm/stock, farm/templatetags, farm/water, monitoring, monitoring/cards, monitoring/templatetags, sensors |
 | n | integer |  |  | computed: the stored value of a channel at the device's time, with the run it closes | core, farm/models, hr, knowledge, monitoring, sensors, sensors-ingest/src, sensors/management/commands | core, hr, knowledge, monitoring, sensors |
 | quality | smallint |  |  | computed: the stored value of a channel at the device's time, with the run it closes | sensors, sensors-ingest/src | sensors |
 | run_sum | double precision | yes |  | computed: the stored value of a channel at the device's time, with the run it closes | sensors-ingest/src, sensors/management/commands |  |

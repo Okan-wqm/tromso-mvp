@@ -143,7 +143,7 @@ def meal_line(card):
 # for these fish (no limit). A parameter that never takes a limit (NH₄-N, a worked-out figure shown for reading) never
 # counts (REVIEW-2 R2-M1).
 POINT_KEYS = {'critical': 'critical', 'warning': 'warning', 'unevaluated': 'warning', 'stale': 'blind',
-              'not_measured': 'blind', 'no_limit': 'unjudged', 'ok': 'ok'}
+              'not_measured': 'blind', 'no_limit': 'unjudged', 'partly': 'unjudged', 'ok': 'ok'}
 
 
 @register.simple_tag

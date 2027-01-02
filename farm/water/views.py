@@ -859,7 +859,7 @@ def record_sample(request):
                 form.add_service_error(error)
             else:
                 messages.success(request, ' '.join(filter(None, [
-                    _('Water sample recorded at %(point)s.') % {'point': sample.point},
+                    _('Water sample recorded at %(point)s.') % {'point': sample.point}, words.oxygen_without_salinity([sample]),
                     words.pass_taken(sample.measured_at, zone_of(site_of(sample.point))),
                     *sample.withdrawals_worked_out,
                     stock_views.state_now(request.user, sample.point.unit) if sample.point.unit is not None else ''])))
@@ -914,7 +914,8 @@ def record_round(request):
                 phosphate_unit=header.cleaned_data.get('phosphate_unit') or services.AS_P)
             return ' '.join(filter(None, [
                 ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
-                % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site)),
+                % {'count': len(samples)}, words.oxygen_without_salinity(samples),
+                words.pass_taken(header.cleaned_data['measured_at'], zone_of(site)),
                 *samples[0].withdrawals_worked_out]))
 
         return rounds.save(request, header, rows, record=record, key=lambda token, row: services.row_key(token, row.point),
@@ -1008,8 +1009,8 @@ def overview(user):
     """The production overview's water, read once as this page reads it (`_latest`: every point it lists, an outlet too), so
     the two cannot disagree: its counts of points, critical and warning points, the rows of the points with a critical or
     warning value measured at them (`point_status`, what the counts count), the critical first and each group in the page's
-    order, at most OVERVIEW_ALERTS of them; the rows with a value that cannot be evaluated; and the tile of the points with
-    a critical value. None for a person who may not read the water."""
+    order, at most OVERVIEW_ALERTS of them; the rows with a value that cannot be evaluated, is not judged, or is judged for eggs or alevins
+    by the limits of the grown fish; and the tile of the points with a critical value. None for a person who may not read the water."""
     if not user.has_perm(VIEW):
         return None
     latest = _latest(None)
@@ -1027,11 +1028,20 @@ def overview(user):
     stocked = {row['unit_id'] for row in fish_now('unit_id', unit_id__in=[unit.pk for unit in rows_of])}
     unmeasured = [unit for unit, rows in rows_of.items()
                   if unit.pk in stocked and not any(row['water'].readings for row in rows)]
+    not_judged = [row for row in latest['rows'] if row['water'].not_judged
+                  and row['water'].point_status not in (*ALERTS, Status.UNEVALUATED)]
+    borrowed = [row for row in latest['rows'] if row['water'].borrowed]
     return {'points': latest['point_count'], 'critical': latest['critical_count'], 'warning': latest['warning_count'],
             'unmeasured': unmeasured, 'window_days': read.WINDOW.days,
             # The rows whose judged value the chemistry core refuses to work out (PointWater.unevaluated: said on this
             # page beside the row's status): not "nothing needs attention" (the verification of 2026-11-18, V-A).
             'unevaluated': [row for row in latest['rows'] if row['point'] is not None and row['water'].unevaluated],
+            # The rows, neither alarming nor above, with a value that no limit says anything of now (PointWater.not_judged): what it
+            # is for the fish is not known, so it is not "nothing needs attention" either.
+            'not_judged': not_judged, 'not_judged_said': words.not_judged_of(row['water'] for row in not_judged),
+            # The rows whose eggs or alevins the limits of the grown fish judge (PointWater.borrowed), alarming or not: an OK by them says
+            # little of eggs, and Water limits warns of it (the independent check of 2027-01-02, 4).
+            'borrowed': borrowed, 'borrowed_said': words.borrowed_of(row['water'] for row in borrowed),
             'alerts': alerting[:OVERVIEW_ALERTS], 'more': max(len(alerting) - OVERVIEW_ALERTS, 0),
             'sensors_failed': latest['sensors_failed'], 'url': page_url(),
             # the rows each of the two counts counted (`_of_status`)

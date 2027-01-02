@@ -62,7 +62,7 @@
       <h2 id="attention-title" class="tw:m-0 tw:text-h2">{% trans "Needs attention" %}</h2>
       <div class="tw:grid tw:gap-2 tw:min-w-0 tw:sm:justify-self-end">{% if water %}{% alarm_watch sent_note=True %}{% endif %}</div>
       {% if water.sensors_failed %}<p class="notice notice-warning tw:m-0 tw:sm:col-span-2" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
-      {% if water.alerts or water.unevaluated or late_tasks or upcoming.late or upcoming.late_duties or at_once or not_set_up or unmeasured or holds or asks %}
+      {% if water.alerts or water.unevaluated or water.not_judged or water.borrowed or late_tasks or upcoming.late or upcoming.late_duties or at_once or not_set_up or unmeasured or holds or asks %}
       <ul class="ui-sheet tw:m-0 tw:p-0 tw:list-none tw:divide-y tw:divide-hair tw:overflow-hidden tw:sm:col-span-2" role="list">
         {% for ask in asks %}{% if ask.status == "critical" %}{% include "_attention_row.html" with kind=ask.kind icon=ask.icon chip=ask.chip title=ask.title text=ask.text url=ask.url link=ask.link status=ask.status only %}{% endif %}{% endfor %}
         {% for row in water.alerts %}{% with point=row.point owner=row.owner status=row.water.point_status %}
@@ -74,7 +74,7 @@
           <div class="tw:flex tw:flex-wrap tw:gap-x-6 tw:gap-y-1 tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1 tw:[&_.ui-value]:flex-wrap tw:[&_b]:whitespace-normal tw:[&_b_.wq-source]:inline tw:[&_b_.wq-source]:ml-2">
             {% for reading, judged, old in row.water.alerts %}
             <span class="ui-value tw:flex-row tw:items-baseline tw:gap-2" data-status="{{ judged }}"><span class="tw:text-small tw:text-ink-2 tw:whitespace-nowrap">{{ reading.parameter.short }}</span><span class="ui-value-figure tw:items-start">{% if judged == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}{% include "farm/_water_value.html" with tag="b" latest=True source=True %}</span></span>
-            {% endfor %}{% for why in row.water.why_silent %}<span class="tw:text-small tw:text-ink-2" data-silent>{{ why }}</span>{% endfor %}{% for why in row.water.why_unshown %}<span class="tw:text-small tw:text-ink-2">{{ why }}</span>{% endfor %}
+            {% endfor %}{% for why in row.water.why_silent %}<span class="tw:text-small tw:text-ink-2" data-silent>{{ why }}</span>{% endfor %}{% for why in row.water.why_calculated %}<span class="tw:text-small tw:text-ink-2">{{ why }}</span>{% endfor %}{% for why in row.water.why_unshown %}<span class="tw:text-small tw:text-ink-2">{{ why }}</span>{% endfor %}
           </div>
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ row.history_url }}">{% trans "History" %}</a>
         </li>
@@ -86,6 +86,20 @@
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ water.url }}">{% trans "Water chemistry" %}</a>
         </li>
         {% endfor %}
+        {% if water.not_judged %}
+        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center" data-attention="not-judged">
+          <span class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:col-start-1">{% trans "Not all judged" as partly_said %}{% include "farm/_water_chip.html" with status="partly" said_as=partly_said %}<b>{% for row in water.not_judged %}{% ifchanged row.owner.code %}{% if not forloop.first %}, {% endif %}{{ row.owner.code }}{% endifchanged %}{% endfor %}</b></span>
+          <span class="tw:min-w-0 tw:col-start-1 tw:text-small tw:text-ink-2">{{ water.not_judged_said }}</span>
+          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:coarse:min-h-12" href="{{ water.url }}">{% trans "Water chemistry" %}</a>
+        </li>
+        {% endif %}
+        {% if water.borrowed %}
+        <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center" data-attention="borrowed-limits">
+          <span class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:col-start-1">{% trans "Limits of grown fish" as borrowed_chip %}{% include "farm/_water_chip.html" with status="warning" said_as=borrowed_chip %}<b>{% for row in water.borrowed %}{% ifchanged row.owner.code %}{% if not forloop.first %}, {% endif %}{{ row.owner.code }}{% endifchanged %}{% endfor %}</b></span>
+          <span class="tw:min-w-0 tw:col-start-1 tw:text-small tw:text-ink-2">{{ water.borrowed_said }}</span>
+          <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:coarse:min-h-12" href="{{ water.url }}">{% trans "Water chemistry" %}</a>
+        </li>
+        {% endif %}
         {% if water.more %}
         <li class="tw:px-4"><a class="tw:inline-flex tw:items-center tw:min-h-10 tw:coarse:min-h-12 tw:text-small tw:font-semibold" href="{{ water.url }}">{% blocktrans trimmed count count=water.more %}{{ count }} more sampling point on Water chemistry{% plural %}{{ count }} more sampling points on Water chemistry{% endblocktrans %}</a></li>
         {% endif %}{% for hold in holds %}

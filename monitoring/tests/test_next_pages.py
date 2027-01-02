@@ -62,14 +62,14 @@ SCREENS = {'small': {'mode': 'small', 'occupancy': 'all'}, 'simple': {'occupancy
            'detailed': {'mode': 'detailed', 'occupancy': 'all'}, 'big': {'mode': 'big', 'occupancy': 'all'},
            'wall': {'mode': 'small', 'occupancy': 'all', 'wall': '1'},
            'wall-big': {'mode': 'big', 'occupancy': 'all', 'wall': '1'}}
-STATES = {'Critical', 'Warning', 'No recent data', 'No limit', 'Note', 'OK', 'Empty'}
+STATES = {'Critical', 'Warning', 'No recent data', 'Not all judged', 'Note', 'OK', 'Empty'}
 def NB(words):
     """`words` as a card that keeps them whole draws them: their spaces no-break spaces (cards atom)."""
     return words.replace(' ', chr(0xA0))
 
 
 # The word of each state a sampling point's head says on the design's Detailed card (in English).
-POINT_WORDS = {'critical': 'Critical', 'warning': 'Warning', 'blind': 'No recent data', 'unjudged': 'No limit',
+POINT_WORDS = {'critical': 'Critical', 'warning': 'Warning', 'blind': 'No recent data', 'unjudged': 'Not all judged',
                'ok': 'OK'}
 # A water whose NH₃-N the chemistry core refuses to work out (the ionic strength its conductivity gives is past the
 # Davies equation's range: alarms/tests/test_refused_water.py), inside the salmon's NH₃-N limits on the limits' basis:
@@ -257,8 +257,8 @@ class NextPagesTests(FrozenClock, TestCase):
         said = cards_say(self.fragment(SCREENS['small']), self.norm)
         self.assertEqual({card['state'] for card in said.values()}, STATES)
         expected = {'TW-01': 'OK', 'TW-02': 'Critical', 'TW-03': 'Warning', 'TW-04': 'No recent data',
-                    'TW-05': 'No limit', 'TW-06': 'Note', 'TW-07': 'Empty', 'TW-08': 'Critical',
-                    'TW-09': 'No limit', 'TW-10': 'No limit', 'TW-11': 'No limit', 'TW-12': 'Critical',
+                    'TW-05': 'Not all judged', 'TW-06': 'Note', 'TW-07': 'Empty', 'TW-08': 'Critical',
+                    'TW-09': 'Not all judged', 'TW-10': 'Not all judged', 'TW-11': 'Not all judged', 'TW-12': 'Critical',
                     'TW-13': 'Critical', 'TW-14': 'Critical', 'TW-15': 'Critical', 'TW-16': 'Critical',
                     'TW-17': 'No recent data'}
         self.assertEqual({code: said[code]['state'] for code in expected}, expected)
@@ -804,12 +804,12 @@ class NextPagesTests(FrozenClock, TestCase):
 
     def test_a_value_no_limit_is_ever_set_for_never_makes_a_point_no_limit(self):
         """REVIEW-2 R2-M1: a value no limit is ever set for (NH₄-N, worked out from the TAN for reading) never makes a
-        point's head "No limit"; a value that takes a limit and has none for these fish does (TW-05's nitrite, above).
+        point's head "Not all judged"; a value that takes a limit and has none for these fish does (TW-05's nitrite, above).
         TW-01 with its TAN measured beside its water's other values, the salmon given TAN limits here: its NH₄-N
         shown, its point OK as its card."""
         self.lines('TW-01')[0]['batch'].species.water_limits.create(
             parameter='tan_mg_l', water_type='any', warning_high=Decimal('1'), critical_high=Decimal('2'))
-        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.2', alkalinity_mg_l='85', tan_mg_l='0.4')
+        self.sample('TW-01', temperature_c='13', oxygen_mg_l='9', ph='7.4', alkalinity_mg_l='85', tan_mg_l='0.4')
         card = self.flowing('detailed', 'TW-01')
         self.assertIn('NH₄-N (mg/L)', card)
         self.assertEqual(self.card_state(card), 'ok')

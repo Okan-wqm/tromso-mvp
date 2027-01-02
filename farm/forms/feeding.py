@@ -23,7 +23,7 @@ from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from ..templatetags.stock import grams
 from .equipment import WORKING_FIRST, FeederChoice
-from .stock import DATE, DECIMAL, NOTES, Acknowledged, FiguresAsked, LooksWrong, ServiceErrors
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, AcknowledgeInput, FiguresAsked, LooksWrong, ServiceErrors
 
 
 def feed_label(feed):
@@ -100,12 +100,34 @@ def high_rate_field():
                               help_text=_('Tick it only when the amount is right, e.g. for fry that are fed more.'))
 
 
+def water_field():
+    return forms.CharField(label=_('Record the feeding anyway'), required=False, widget=AcknowledgeInput,
+                           help_text=_('Going on is stored with what is shown here and logged as critical.'))
+
+
+class WaterAsked:
+    """A dialog or a round's row that records a meal beside what the unit's water says (`water`: farm.feeding.meal_water.MealWater; None:
+    a day gone by). While it says do not feed, the box that goes on past it stands there from the start, its value what is critical.
+    Goes before `Acknowledged`."""
+
+    water = None
+
+    def read_water(self, water):
+        self.water = water
+        self.fields['water_ack'].widget.fingerprint = water.key if water is not None else ''
+
+    @property
+    def shown_acks(self):
+        asked = 'water_ack' in self.errors or self.water is not None and bool(self.water.keys)
+        return [*([self['water_ack']] if asked else []), *(each for each in super().shown_acks if each.name != 'water_ack')]
+
+
 class FeedChoice(forms.ModelChoiceField):
     def label_from_instance(self, feed):
         return feed_label(feed)
 
 
-class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
+class FeedingForm(WaterAsked, LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     """Feed given to the unit: the day (the farm's today), the feed (active feeds, those that suit the
     unit's fish first), the kilos to the gram, and optionally the meals, the time, the feeder (one of
     the unit's site) and notes. What is recorded of its fish on the day stands beside the amount (`say`) and travels
@@ -119,6 +141,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     feed = FeedChoice(label=_('Feed'), queryset=Feed.objects.none())
     feeder = FeederChoice(label=_('Feeder'), queryset=Equipment.objects.none(), required=False,
                           help_text=_('Optional: the feeder that gave it, on the unit’s site.'))
+    water_ack = water_field()
     high_rate_ack = high_rate_field()
     target = forms.ChoiceField(
         label=_('Fed to'), required=False,
@@ -129,7 +152,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
     # one's place in the store's book (farm.feeding.services.record_feeding, the coordinator's call after REVIEW-3).
     replaces = forms.ModelChoiceField(queryset=feeding_read.voided(), required=False, widget=forms.HiddenInput)
 
-    ack_fields = ('unusual_ack', 'high_rate_ack')
+    ack_fields = ('water_ack', 'unusual_ack', 'high_rate_ack')
     # A change of these draws the dialog again from what was entered, nothing saved: the day's fish decide the feeds that suit,
     # the split and the fast, and the feed's note (`say`) is of the feed and of whom it is for (A6).
     refresh_on = ('date', 'feed', 'target')
@@ -307,7 +330,7 @@ class FeedingForm(LooksWrong, Acknowledged, ServiceErrors, BoundedModelForm):
             user, unit=self.unit, day=data['date'], feed=data['feed'], amount_kg=data['amount_kg'],
             time=data['time'], meals=data['meals'], feeder=data['feeder'], notes=data['notes'],
             ack=data['high_rate_ack'], target=data['target'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'), answer=self.answer)
+            withdrawal_ack=data['withdrawal_ack'], replaces=data.get('replaces'), answer=self.answer, water_ack=data['water_ack'])
 
 
 # ---- the feeding round (farm/feeding/feeding_round.py) --------------------------------------------------------------
@@ -339,7 +362,7 @@ class FeedingRoundForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
         return super().clean()
 
 
-class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
+class FeedingRowForm(WaterAsked, FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     """One unit's fish of one target in a feeding round: the feed given, which feed, and a remark, with the questions of its own.
     Its prefix names both (`prefix_of`). `fish`: the day's (DaysFish; None: a day the person may not read); `feeds`: the active
     feeds ({id as text: feed}); `meal`: what Record meal would fill in, whose feed the row is drawn with, never its amount; `usual`:
@@ -353,9 +376,10 @@ class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
     feed = forms.ChoiceField(label=_('Feed'), required=False, show_hidden_initial=True)
     notes = forms.CharField(label=_('Remark'), max_length=2000, required=False)
     shown_mark = forms.CharField(required=False, widget=forms.HiddenInput)
+    water_ack = water_field()
     high_rate_ack = high_rate_field()
 
-    ack_fields = ('unusual_ack', 'high_rate_ack')
+    ack_fields = ('water_ack', 'unusual_ack', 'high_rate_ack')
     none_given = False                  # 0 was typed
 
     def __init__(self, *args, unit, target, fish=None, feeds=None, meal=None, usual=None, recorded=(), **kwargs):
@@ -403,5 +427,5 @@ class FeedingRowForm(FiguresAsked, Acknowledged, ServiceErrors, forms.Form):
         data = self.cleaned_data
         return services.FedRow(
             self.unit, self.target, self.feeds[data['feed']], data['amount_kg'], data['notes'], ack=data['high_rate_ack'],
-            withdrawal_ack=data['withdrawal_ack'],
+            withdrawal_ack=data['withdrawal_ack'], water_ack=data['water_ack'],
             answer=unusual.Answer(data['unusual_ack'], shown=frozenset(filter(None, data['shown_mark'].split(',')))))

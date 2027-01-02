@@ -75,13 +75,13 @@ class SmallCase(StartedClock, MonitoringCase):
         self.limit('co2_mg_l', warning_high=10, critical_high=15)
         self.limit('nh3_n_mg_l', warning_high='0.0100', critical_high='0.0200')
         self.limit('alkalinity_mg_l', warning_low=70, warning_high=150)
-        self.limit('tan_mg_l', warning_high=1, critical_high=2)           # (a value with no limit is never OK: "No limit")
+        self.limit('tan_mg_l', warning_high=1, critical_high=2)           # (a value with no limit is never OK: "Not all judged")
 
     def good_water(self, unit=None, hours=1, **values):
         """A sample an hour ago with every value the chart needs, all inside their limits but for `values`. (T-02's
         temperature is the worked example's own, 13.2 °C measured now: a test that needs a value past its limit uses
         the oxygen or the pH.)"""
-        good = dict(temperature_c='13.2', oxygen_mg_l='8.1', ph='7.2', alkalinity_mg_l='95', tan_mg_l='0.5')
+        good = dict(temperature_c='13.2', oxygen_mg_l='8.1', ph='7.5', alkalinity_mg_l='95', tan_mg_l='0.5')
         self.sample(unit or self.t2, hours=hours, **{**good, **values})
 
     def reasons(self, unit):
@@ -159,7 +159,7 @@ class SmallCardTests(SmallCase):
         figures = [text(each) for each in card.walk() if each.tag == 'b']
         chart = calculation.chart_of(self.t2)
         co2 = water_value(water_read.as_parameter('co2_mg_l', chart.calculation.analysis.co2_mg_l), 'co2_mg_l')
-        self.assertEqual(figures, ['8.10', '13.2', '7.20', co2])
+        self.assertEqual(figures, ['8.10', '13.2', '7.50', co2])
         # the full label of each is its title; the line under a figure says how old it is (never cut: a tile is narrow),
         # and its title its status, where it came from and what it was worked out from
         titles = [each.attrs['title'] for each in card.walk() if each.tag == 'dt']
@@ -184,7 +184,7 @@ class SmallCardTests(SmallCase):
         self.assertEqual((window.tag, window.classes, window.attrs.get('viewbox')), ('svg', ['monitor-ph-window'], None))
         analysis = chart.calculation.analysis
         self.assertEqual(window.attrs['aria-label'],
-                         f'pH window, T-02: pH 7.20; CO₂ passes its limit below pH {analysis.co2.ph:.2f}; '
+                         f'pH window, T-02: pH 7.50; CO₂ passes its limit below pH {analysis.co2.ph:.2f}; '
                          f'NH₃ passes its limit above pH {analysis.nh3.ph:.2f}')
         regions = [each.classes[-1] for each in window.walk() if 'chart-region' in each.classes]
         self.assertEqual(regions, ['chart-region-co2', 'chart-region-safe', 'chart-region-nh3'])
@@ -194,7 +194,7 @@ class SmallCardTests(SmallCase):
                     self.assertRegex(each.attrs[name], r'^\d+\.\d%$')
         low, high = 6.4, 8.6                                        # the seeded scale of fresh water (test_ph_scale.py)
         (mark,) = [each for each in window.walk() if 'chart-water' in each.classes]
-        self.assertEqual(mark.attrs['cx'], f'{(7.2 - low) / (high - low) * 100:.1f}%')
+        self.assertEqual(mark.attrs['cx'], f'{(7.5 - low) / (high - low) * 100:.1f}%')
         # nothing the Content-Security-Policy would block; the card's one reason stands where a card with none says its
         # fish (that card, OK with its fish line, is G-00 of the golden scenario `small`)
         self.assertNotIn(' style=', source(html, self.t2))
@@ -230,18 +230,24 @@ class SmallCardTests(SmallCase):
         self.assertTrue(text(reasons).startswith('O₂ (mg/L) 6.50 · warning limit 7.00'))
         self.assertIn('tw:text-warn-text', [each for each in reasons.children if not isinstance(each, str)][0].classes)
 
-    def test_water_in_the_co2_region_tints_it_and_phase_1_leaves_the_state_alone(self):
-        """Phase 1 of the build: the calculated CO₂ is shown, tagged as calculated, and the window shows the water in the
-        CO₂ region; the card's state is what the readings say until the calculated CO₂ is a judged value (Phase 2)."""
+    def test_water_in_the_co2_region_tints_it_and_the_card_says_so(self):
+        """The calculated CO₂ is shown, tagged as calculated, and the window shows the water in the CO₂ region; where no CO₂ is measured it
+        is judged, a warning until the platform owner lets it be critical (farm/water/worked_co2.py), in the state and on its tile."""
         self.good_water(ph='6.60')
         card = card_of(self.page(), self.t2)
         (window,) = nodes(card, 'monitor-ph-window')
         self.assertEqual(window.classes, ['monitor-ph-window', 'in-co2', 'is-critical'])
         analysis = calculation.chart_of(self.t2).calculation.analysis
         self.assertGreater(analysis.co2_mg_l, 15)
-        self.assertEqual((card.attrs['data-state'], self.reasons(self.t2)), ('note', ['Weigh soon']), text(card))
+        self.assertEqual((card.attrs['data-state'], self.reasons(self.t2)), ('warning', ['Carbon dioxide, calculated (mg/L CO₂): Warning']),
+                         text(card))
         figure = [each for each in card.walk() if each.tag == 'b'][3]
-        self.assertIn('tw:text-ink-1', figure.classes)                    # shown, not judged: ink, no shape
+        self.assertIn('tw:text-warn-text', figure.classes)
+        self.assertTrue(nodes(figure, 'monitor-shape-warning'))
+        self.good_water(ph='6.60', co2_mg_l='8', hours=0.5)               # one is measured: it stands, and the calculated one is only shown
+        card = card_of(self.page(), self.t2)
+        self.assertEqual(card.attrs['data-state'], 'note')
+        self.assertIn('tw:text-ink-1', [each for each in card.walk() if each.tag == 'b'][3].classes)
 
     def test_an_old_value_says_old_whatever_the_cards_height(self):
         self.sample(self.t2, hours=1, temperature_c='13.2', oxygen_mg_l='8.1', alkalinity_mg_l='95')
@@ -296,7 +302,7 @@ class SmallCardTests(SmallCase):
         charts.assert_not_called()
         card = card_of(html, self.t2)
         self.assertEqual([text(each) for each in nodes(card, 'monitor-hidden')], ['Water: not shown to you'] * 5)
-        for figure in ('8.10', '13.2', '7.20'):
+        for figure in ('8.10', '13.2', '7.50'):
             self.assertNotIn(figure, text(card))
         self.assertIn('State from: Fish', source(html, self.t2))
 
@@ -307,7 +313,7 @@ class SmallCardTests(SmallCase):
                 self.assertLogs('monitoring.read', 'ERROR'):
             card = card_of(self.page(), self.t2)
         self.assertEqual(text(nodes(card, 'monitor-failed')[0]), 'Could not be read: Deffeyes chart')
-        self.assertEqual([text(each) for each in card.walk() if each.tag == 'b'], ['8.10', '13.2', '7.20'])
+        self.assertEqual([text(each) for each in card.walk() if each.tag == 'b'], ['8.10', '13.2', '7.50'])
         self.assertIn('no data', text(nodes(card, 'w-ph_window')[0]))
 
     def test_the_withdrawal_and_a_unit_not_in_use_are_on_the_frame(self):

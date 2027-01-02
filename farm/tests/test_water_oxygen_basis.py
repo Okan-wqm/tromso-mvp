@@ -3,7 +3,8 @@ in the other unit is worked out from are stored on the sample as its PROVENANCE 
 came from, when it was measured), never as a measurement of the sample. Only a value the person types is a
 measurement. The basis is found by the server when the sample is written, at the sample's own point and time, by the
 one resolver (owner rule A9): the point's latest temperature and salinity fresh AT the sample's time, else fresh water's
-0 for the salinity; with none, the person is asked for it. So an offer is never re-stamped as a fresh value (P3), a
+0 for the salinity; with no temperature the person is asked for it, with no salinity the oxygen is kept and its other unit said not
+to be known. So an offer is never re-stamped as a fresh value (P3), a
 backdated entry never takes a value measured after it (P4), and another point's values never land on the point chosen
 (P5); a temperature typed alone is a measurement and is stored (P6)."""
 from core.testing import rewriting
@@ -14,6 +15,7 @@ from types import SimpleNamespace
 from unittest import mock
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase
 from django.urls import reverse
@@ -22,7 +24,8 @@ from django.utils import timezone
 from .. import withdrawal_gate
 from ..feeding.temperature import temperature_for
 from ..models import Tank, WaterMeasurement
-from ..water import freshness, parameters, read, services
+from ..water import freshness, messages, parameters, read, services
+from ..water.evaluate import Status
 from .helpers import point_of
 from .test_water_sources import SourcesCase
 
@@ -46,6 +49,19 @@ class OxygenBasisCase(SourcesCase):
 
     def oxygen_row(self):
         return WaterMeasurement.objects.filter(oxygen_mg_l__isnull=False).get()
+
+
+class AlkalinityUnitsTests(OxygenBasisCase):
+    def test_a_decimal_is_refused_with_the_units_it_may_be_in(self):
+        """The fish scientist's finding 14: a laboratory's 2.0 mmol/L was refused for its decimal with no word of the unit."""
+        form = self.client.get(self.url, headers={'X-Modal': '1'}).context['form']
+        self.assertIn('In mmol/L (of H⁺) or meq/L: multiply by 50.', str(form.fields['alkalinity_mg_l'].help_text))
+        refused = self.post(self.url, self.record_data(alkalinity_mg_l='2.0')).context['form'].errors['alkalinity_mg_l']
+        self.assertEqual(refused, ['Whole numbers only. Total alkalinity, in whole mg/L as CaCO₃. In mmol/L (of H⁺) or meq/L: multiply by 50. '
+                                   'In dKH: multiply by 17.85.'])
+        with self.assertRaises(ValidationError) as caught:                                    # every door, the round's too
+            services.record(self.user, point=self.mid1, measured_at=self.ago(hours=1), source='lab', values={'alkalinity_mg_l': D('2.5')})
+        self.assertIn('multiply by 50', caught.exception.message_dict['alkalinity_mg_l'][0])
 
 
 class StoredAsProvenanceTests(OxygenBasisCase):
@@ -119,13 +135,49 @@ class StoredAsProvenanceTests(OxygenBasisCase):
         row = self.oxygen_row()
         self.assertEqual((row.point_id, row.temperature_c, row.oxygen_basis_temperature_c), (outlet.pk, None, D('11.0')))
 
-    def test_in_sea_water_a_salinity_is_asked_for_when_none_is_fresh(self):
+    def test_at_sea_an_oxygen_is_kept_without_a_salinity_and_what_is_not_known_is_said(self):
+        """The vet's finding 16: the door refused it, and a keeper without a salinometer left the oxygen out. What was measured is kept, no
+        salinity is taken for it, and its other unit is not worked out."""
+        self.stock()
+        for water_type in ('saltwater', 'brackish'):
+            Tank.objects.filter(pk=self.t1.pk).update(water_type=water_type)
+            for code, value, other in (('oxygen_mg_l', '8.1', 'O₂ (%)'), ('oxygen_saturation_pct', '95', 'O₂ (mg/L)')):
+                with self.subTest(water_type, code=code):
+                    with withdrawal_gate.opened('test fixture: the next case starts with no sample'), rewriting(WaterMeasurement):
+                        WaterMeasurement.all_objects.all().delete()
+                    offered = str(self.client.get(self.url).context['form'].fields['salinity_ppt'].help_text)
+                    self.assertIn('none now: the oxygen’s other unit is then not known', offered)
+                    response = self.client.post(self.url, self.record_data(temperature_c='9.5', **{code: value}), follow=True)
+                    sample = WaterMeasurement.objects.get()
+                    self.assertEqual((getattr(sample, code), sample.salinity_ppt, sample.oxygen_basis_salinity_ppt), (D(value), None, None))
+                    said = [str(each) for each in response.context['messages']][0]
+                    self.assertIn(f'{other} is not known at {sample.point}: there is no salinity to work it out with.', said)
+                    water = read.unit_water([self.t1])[self.t1.pk]
+                    self.assertEqual(water.get(code).value, D(value))
+                    self.assertIsNone(water.get(parameters.SAME_QUANTITY[code]).value)
+                    self.assertIn('Needs the salinity', water.get(parameters.SAME_QUANTITY[code]).note)
+
+    def test_at_sea_a_low_oxygen_kept_without_a_salinity_is_critical(self):
+        """What the refusal cost: 5.0 mg/L in a sea cage, judged in mg/L, and by a limit in % on every salinity the water can have."""
         Tank.objects.filter(pk=self.t1.pk).update(water_type='saltwater')
-        self.sample(hours=2, temperature_c='9.5')
-        response = self.post(self.url, self.record_data(oxygen_saturation_pct='95'))
-        self.assertEqual(response.context['form'].errors['salinity_ppt'],      # never a hint of 0 (review 2, R2-7)
-                         [str(services.BASIS_NEEDED['salinity_ppt'])])
-        self.assertFalse(WaterMeasurement.objects.filter(oxygen_saturation_pct__isnull=False).exists())
+        self.stock()
+        limit = self.limit('oxygen_mg_l', critical_low=6)
+        self.assertEqual(self.post(self.url, self.record_data(temperature_c='9.5', oxygen_mg_l='5.0')).status_code, 204)
+        self.assertEqual(self.unit_water().status, Status.CRITICAL)
+        limit.delete()
+        self.limit('oxygen_saturation_pct', critical_low=70)                                   # 5.0 mg/L at 9.5 °C: 44 % to 61 %
+        self.assertEqual(self.unit_water().get('oxygen_mg_l').judged, Status.CRITICAL)
+
+    def test_a_round_keeps_it_too_and_says_where(self):
+        Tank.objects.filter(pk__in=[self.t1.pk, self.t2.pk]).update(water_type='saltwater')
+        samples = services.record_round(
+            self.user, measured_at=self.ago(hours=1), source='manual', require_basis=True,
+            rows=[(self.mid1, {'oxygen_mg_l': D('8.0'), 'temperature_c': D('9.5')}, ''),
+                  (self.mid2, {'oxygen_mg_l': D('8.0'), 'temperature_c': D('9.5'), 'salinity_ppt': D('33')}, '')])
+        self.assertEqual(str(messages.oxygen_without_salinity(samples)),
+                         f'O₂ (%) is not known at {self.mid1}: there is no salinity to work it out with. Enter a measured salinity: it is '
+                         'used from its own time on.')
+        self.assertIn(f'{self.mid1}, and 2 more: there is no salinity', messages.oxygen_without_salinity(samples[:1] * 7))
 
     @withdrawal_gate.opened('test fixture: water samples and points written straight in the database')
     def test_the_database_holds_a_basis_only_beside_an_oxygen_and_never_beside_its_own_value(self):

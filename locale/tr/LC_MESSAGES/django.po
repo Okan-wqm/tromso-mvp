@@ -887,16 +887,16 @@ msgstr[0] "%(count)d birim uyarıda"
 msgstr[1] "%(count)d birim uyarıda"
 
 #, python-format
-msgid "%(count)d unit with no limit"
-msgid_plural "%(count)d units with no limit"
-msgstr[0] "%(count)d birimde sınır yok"
-msgstr[1] "%(count)d birimde sınır yok"
-
-#, python-format
 msgid "%(count)d unit with no recent data"
 msgid_plural "%(count)d units with no recent data"
 msgstr[0] "%(count)d birimde güncel veri yok"
 msgstr[1] "%(count)d birimde güncel veri yok"
+
+#, python-format
+msgid "%(count)d unit with values not judged"
+msgid_plural "%(count)d units with values not judged"
+msgstr[0] "%(count)d birimde değerlendirilmeyen değer var"
+msgstr[1] "%(count)d birimde değerlendirilmeyen değer var"
 
 #, python-format
 msgid "%(count)d unit without a value"
@@ -1203,6 +1203,12 @@ msgid "%(count)s item was fed beyond what the store had: record the missing deli
 msgid_plural "%(count)s items were fed beyond what the store had: record the missing deliveries."
 msgstr[0] "%(count)s ürün depoda olandan fazla verildi: eksik teslimatı kaydedin."
 msgstr[1] "%(count)s ürün depoda olandan fazla verildi: eksik teslimatları kaydedin."
+
+#, python-format
+msgid "%(count)s kind of fish whose eggs or alevins are judged by the limits of grown fish"
+msgid_plural "%(count)s kinds of fish whose eggs or alevins are judged by the limits of grown fish"
+msgstr[0] "Yumurtası ya da keseli larvası büyük balığın sınırlarıyla değerlendirilen %(count)s balık türü"
+msgstr[1] "Yumurtası ya da keseli larvası büyük balığın sınırlarıyla değerlendirilen %(count)s balık türü"
 
 #, python-format
 msgid "%(count)s kind of fish with a value no limit judges"
@@ -2348,8 +2354,24 @@ msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; sınırlar: %(limits)s"
 
 #, python-format
+msgid "%(label)s %(value)s, warning above %(bound)s (%(age)s ago)."
+msgstr "%(label)s %(value)s, %(bound)s üstü uyarı (%(age)s önce)."
+
+#, python-format
+msgid "%(label)s %(value)s, warning below %(bound)s (%(age)s ago)."
+msgstr "%(label)s %(value)s, %(bound)s altı uyarı (%(age)s önce)."
+
+#, python-format
 msgid "%(label)s + %(margin)s %% safety margin = %(used)s"
 msgstr "%(label)s + %%%(margin)s güvenlik payı = %(used)s"
+
+#, python-format
+msgid ""
+"%(label)s at %(point)s: %(value)s is below %(limit)s, under which a value is asked about: check "
+"the value and its unit."
+msgstr ""
+"%(point)s noktasında %(label)s: %(value)s, sorulma sınırı olan %(limit)s değerinin altında: "
+"değeri ve birimini denetleyin."
 
 #, python-format
 msgid "%(label)s cannot be evaluated"
@@ -2390,6 +2412,10 @@ msgid "%(label)s × %(factor)s = %(used)s"
 msgstr "%(label)s × %(factor)s = %(used)s"
 
 #, python-format
+msgid "%(label)s: cannot be worked out"
+msgstr "%(label)s: hesaplanamıyor"
+
+#, python-format
 msgid "%(label)s: last %(time)s"
 msgstr "%(label)s: son %(time)s"
 
@@ -2412,6 +2438,10 @@ msgstr "%(label)s: güncel veri yok, son değer %(age)s önce"
 #, python-format
 msgid "%(label)s: none in the last year"
 msgstr "%(label)s: son bir yılda yok"
+
+#, python-format
+msgid "%(label)s: old, %(age)s"
+msgstr "%(label)s: eski, %(age)s"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -3852,6 +3882,14 @@ msgid "%(value)s %(unit)s"
 msgstr "%(value)s %(unit)s"
 
 #, python-format
+msgid "%(value)s (assumed)"
+msgstr "%(value)s (varsayılan)"
+
+#, python-format
+msgid "%(value)s (old)"
+msgstr "%(value)s (eski)"
+
+#, python-format
 msgid "%(value)s assumed"
 msgstr "%(value)s varsayıldı"
 
@@ -3868,6 +3906,14 @@ msgstr "%(value)s gün"
 #, python-format
 msgid "%(value)s g"
 msgstr "%(value)s g"
+
+#, python-format
+msgid ""
+"%(value)s is not known at %(points)s: there is no salinity to work it out with. Enter a measured "
+"salinity: it is used from its own time on."
+msgstr ""
+"%(value)s bilinmiyor (%(points)s): hesaplamak için tuzluluk yok. Ölçülmüş bir tuzluluk girin: "
+"ölçüldüğü andan itibaren kullanılır."
 
 #. Translators: an amount of feed in kilograms, e.g. 12.5 kg.
 #. Translators: a weight in kilograms, e.g. 1,798 kg.
@@ -4324,6 +4370,9 @@ msgstr ""
 "Bir kafes, sizinle paylaşılmayan gizli bir çalışmanın bir gününde, m³ başına yasanın izin "
 "verdiğinden fazla somon veya gökkuşağı alabalığı tutacak. Yine de devam etmek için aşağıdaki "
 "kutuyu işaretleyin."
+
+msgid "A calculated CO₂ past the critical limit is critical"
+msgstr "Kritik sınırı aşan hesaplanan CO₂ kritiktir"
 
 msgid "A call of its own for lost sensor messages"
 msgstr "Kaybolan sensör iletileri için ayrı bir uyarı"
@@ -6611,6 +6660,9 @@ msgstr "Sel mesajındaki alarmlar"
 msgid "Alerts"
 msgstr "Alarmlar"
 
+msgid "Alevins (yolk sac)"
+msgstr "Keseli larva"
+
 msgid "Alive"
 msgstr "Canlı"
 
@@ -7665,6 +7717,9 @@ msgstr "Şundan büyük değişikliği sor"
 msgid "Ask about a loss or a recount above (% of the fish)"
 msgstr "Şunun üzerindeki kaybı ya da yeniden sayımı sor (balıkların %'si)"
 
+msgid "Ask about a value below"
+msgstr "Şundan küçük değeri sor"
+
 msgid "Ask about a weighing of fewer fish than"
 msgstr "Bundan az balığın tartımını sor"
 
@@ -8476,6 +8531,12 @@ msgstr "CO₂ toksik"
 msgid "CO₂ toxic (> %(limit)s mg/L)"
 msgstr "CO₂ toksik (> %(limit)s mg/L)"
 
+#, python-format
+msgid ""
+"CO₂ was measured at %(value)s mg/L on %(time)s, but what was measured since does not fit that: "
+"%(since)s."
+msgstr "CO₂ %(time)s tarihinde %(value)s mg/L ölçüldü, ama ondan sonra ölçülenler buna uymuyor: %(since)s."
+
 msgid "CO₂, HCO₃⁻ and CO₃²⁻ against pH"
 msgstr "pH’ye göre CO₂, HCO₃⁻ ve CO₃²⁻"
 
@@ -8536,6 +8597,22 @@ msgstr "Hesapla"
 
 msgid "Calculated"
 msgstr "Hesaplanan"
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, above the critical limit %(bound)s."
+msgstr "Hesaplanan CO₂ %(value)s mg/L, kritik sınırın (%(bound)s) üstünde."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, above the warning limit %(bound)s."
+msgstr "Hesaplanan CO₂ %(value)s mg/L, uyarı sınırının (%(bound)s) üstünde."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, below the critical limit %(bound)s."
+msgstr "Hesaplanan CO₂ %(value)s mg/L, kritik sınırın (%(bound)s) altında."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, below the warning limit %(bound)s."
+msgstr "Hesaplanan CO₂ %(value)s mg/L, uyarı sınırının (%(bound)s) altında."
 
 msgid "Calculated from the pH, the alkalinity, the temperature and the salinity."
 msgstr "pH, alkalinite, sıcaklık ve tuzluluktan hesaplandı."
@@ -10745,6 +10822,32 @@ msgstr ""
 "Kuluçkahaneler ve diğer kara sahaları ile bir deniz sahasının temizleyici balıkları da kayıpları "
 "ve mevcutları gün gün bildirir mi?"
 
+msgid "Do not feed"
+msgstr "Yemleme yapmayın"
+
+#, python-format
+msgid "Do not feed: %(label)s %(value)s, critical above %(bound)s (%(age)s ago)."
+msgstr "Yemleme yapmayın: %(label)s %(value)s, %(bound)s üstü kritik (%(age)s önce)."
+
+#, python-format
+msgid "Do not feed: %(label)s %(value)s, critical below %(bound)s (%(age)s ago)."
+msgstr "Yemleme yapmayın: %(label)s %(value)s, %(bound)s altı kritik (%(age)s önce)."
+
+#, python-format
+msgid "Do not feed: %(why)s."
+msgstr "Yemleme yapmayın: %(why)s."
+
+#, python-format
+msgid "Do not feed: the oxygen is not known. %(why)s. Measure it."
+msgstr "Yemleme yapmayın: oksijen bilinmiyor. %(why)s. Ölçün."
+
+msgid ""
+"Do not feed: the water of this unit is critical or its oxygen is not known. Ask who may read its "
+"values."
+msgstr ""
+"Yemleme yapmayın: bu birimin suyu kritik ya da oksijeni bilinmiyor. Değerleri görebilen birine "
+"sorun."
+
 msgid "Do not see it"
 msgstr "Göremeyenler"
 
@@ -11279,6 +11382,35 @@ msgstr "Yumurta veya yavru ölümü"
 
 msgid "Eggs"
 msgstr "Yumurta"
+
+msgid ""
+"Eggs and alevins are kept today with no limit of their own for these values: the limits for every"
+" stage judge them, which are the grown fish’s. They need limits of their own, the temperature "
+"above all. Add the limits your vet or your egg supplier gives."
+msgstr ""
+"Bugün yumurta ve keseli larva var ve bu değerler için kendi sınırları yok: onları her evrenin "
+"sınırları değerlendiriyor, bunlar da büyük balık için. En başta sıcaklık olmak üzere kendi "
+"sınırları gerekir. Veterinerinizin ya da yumurta tedarikçinizin verdiği sınırları ekleyin."
+
+msgid "Eggs and alevins judged by the limits of grown fish"
+msgstr "Büyük balığın sınırlarıyla değerlendirilen yumurta ve keseli larva"
+
+#, python-format
+msgid ""
+"Eggs or alevins in the unit: %(values)s judged by the limits of grown fish. No limit is set for: "
+"%(stages)s. They need limits of their own: ask your vet."
+msgstr ""
+"Birimde yumurta ya da keseli larva var: %(values)s büyük balığın sınırlarına göre "
+"değerlendirildi. Sınır girilmemiş: %(stages)s. Bunların kendi sınırları gerekir: veterinerinize "
+"sorun."
+
+#, python-format
+msgid ""
+"Eggs or alevins judged by the limits of grown fish: %(values)s. They need limits of their own: "
+"ask your vet."
+msgstr ""
+"Büyük balığın sınırlarıyla değerlendirilen yumurta ya da keseli larva: %(values)s. Bunların kendi"
+" sınırları gerekir: veterinerinize sorun."
 
 msgid "Electric"
 msgstr "Elektrik"
@@ -12240,6 +12372,9 @@ msgstr "Yemlenen"
 #, python-format
 msgid "Fed %(kg)s kg of %(feed)s"
 msgstr "%(kg)s kg %(feed)s verildi"
+
+msgid "Fed although the water said do not feed"
+msgstr "Su yemleme yapmayın dediği hâlde yemlendi"
 
 msgid "Fed beyond the book"
 msgstr "Kaydın ötesinde yemlenen"
@@ -13535,6 +13670,9 @@ msgstr ""
 "Bugünden, her birimin hedefe ulaştığı ya da planının durduğu güne kadar; hedef yoksa planlanan "
 "bütün günler (tablo her birimi gösterir)."
 
+msgid "From weight (g)"
+msgstr "Şu ağırlıktan (g)"
+
 msgid ""
 "From which share of the fish in a unit their deaths are raised and from which they are critical, "
 "by the kind and the size of the fish."
@@ -13554,6 +13692,13 @@ msgstr "Dondurulma zamanı"
 
 msgid "Fry"
 msgstr "Yavru"
+
+msgid ""
+"Fry and older: the average weight from which it counts. Where two stages meet is yours to say, "
+"e.g. fry up to 5 g, parr from 5 to 50 g, smolt and post-smolt from 50 g to 1 kg."
+msgstr ""
+"Yavru ve daha büyükler: geçerli olmaya başladığı ortalama ağırlık. İki evrenin nerede ayrıldığını"
+" siz belirlersiniz, ör. yavru 5 g’a kadar, parr 5–50 g, smolt ve smolt sonrası 50 g–1 kg."
 
 msgid "Fry feed"
 msgstr "Yavru yemi"
@@ -13753,6 +13898,11 @@ msgstr "Değerin yolunu girin: cihazın mesaj biçimi tek bir nesnedir."
 
 msgid "Give the volume to follow the amounts."
 msgstr "Miktarları izlemek için hacmi girin."
+
+msgid "Give the weight from, the weight to, or both: the fish of this stage are known by their weight."
+msgstr ""
+"Başlangıç ağırlığını, bitiş ağırlığını ya da ikisini verin: bu evredeki balıklar ağırlığından "
+"tanınır."
 
 msgid "Give the withdrawal in degree-days, in days or both, as the SPC states it (0 when it has none)."
 msgstr "Arınma süresini KÜB’de yazdığı gibi gün-derece, gün ya da ikisiyle girin (yoksa 0)."
@@ -14494,11 +14644,11 @@ msgstr ""
 "gerektiği burada ayarlanır:"
 
 msgid ""
-"How long a water value counts as current, how often it is sampled and how big a change is asked "
-"about, per parameter."
+"How long a water value counts as current, how often it is sampled, and how big a change and how "
+"low a value is asked about, per parameter."
 msgstr ""
-"Bir su değerinin ne kadar süre güncel sayıldığı, ne sıklıkla ölçüldüğü ve ne kadar değişimin "
-"sorulduğu, parametreye göre."
+"Bir su değerinin ne kadar süre güncel sayıldığı, ne sıklıkla ölçüldüğü, ne kadar büyük bir "
+"değişikliğin ve ne kadar düşük bir değerin sorulduğu, parametre başına."
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Başarısız bir denemeden ne kadar sonra bildirimin yeniden deneneceği. 1 ile 3600 arası."
@@ -15040,6 +15190,15 @@ msgid "In the list already, left as they are: %(days)s."
 msgstr "Zaten listede, olduğu gibi kalıyor: %(days)s."
 
 msgid ""
+"In the parameter’s own unit. A value typed below this is asked about, never refused, unless the "
+"last one at the point was below it too: it may be right in another unit (2 mmol/L of alkalinity "
+"is 100 mg/L as CaCO₃). Empty: never asked."
+msgstr ""
+"Parametrenin kendi biriminde. Bunun altında yazılan değer sorulur, asla reddedilmez; noktadaki "
+"son değer de bunun altındaysa sorulmaz: başka bir birimde doğru olabilir (2 mmol/L alkalinite, "
+"CaCO₃ olarak 100 mg/L’dir). Boş: hiç sorulmaz."
+
+msgid ""
 "In the parameter’s own unit. A value typed further than this from the last one taken at the point"
 " in the 30 days before it is asked about, never refused (8.0 typed as 28.0). Empty: never asked. "
 "The program starts wide: set your own, with your fish-health service."
@@ -15257,6 +15416,10 @@ msgid ""
 msgstr ""
 "Planlı kesimi bildiren olarak bir çiftlik kabul edilir mi ve kilo canlı ağırlık mı, iç "
 "temizlenmiş ağırlık mı? Haftanın günü kesim günü anlamına mı gelir?"
+
+#, python-format
+msgid "Is it %(value)s mg/L as CaCO₃, or %(value)s mmol/L (meq/L), which is %(converted)s mg/L?"
+msgstr "Bu, CaCO₃ olarak %(value)s mg/L mi, yoksa %(value)s mmol/L (meq/L), yani %(converted)s mg/L mi?"
 
 msgid "Is the diagnosis suspected or confirmed?"
 msgstr "Tanı şüpheli mi, doğrulanmış mı?"
@@ -16237,6 +16400,15 @@ msgstr "Tüm sahayı ilgilendiriyorsa hiçbirini işaretlemeyin."
 msgid "Leave channel"
 msgstr "Kanaldan ayrıl"
 
+msgid ""
+"Leave it at every stage for the species’ own limit. A limit for a stage wins over it for the fish"
+" of that stage: eggs and alevins by what the batch was stocked as, until its first feeding; fry "
+"and older by their weight. Where a unit holds several, the strictest limit counts."
+msgstr ""
+"Türün kendi sınırı için her evrede bırakın. Bir evrenin sınırı, o evredeki balıklar için ondan "
+"önce gelir: yumurta ve keseli larva, partinin stoklandığı evreye göre ilk yemlemeye kadar; yavru "
+"ve daha büyükler ağırlığına göre. Birimde birkaçı varsa en sıkı sınır geçerlidir."
+
 msgid "Leave it empty for a day that is a holiday on every site."
 msgstr "Her sahada tatil olan bir gün için boş bırakın."
 
@@ -16367,6 +16539,9 @@ msgstr "Sınırlar ve örnekler"
 
 msgid "Limits gone past"
 msgstr "Aşılan sınırlar"
+
+msgid "Limits of grown fish"
+msgstr "Büyük balık sınırları"
 
 msgid "Limits of the fish in the unit"
 msgstr "Birimdeki balıkların sınırları"
@@ -17617,6 +17792,10 @@ msgstr "Onay gerekir"
 msgid "Needs attention"
 msgstr "Dikkat gerektirenler"
 
+#, python-format
+msgid "Needs the %(values)s."
+msgstr "Gereken: %(values)s."
+
 msgid "Needs the calcium and a salinity of 5 to 44 ‰, the range of Mucci (1983)."
 msgstr "Kalsiyum ve 5 ile 44 ‰ arasında bir tuzluluk gerekir, Mucci’nin (1983) aralığı."
 
@@ -17739,6 +17918,15 @@ msgstr "Nitrat (N olarak mg/L NO₃)"
 msgid "Nitrite (mg/L NO₂ as N)"
 msgstr "Nitrit (N olarak mg/L NO₂)"
 
+msgid ""
+"Nitrite has no start here: what it does depends on the chloride of the water. Gutiérrez et al. "
+"(2019) kept salmon parr safe with at least 104 times as much chloride as nitrite-N. Ask your vet "
+"for the figure for your water."
+msgstr ""
+"Nitrit için burada başlangıç değeri yok: etkisi sudaki klorüre bağlıdır. Gutiérrez ve ark. (2019)"
+" somon parrlarını, nitrit-N’nin en az 104 katı klorürle güvende tuttu. Kendi suyunuz için rakamı "
+"veterinerinize sorun."
+
 msgid "Nitrogen"
 msgstr "Azot"
 
@@ -17756,6 +17944,10 @@ msgstr "“%(query)s” ile eşleşen %(plural)s yok"
 #, python-format
 msgid "No %(plural)s yet"
 msgstr "Henüz %(plural)s yok"
+
+#, python-format
+msgid "No CO₂ is measured here: it is worked out from %(inputs)s. Measure it."
+msgstr "Burada CO₂ ölçülmedi: şunlardan hesaplandı: %(inputs)s. Ölçün."
 
 msgid "No PDF: the document is known by its reference only."
 msgstr "PDF yok: belge yalnızca künyesiyle biliniyor."
@@ -18186,6 +18378,14 @@ msgstr "Kayıtlı sınır yok: bir sınır girilene kadar hiçbir deniz biti say
 
 msgid "No limit set"
 msgstr "Sınır belirlenmemiş"
+
+#, python-format
+msgid ""
+"No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and "
+"no limit is set for the stage they are in."
+msgstr ""
+"Hiçbir sınır kaldırılmadı. Sınır şu evre için: %(stages)s. Balık artık o evrede değil ve "
+"bulunduğu evre için sınır girilmemiş."
 
 msgid "No lines yet. Use “Add line” to add one."
 msgstr "Henüz satır yok. Eklemek için “Satır ekle”yi kullanın."
@@ -18848,6 +19048,9 @@ msgstr "Deniz biti ilacı değil"
 msgid "Not acknowledged yet"
 msgstr "Henüz onaylanmadı"
 
+msgid "Not all judged"
+msgstr "Hepsi değerlendirilmedi"
+
 msgid "Not allocated"
 msgstr "Dağıtılmadı"
 
@@ -18989,6 +19192,9 @@ msgstr "Davet edilmedi: e-posta adresi yok. Bir adres ekleyin, sonra daveti gön
 
 msgid "Not invited: the account is inactive."
 msgstr "Davet edilmedi: hesap pasif."
+
+msgid "Not judged:"
+msgstr "Değerlendirilmedi:"
 
 #, python-format
 msgid "Not judged: %(units)s."
@@ -19518,6 +19724,18 @@ msgstr "Naylon"
 msgid "OK"
 msgstr "Normal"
 
+#, python-format
+msgid "OK, %(count)d value not judged"
+msgid_plural "OK, %(count)d values not judged"
+msgstr[0] "Normal, %(count)d değer değerlendirilmedi"
+msgstr[1] "Normal, %(count)d değer değerlendirilmedi"
+
+msgid "OK, by the limits of grown fish"
+msgstr "Normal, büyük balığın sınırlarına göre"
+
+msgid "OK, not all judged"
+msgstr "Normal, hepsi değerlendirilmedi"
+
 msgid "OPC UA"
 msgstr "OPC UA"
 
@@ -19723,6 +19941,9 @@ msgstr ""
 
 msgid "On-call phone"
 msgstr "Nöbet telefonu"
+
+msgid "On-growing"
+msgstr "Büyütme"
 
 msgid ""
 "Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
@@ -20052,6 +20273,11 @@ msgid ""
 msgstr ""
 "Yalnızca imha edilen ya da silaja gönderilen balıklar için: Ocak 2027’den itibaren bu nedenle "
 "kayıp olarak bildirilirler."
+
+msgid "Only for fry and older: eggs, alevins and every fish of the species have no weight here."
+msgstr ""
+"Yalnızca yavru ve daha büyükler için: yumurtanın, keseli larvanın ve türün tüm balıklarının "
+"burada ağırlığı olmaz."
 
 msgid "Only one contact can be the primary contact."
 msgstr "Yalnızca bir kişi birincil kişi olabilir."
@@ -20762,6 +20988,9 @@ msgstr "Üst sistem"
 msgid "Parent systems over time"
 msgstr "Zaman içindeki üst sistemler"
 
+msgid "Parr"
+msgstr "Parr"
+
 msgid "Part"
 msgstr "Bölüm"
 
@@ -21455,6 +21684,15 @@ msgstr "Protokol"
 msgid "Published in"
 msgstr "Yayımlandığı yer"
 
+msgid ""
+"Published values to start from. Each opens a new limit with the values and their source filled "
+"in: look at them with your vet, change what does not fit your fish, and save. Nothing is set "
+"until you save."
+msgstr ""
+"Başlangıç için yayımlanmış değerler. Her biri, değerleri ve kaynağı doldurulmuş yeni bir sınır "
+"açar: veterinerinizle bakın, balığınıza uymayanı değiştirin ve kaydedin. Siz kaydetmeden hiçbir "
+"şey ayarlanmaz."
+
 msgid "Pumping"
 msgstr "Pompalama"
 
@@ -21870,6 +22108,9 @@ msgstr "Mattilsynet’e bildirildiğini kaydet"
 
 msgid "Record that it was filed"
 msgstr "Sunulduğunu kaydet"
+
+msgid "Record the feeding anyway"
+msgstr "Yemlemeyi yine de kaydet"
 
 msgid "Record the notice"
 msgstr "Bildirimi kaydet"
@@ -23881,6 +24122,9 @@ msgstr "Küçük boy"
 msgid "Smolt"
 msgstr "Smolt"
 
+msgid "Smolt and post-smolt"
+msgstr "Smolt ve smolt sonrası"
+
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
 msgid "Smolt report: a unit emptied in the month, and two species in one tank (R07)"
@@ -24217,6 +24461,9 @@ msgstr "Balıkları hemen yeniden yakalamaya başlayın (§ 39)."
 
 msgid "Start despite these warnings"
 msgstr "Bu uyarılara rağmen başlat"
+
+msgid "Start from a published value"
+msgstr "Yayımlanmış bir değerden başlayın"
 
 msgid "Start from a ready role"
 msgstr "Hazır bir rolden başla"
@@ -25468,6 +25715,10 @@ msgstr ""
 
 msgid "The browser did not show that this form came from this site: its cookies may be switched off."
 msgstr "Tarayıcı bu formun bu siteden geldiğini göstermedi: çerezler kapalı olabilir."
+
+#, python-format
+msgid "The calculated one is worked out from %(inputs)s. Measure the CO₂ again."
+msgstr "Hesaplanan değer şunlardan bulundu: %(inputs)s. CO₂’yi yeniden ölçün."
 
 msgid "The calculator's values"
 msgstr "Hesaplayıcının değerleri"
@@ -27385,6 +27636,10 @@ msgstr ""
 msgid "The outlets of %(owner)s would take %(total)s %% of its outflow: at most 100."
 msgstr "%(owner)s çıkışları, çıkış akımının %%%(total)s kadarını alırdı: en çok %%100."
 
+#, python-format
+msgid "The oxygen is not known. %(why)s. Measure it before feeding."
+msgstr "Oksijen bilinmiyor. %(why)s. Yemlemeden önce ölçün."
+
 msgid ""
 "The pH a simulator step may have, as the water limits say it: inside the warning bounds ok, "
 "outside them a warning, outside the critical bounds critical. Default 6.5 to 8.5 critical and 7.0"
@@ -29050,22 +29305,23 @@ msgid "The water cannot stand higher than the depth."
 msgstr "Su, derinlikten yüksek olamaz."
 
 msgid ""
-"The water each species can be kept in: from which value each parameter is a warning and from "
-"which it is critical."
+"The water each species can be kept in, or one life stage of it: from which value each parameter "
+"is a warning and from which it is critical."
 msgstr ""
-"Her balık türünün tutulabileceği su: her parametrenin hangi değerden sonra uyarı, hangisinden "
-"sonra kritik olduğu."
+"Her türün, ya da onun bir yaşam evresinin, tutulabileceği su: her parametrenin hangi değerden "
+"itibaren uyarı, hangisinden itibaren kritik olduğu."
 
 msgid ""
 "The water each species is kept in. A value outside the warning bounds is a warning, outside the "
 "critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type "
-"wins over the row for any water. Nothing is filled in for you: enter the values your vet or "
-"guideline gives, and say where they come from."
+"wins over the row for any water, a row for a life stage over the row for every stage. Nothing is "
+"set for you: enter the values your vet or guideline gives, and say where they come from."
 msgstr ""
-"Her balık türünün tutulduğu su. Uyarı sınırlarının dışındaki değer uyarı, kritik sınırların "
-"dışındaki kritiktir; sınırın üzerindeki değer iç banttadır. Birimin su tipine ait satır, her su "
-"için olan satırdan önce gelir. Sizin yerinize hiçbir şey doldurulmaz: veterinerinizin veya "
-"kılavuzunuzun verdiği değerleri girin ve nereden geldiklerini yazın."
+"Her türün tutulduğu su. Uyarı sınırlarının dışındaki değer uyarı, kritik sınırların dışındaki "
+"değer kritiktir; sınırın üstündeki değer iç banttadır. Birimin su tipi için girilen satır her su "
+"satırından, bir yaşam evresinin satırı her evre satırından önce gelir. Sizin için hiçbir şey "
+"girilmemiştir: veterinerinizin ya da kılavuzun verdiği değerleri girin ve nereden geldiğini "
+"yazın."
 
 msgid "The water is at its target."
 msgstr "Su hedefinde."
@@ -29522,19 +29778,12 @@ msgid "These fish already have a limit from this weight."
 msgstr "Bu balıkların bu ağırlıktan başlayan bir sınırı zaten var."
 
 msgid ""
-"These fish are kept today, and no limit judges these values for them: their monitoring cards say "
-"“No limit” whatever the value is. Add the limits your vet or guideline gives."
+"These fish are kept today, and no limit judges these values for them: their water does not read "
+"OK while it has such a value. Add the limits your vet or guideline gives."
 msgstr ""
-"Bu balıklar bugün tutuluyor ve bu değerleri onlar için hiçbir sınır değerlendirmiyor: izleme "
-"kartları, değer ne olursa olsun “Sınır yok” der. Veterinerinizin ya da kılavuzunuzun verdiği "
-"sınırları ekleyin."
-
-msgid ""
-"These fish are kept today. Their monitoring cards say “No limit” whatever the value is. Add the "
-"limits your vet or guideline gives."
-msgstr ""
-"Bu balıklar bugün tutuluyor. İzleme kartları, değer ne olursa olsun “Sınır yok” yazar. "
-"Veterinerinizin ya da kılavuzunuzun verdiği sınırları ekleyin."
+"Bu balıklar bugün tutuluyor ve bu değerleri onlar için hiçbir sınır değerlendirmiyor: su böyle "
+"bir değer taşıdığı sürece Normal görünmez. Veterinerinizin ya da kılavuzunuzun verdiği sınırları "
+"ekleyin."
 
 #, python-format
 msgid ""
@@ -30073,8 +30322,8 @@ msgstr "Bu sahada bu kodlu bir sistem zaten var."
 msgid "This site does not owe this report: %(why)s."
 msgstr "Bu saha bu raporu vermekle yükümlü değil: %(why)s."
 
-msgid "This species already has limits for this parameter and water type."
-msgstr "Bu balık türünün bu parametre ve su tipi için zaten sınırları var."
+msgid "This species already has limits for this parameter, water type and life stage."
+msgstr "Bu türün bu parametre, su tipi ve yaşam evresi için zaten sınırları var."
 
 msgid "This system is booked on some of these days."
 msgstr "Bu sistem bu günlerin bazılarında ayrılmış."
@@ -30543,8 +30792,12 @@ msgstr "Konular"
 msgid "Total"
 msgstr "Toplam"
 
-msgid "Total alkalinity. A kit in dKH: multiply by 17.85."
-msgstr "Toplam alkalinite. dKH veren bir kit: 17,85 ile çarpın."
+msgid ""
+"Total alkalinity, in whole mg/L as CaCO₃. In mmol/L (of H⁺) or meq/L: multiply by 50. In dKH: "
+"multiply by 17.85."
+msgstr ""
+"Toplam alkalinite, CaCO₃ olarak tam mg/L. mmol/L (H⁺) veya meq/L ise 50 ile çarpın. dKH ise 17,85"
+" ile çarpın."
 
 msgid "Total ammonia nitrogen (mg/L TAN as N)"
 msgstr "Toplam amonyak azotu (N olarak mg/L TAN)"
@@ -30687,21 +30940,6 @@ msgstr "Tür"
 
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Ekranın köşegenini inç olarak yazın."
-
-msgid ""
-"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
-"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
-msgstr ""
-"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu su için varsayılmıyor "
-"(deniz ya da acı su veya tuz eklenmiş su); oksijenin diğer birimi onunla hesaplanır."
-
-#, python-format
-msgid ""
-"Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
-"added to %(units)s in this water; the oxygen’s other unit is worked out with it."
-msgstr ""
-"Ölçülen tuzluluğu girin: o anda burada geçerli bir tuzluluk yok ve bu suda %(units)s birimlerine "
-"tuz eklendiği için varsayılmıyor; oksijenin diğer birimi onunla hesaplanır."
 
 msgid "Type your new password twice."
 msgstr "Yeni parolanızı iki kez yazın."
@@ -30954,12 +31192,22 @@ msgstr "Üst sınır (g)"
 msgid "Up to date"
 msgstr "Güncel"
 
+msgid "Up to weight (g)"
+msgstr "Şu ağırlığa kadar (g)"
+
 msgid ""
 "Up to which day the program is catching up on sensor days that were not closed in time; removed "
 "when that is done."
 msgstr ""
 "Programın, zamanında kapatılmamış sensör günlerini hangi güne kadar telafi ettiği; iş bitince "
 "silinir."
+
+msgid ""
+"Up to, not including. Fish not weighed for longer than your “Weigh now” count as this weight or "
+"more."
+msgstr ""
+"Bu ağırlığa kadar, kendisi hariç. “Şimdi tart” sürenizden uzun süredir tartılmayan balıklar son "
+"tartılan ağırlıkta ya da daha ağır sayılır."
 
 msgid "Upcoming"
 msgstr "Yaklaşan"
@@ -31400,11 +31648,19 @@ msgstr "Su değeri"
 msgid "Water value age limits"
 msgstr "Su değerlerinin geçerlilik süreleri"
 
+#, python-format
+msgid "Water values no limit says anything of now: %(values)s."
+msgstr "Şu anda hiçbir sınırın bir şey söylemediği su değerleri: %(values)s."
+
 msgid "Water volume"
 msgstr "Su hacmi"
 
 msgid "Water volume (m³)"
 msgstr "Su hacmi (m³)"
+
+#, python-format
+msgid "Water: %(status)s"
+msgstr "Su: %(status)s"
 
 msgid "Way back"
 msgstr "Geri yolu"
@@ -32245,6 +32501,17 @@ msgstr ""
 "numarası."
 
 msgid ""
+"Where no CO₂ is measured, it is worked out from the pH, the alkalinity, the temperature and the "
+"salinity, as the calculator does, and judged by the fish’s CO₂ limit. Past the critical limit it "
+"is said as a warning, with a warning’s alarm. When ticked, it is critical, with a critical alarm,"
+" as a measured CO₂ and a worked-out NH₃ are. Not ticked until you tick it."
+msgstr ""
+"CO₂ ölçülmemişse hesap makinesinin yaptığı gibi pH, alkalinite, sıcaklık ve tuzluluktan "
+"hesaplanır ve balığın CO₂ sınırına göre değerlendirilir. Kritik sınırı aşarsa uyarı olarak, uyarı"
+" alarmıyla bildirilir. İşaretlenirse ölçülen CO₂ ve hesaplanan NH₃ gibi kritik olur, kritik alarm"
+" verir. Siz işaretleyene kadar işaretsizdir."
+
+msgid ""
 "Where no recent temperature is measured: for today’s ration, past days and the plans ahead. A day"
 " with a measured temperature keeps it."
 msgstr ""
@@ -32668,6 +32935,9 @@ msgstr "Kiminle ve nerede konuştunuz, ör. mezbahanın kalite sorumlusu."
 
 msgid "Whole batch"
 msgstr "Tüm parti"
+
+msgid "Whole numbers only."
+msgstr "Yalnızca tam sayı."
 
 msgid "Whole site"
 msgstr "Tüm saha"
@@ -35491,6 +35761,9 @@ msgstr "şu an güncel değer yok: girin"
 
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
+
+msgid "none now: the oxygen’s other unit is then not known"
+msgstr "şu an yok: oksijenin diğer birimi bu durumda bilinmez"
 
 #, python-format
 msgid "none planned: %(why)s"

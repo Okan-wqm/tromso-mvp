@@ -12,9 +12,10 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.dates import pass_of
 from core.sentences import age, joined, say, small
-from core.text import lower
+from core.text import first_named, lower
 
 from . import native, parameters
+from .evaluate import Status
 
 NOTES = {
     'co2.no_limit': _('CO₂: no limit given.'),
@@ -159,15 +160,22 @@ def judged_within(bounds, decimals, unit):
 WITHIN_SALINITY = _('at least: no salinity measured')
 
 
-def salinity_needed(salted=()):
-    """What the write door says where an oxygen needs a salinity and none is fresh or assumed (services._basis): never a
-    hint of fresh water's 0 (a typed value is stored as a measurement), naming the units of its water salt was added
-    to (review 3 of water-owner-keys, R3-8)."""
-    if salted:
-        return _('Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was added to '
-                 '%(units)s in this water; the oxygen’s other unit is worked out with it.') % {'units': ', '.join(salted)}
-    return _('Type the measured salinity: none is fresh here at that time and none is assumed for this water (sea or '
-             'brackish water, or salt added to it), and the oxygen’s other unit is worked out with it.')
+NAMED = 5          # the points a round names, and how many more there are
+
+
+def oxygen_without_salinity(samples):
+    """What is said of the samples just recorded whose oxygen has no salinity to be worked out in its other unit with (the sea, salt added:
+    the veterinarian's finding 16): kept as measured, what is then not known, and what to do. Never a hint of fresh water's 0, as a typed
+    value is stored as a measurement. '' where there is none."""
+    places = {}
+    for sample in samples:
+        kept = [code for code in parameters.SAME_QUANTITY if getattr(sample, code) is not None]
+        if len(kept) == 1 and sample.salinity_ppt is None and sample.oxygen_basis_salinity_ppt is None:
+            places.setdefault(parameters.SAME_QUANTITY[kept[0]], []).append(str(sample.point))
+    return ' '.join(str(_('%(value)s is not known at %(points)s: there is no salinity to work it out with. Enter a measured salinity: it is '
+                          'used from its own time on.')
+                        % {'value': parameters.get(code).short, 'points': first_named(points[:NAMED], len(points))})
+                    for code, points in places.items())
 
 
 # What a fresh-water unit's value worked out with the salinity its own conductivity proves says (read.CONDUCTIVITY_SAYS_SALT;
@@ -237,6 +245,114 @@ def limit_in_other_unit(code, why):
     coordinator 2026-11-29: never "no limit", which is silent): the reason after "cannot be evaluated:"."""
     return say(_('the fish’s limit is set in %(limit)s only, and this value cannot be put in it: %(why)s'),
                limit=parameters.get(code).label, why=why)
+
+
+# Why a value of a point is not judged (read.PointWater.not_judged).
+NO_LIMIT, OLD, UNWORKED = 'no_limit', 'old', 'unworked'
+
+
+def point_said(status, old, not_judged, borrowed=False):
+    """A point's status in words (read.PointWater.said): `old`: its critical or warning comes only from old values;
+    `not_judged`: how many of its values are not judged, said where the rest is OK; `borrowed`: eggs or alevins are judged by the limits of
+    the grown fish, which an OK says too."""
+    if old:
+        return _('%(status)s, no recent data') % {'status': Status(status).label}
+    if status == Status.PARTLY:
+        return ngettext('OK, %(count)d value not judged', 'OK, %(count)d values not judged', not_judged) % {
+            'count': not_judged}
+    if status == Status.OK and borrowed:
+        return _('OK, by the limits of grown fish')
+    return str(Status(status).label)
+
+
+def borrowed(readings, stages):
+    """What a page says of eggs or alevins that the species' own limits judge (read.PointWater.why_borrowed): the values and the stages
+    (evaluate.EGGS_ALEVINS) that have no limit of their own."""
+    from farm.models.water import FishStage         # (which reads this package's parameters)
+    return _('Eggs or alevins in the unit: %(values)s judged by the limits of grown fish. No limit is set for: %(stages)s. '
+             'They need limits of their own: ask your vet.') % {
+        'values': ', '.join(str(reading.parameter.label) for reading in readings),
+        'stages': ', '.join(str(FishStage(stage).label) for stage in stages)}
+
+
+def not_judged(reading, why, moment=None):
+    """One value that is not judged, with its reason (read.PointWater.why_not_judged); `moment`: what the water was read at."""
+    label = reading.parameter.label
+    if why == NO_LIMIT:
+        return str(_('%(label)s: no limit for these fish') % {'label': label})
+    if why == OLD:
+        return str(say(_('%(label)s: old, %(age)s'), label=label, age=age(reading.at, moment or timezone.now())))
+    said = _('%(label)s: cannot be worked out') % {'label': label}
+    return f'{said}. {reading.note}' if reading.note else str(said)
+
+
+def needs(labels):
+    """Why the CO₂ cannot be worked out: what was not measured (worked_co2.of)."""
+    return _('Needs the %(values)s.') % {'values': ', '.join(str(label) for label in labels)}
+
+
+def calculated_from(inputs):
+    """'pH 6.85, Alkalinity (mg/L) 100, Temp. (°C) 12.0, Salinity (‰) 0.0 (assumed)': what a CO₂ is worked out from
+    (calculation.ChartInput), an old value named as one."""
+    from .parameters import get
+    said = []
+    for item in inputs:
+        text = f'{get(item.field).short} {rounded(item.value, get(item.field).decimals)}'
+        said.append(_('%(value)s (assumed)') % {'value': text} if item.assumed
+                    else _('%(value)s (old)') % {'value': text} if item.old else text)
+    return ', '.join(str(each) for each in said)
+
+
+# Which limit a calculated CO₂ is past (read.crossed gives the bound's name).
+CALCULATED = {'critical_high': _('Calculated CO₂ %(value)s mg/L, above the critical limit %(bound)s.'),
+              'warning_high': _('Calculated CO₂ %(value)s mg/L, above the warning limit %(bound)s.'),
+              'warning_low': _('Calculated CO₂ %(value)s mg/L, below the warning limit %(bound)s.'),
+              'critical_low': _('Calculated CO₂ %(value)s mg/L, below the critical limit %(bound)s.')}
+
+
+def calculated_past(reading):
+    """'Calculated CO₂ 34.6 mg/L, above the critical limit 15.0.'"""
+    from .read import crossed, said_value
+    _source, name, bound = crossed(reading)
+    return str(CALCULATED[name] % {'value': said_value(reading), 'bound': rounded(bound, reading.parameter.decimals)})
+
+
+def co2_against(measured, since):
+    """'CO₂ was measured at 5.0 mg/L on 30.12.2026 10:12, but what was measured since does not fit that: pH 6.85 (02.01.2027 08:12).' of a
+    fresh measured CO₂ and the newer values (Readings) that a worse one is worked out from (worked_co2.of)."""
+    from farm.models.water_point import local_time
+
+    from .read import said_value
+
+    def when(reading):
+        return local_time(reading.at, reading.point).strftime('%d.%m.%Y %H:%M')
+    return str(_('CO₂ was measured at %(value)s mg/L on %(time)s, but what was measured since does not fit that: %(since)s.') % {
+        'value': said_value(measured), 'time': when(measured),
+        'since': ', '.join(f'{each.parameter.short} {said_value(each)} ({when(each)})' for each in since)})
+
+
+def calculated(reading):
+    """What a page says of a calculated CO₂ past a limit (read.PointWater.why_calculated): the figure, the limit, that nobody
+    measured it, or what was measured before the values it is worked out from (`Reading.against`), those values and what to do."""
+    return ' '.join(str(each) for each in (
+        calculated_past(reading),
+        *((reading.against, _('The calculated one is worked out from %(inputs)s. Measure the CO₂ again.') % {'inputs': reading.provenance})
+          if reading.against else
+          (_('No CO₂ is measured here: it is worked out from %(inputs)s. Measure it.') % {'inputs': reading.provenance},))))
+
+
+def not_judged_of(waters):
+    """'Water values no limit says anything of now: NO₂-N (mg/L), TGP (%).' of several points (read.PointWater), '' where none has any."""
+    found = list(dict.fromkeys(str(reading.parameter.short) for water in waters for reading, _why in water.not_judged))
+    return _('Water values no limit says anything of now: %(values)s.') % {'values': ', '.join(found)} if found else ''
+
+
+def borrowed_of(waters):
+    """'Eggs or alevins judged by the limits of grown fish: Temp. (°C). They need limits of their own: ask your vet.' of several points
+    (read.PointWater.borrowed), '' where none has any."""
+    found = list(dict.fromkeys(str(reading.parameter.short) for water in waters for reading in water.borrowed))
+    return _('Eggs or alevins judged by the limits of grown fish: %(values)s. They need limits of their own: ask your vet.') % {
+        'values': ', '.join(found)} if found else ''
 
 
 def unevaluated(reading):

@@ -889,16 +889,16 @@ msgstr[0] "%(count)d enhet med en advarsel"
 msgstr[1] "%(count)d enheter med en advarsel"
 
 #, python-format
-msgid "%(count)d unit with no limit"
-msgid_plural "%(count)d units with no limit"
-msgstr[0] "%(count)d enhet uten grense"
-msgstr[1] "%(count)d enheter uten grense"
-
-#, python-format
 msgid "%(count)d unit with no recent data"
 msgid_plural "%(count)d units with no recent data"
 msgstr[0] "%(count)d enhet uten nye data"
 msgstr[1] "%(count)d enheter uten nye data"
+
+#, python-format
+msgid "%(count)d unit with values not judged"
+msgid_plural "%(count)d units with values not judged"
+msgstr[0] "%(count)d enhet med verdier som ikke er vurdert"
+msgstr[1] "%(count)d enheter med verdier som ikke er vurdert"
 
 #, python-format
 msgid "%(count)d unit without a value"
@@ -1205,6 +1205,12 @@ msgid "%(count)s item was fed beyond what the store had: record the missing deli
 msgid_plural "%(count)s items were fed beyond what the store had: record the missing deliveries."
 msgstr[0] "%(count)s vare er gitt utover det lageret hadde: registrer leveringen som mangler."
 msgstr[1] "%(count)s varer er gitt utover det lageret hadde: registrer leveringene som mangler."
+
+#, python-format
+msgid "%(count)s kind of fish whose eggs or alevins are judged by the limits of grown fish"
+msgid_plural "%(count)s kinds of fish whose eggs or alevins are judged by the limits of grown fish"
+msgstr[0] "%(count)s fiskeart med rogn eller plommesekkyngel som vurderes etter grensene for større fisk"
+msgstr[1] "%(count)s fiskearter med rogn eller plommesekkyngel som vurderes etter grensene for større fisk"
 
 #, python-format
 msgid "%(count)s kind of fish with a value no limit judges"
@@ -2343,8 +2349,24 @@ msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; grenser: %(limits)s"
 
 #, python-format
+msgid "%(label)s %(value)s, warning above %(bound)s (%(age)s ago)."
+msgstr "%(label)s %(value)s, advarsel over %(bound)s (for %(age)s siden)."
+
+#, python-format
+msgid "%(label)s %(value)s, warning below %(bound)s (%(age)s ago)."
+msgstr "%(label)s %(value)s, advarsel under %(bound)s (for %(age)s siden)."
+
+#, python-format
 msgid "%(label)s + %(margin)s %% safety margin = %(used)s"
 msgstr "%(label)s + %(margin)s %% sikkerhetsmargin = %(used)s"
+
+#, python-format
+msgid ""
+"%(label)s at %(point)s: %(value)s is below %(limit)s, under which a value is asked about: check "
+"the value and its unit."
+msgstr ""
+"%(label)s ved %(point)s: %(value)s er under %(limit)s, og verdier under det spørres det om: "
+"kontroller verdien og enheten."
 
 #, python-format
 msgid "%(label)s cannot be evaluated"
@@ -2385,6 +2407,10 @@ msgid "%(label)s × %(factor)s = %(used)s"
 msgstr "%(label)s × %(factor)s = %(used)s"
 
 #, python-format
+msgid "%(label)s: cannot be worked out"
+msgstr "%(label)s: kan ikke regnes ut"
+
+#, python-format
 msgid "%(label)s: last %(time)s"
 msgstr "%(label)s: sist %(time)s"
 
@@ -2407,6 +2433,10 @@ msgstr "%(label)s: ingen ferske data, siste verdi %(age)s gammel"
 #, python-format
 msgid "%(label)s: none in the last year"
 msgstr "%(label)s: ingen det siste året"
+
+#, python-format
+msgid "%(label)s: old, %(age)s"
+msgstr "%(label)s: gammel, %(age)s"
 
 #, python-format
 msgid "%(label)s: the stored value %(value)s is not in the form it is saved in."
@@ -3842,6 +3872,14 @@ msgid "%(value)s %(unit)s"
 msgstr "%(value)s %(unit)s"
 
 #, python-format
+msgid "%(value)s (assumed)"
+msgstr "%(value)s (antatt)"
+
+#, python-format
+msgid "%(value)s (old)"
+msgstr "%(value)s (gammel)"
+
+#, python-format
 msgid "%(value)s assumed"
 msgstr "%(value)s antatt"
 
@@ -3858,6 +3896,14 @@ msgstr "%(value)s dager"
 #, python-format
 msgid "%(value)s g"
 msgstr "%(value)s g"
+
+#, python-format
+msgid ""
+"%(value)s is not known at %(points)s: there is no salinity to work it out with. Enter a measured "
+"salinity: it is used from its own time on."
+msgstr ""
+"%(value)s er ikke kjent ved %(points)s: det finnes ingen saltholdighet å regne den ut med. Legg "
+"inn en målt saltholdighet: den brukes fra den ble målt."
 
 #. Translators: an amount of feed in kilograms, e.g. 12.5 kg.
 #. Translators: a weight in kilograms, e.g. 1,798 kg.
@@ -4317,6 +4363,9 @@ msgid ""
 msgstr ""
 "En merd ville hatt mer laks eller regnbueørret per m³ enn loven tillater, på en dag i fortrolig "
 "arbeid som ikke er delt med deg. Kryss av i boksen under for å gå videre likevel."
+
+msgid "A calculated CO₂ past the critical limit is critical"
+msgstr "En beregnet CO₂ over den kritiske grensen er kritisk"
 
 msgid "A call of its own for lost sensor messages"
 msgstr "Eget varsel om tapte sensormeldinger"
@@ -6600,6 +6649,9 @@ msgstr "Alarmer i flommeldingen"
 msgid "Alerts"
 msgstr "Varsler"
 
+msgid "Alevins (yolk sac)"
+msgstr "Plommesekkyngel"
+
 msgid "Alive"
 msgstr "I live"
 
@@ -7653,6 +7705,9 @@ msgstr "Spør ved en endring på mer enn"
 msgid "Ask about a loss or a recount above (% of the fish)"
 msgstr "Spør om et tap eller en ny telling over (% av fisken)"
 
+msgid "Ask about a value below"
+msgstr "Spør ved en verdi under"
+
 msgid "Ask about a weighing of fewer fish than"
 msgstr "Spør om en veiing av færre fisk enn"
 
@@ -8460,6 +8515,14 @@ msgstr "CO₂ giftig"
 msgid "CO₂ toxic (> %(limit)s mg/L)"
 msgstr "CO₂ giftig (> %(limit)s mg/L)"
 
+#, python-format
+msgid ""
+"CO₂ was measured at %(value)s mg/L on %(time)s, but what was measured since does not fit that: "
+"%(since)s."
+msgstr ""
+"CO₂ ble målt til %(value)s mg/L %(time)s, men det som er målt siden, stemmer ikke med det: "
+"%(since)s."
+
 msgid "CO₂, HCO₃⁻ and CO₃²⁻ against pH"
 msgstr "CO₂, HCO₃⁻ og CO₃²⁻ mot pH"
 
@@ -8520,6 +8583,22 @@ msgstr "Beregn"
 
 msgid "Calculated"
 msgstr "Beregnet"
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, above the critical limit %(bound)s."
+msgstr "Beregnet CO₂ %(value)s mg/L, over den kritiske grensen %(bound)s."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, above the warning limit %(bound)s."
+msgstr "Beregnet CO₂ %(value)s mg/L, over varselgrensen %(bound)s."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, below the critical limit %(bound)s."
+msgstr "Beregnet CO₂ %(value)s mg/L, under den kritiske grensen %(bound)s."
+
+#, python-format
+msgid "Calculated CO₂ %(value)s mg/L, below the warning limit %(bound)s."
+msgstr "Beregnet CO₂ %(value)s mg/L, under varselgrensen %(bound)s."
 
 msgid "Calculated from the pH, the alkalinity, the temperature and the salinity."
 msgstr "Beregnet fra pH, alkalitet, temperatur og saltholdighet."
@@ -10721,6 +10800,32 @@ msgstr ""
 "Skal klekkerier og andre landlokaliteter, og rensefisken på en sjølokalitet, også rapportere tap "
 "og beholdning per dag?"
 
+msgid "Do not feed"
+msgstr "Ikke fôr"
+
+#, python-format
+msgid "Do not feed: %(label)s %(value)s, critical above %(bound)s (%(age)s ago)."
+msgstr "Ikke fôr: %(label)s %(value)s, kritisk over %(bound)s (for %(age)s siden)."
+
+#, python-format
+msgid "Do not feed: %(label)s %(value)s, critical below %(bound)s (%(age)s ago)."
+msgstr "Ikke fôr: %(label)s %(value)s, kritisk under %(bound)s (for %(age)s siden)."
+
+#, python-format
+msgid "Do not feed: %(why)s."
+msgstr "Ikke fôr: %(why)s."
+
+#, python-format
+msgid "Do not feed: the oxygen is not known. %(why)s. Measure it."
+msgstr "Ikke fôr: oksygenet er ikke kjent. %(why)s. Mål det."
+
+msgid ""
+"Do not feed: the water of this unit is critical or its oxygen is not known. Ask who may read its "
+"values."
+msgstr ""
+"Ikke fôr: vannet i denne enheten er kritisk, eller oksygenet er ikke kjent. Spør noen som kan "
+"lese verdiene."
+
 msgid "Do not see it"
 msgstr "Ser den ikke"
 
@@ -11261,6 +11366,34 @@ msgstr "Rogn- eller yngeldødelighet"
 
 msgid "Eggs"
 msgstr "Rogn"
+
+msgid ""
+"Eggs and alevins are kept today with no limit of their own for these values: the limits for every"
+" stage judge them, which are the grown fish’s. They need limits of their own, the temperature "
+"above all. Add the limits your vet or your egg supplier gives."
+msgstr ""
+"Det holdes rogn og plommesekkyngel i dag uten egen grense for disse verdiene: grensene for alle "
+"stadier vurderer dem, og de er satt for større fisk. De trenger egne grenser, først og fremst for"
+" temperaturen. Legg inn grensene veterinæren eller rognleverandøren oppgir."
+
+msgid "Eggs and alevins judged by the limits of grown fish"
+msgstr "Rogn og plommesekkyngel vurdert etter grensene for større fisk"
+
+#, python-format
+msgid ""
+"Eggs or alevins in the unit: %(values)s judged by the limits of grown fish. No limit is set for: "
+"%(stages)s. They need limits of their own: ask your vet."
+msgstr ""
+"Rogn eller plommesekkyngel i enheten: %(values)s er vurdert etter grensene for større fisk. Ingen"
+" grense er satt for: %(stages)s. De trenger egne grenser: spør veterinæren."
+
+#, python-format
+msgid ""
+"Eggs or alevins judged by the limits of grown fish: %(values)s. They need limits of their own: "
+"ask your vet."
+msgstr ""
+"Rogn eller plommesekkyngel vurdert etter grensene for større fisk: %(values)s. De trenger egne "
+"grenser: spør veterinæren."
 
 msgid "Electric"
 msgstr "Elektrisk"
@@ -12209,6 +12342,9 @@ msgstr "Fôret"
 #, python-format
 msgid "Fed %(kg)s kg of %(feed)s"
 msgstr "Foret %(kg)s kg %(feed)s"
+
+msgid "Fed although the water said do not feed"
+msgstr "Fôret selv om vannet tilsa at det ikke skulle fôres"
 
 msgid "Fed beyond the book"
 msgstr "Fôret ut over registeret"
@@ -13498,6 +13634,9 @@ msgstr ""
 "Fra i dag til dagen hver enhet når målet eller planen stopper; uten mål: alle dagene som er "
 "planlagt (tabellen viser hver enhet)."
 
+msgid "From weight (g)"
+msgstr "Fra vekt (g)"
+
 msgid ""
 "From which share of the fish in a unit their deaths are raised and from which they are critical, "
 "by the kind and the size of the fish."
@@ -13517,6 +13656,13 @@ msgstr "Frosset"
 
 msgid "Fry"
 msgstr "Yngel"
+
+msgid ""
+"Fry and older: the average weight from which it counts. Where two stages meet is yours to say, "
+"e.g. fry up to 5 g, parr from 5 to 50 g, smolt and post-smolt from 50 g to 1 kg."
+msgstr ""
+"Yngel og eldre: snittvekten den gjelder fra. Hvor to stadier møtes bestemmer dere, f.eks. yngel "
+"opp til 5 g, parr fra 5 til 50 g, smolt og postsmolt fra 50 g til 1 kg."
 
 msgid "Fry feed"
 msgstr "Yngelfôr"
@@ -13716,6 +13862,9 @@ msgstr "Oppgi verdiens sti: apparatets meldingsformat er ett objekt."
 
 msgid "Give the volume to follow the amounts."
 msgstr "Oppgi volumet for å følge mengdene."
+
+msgid "Give the weight from, the weight to, or both: the fish of this stage are known by their weight."
+msgstr "Oppgi vekten fra, vekten til, eller begge: fisken i dette stadiet kjennes på vekten."
 
 msgid "Give the withdrawal in degree-days, in days or both, as the SPC states it (0 when it has none)."
 msgstr ""
@@ -14452,11 +14601,11 @@ msgstr ""
 "den, settes her:"
 
 msgid ""
-"How long a water value counts as current, how often it is sampled and how big a change is asked "
-"about, per parameter."
+"How long a water value counts as current, how often it is sampled, and how big a change and how "
+"low a value is asked about, per parameter."
 msgstr ""
-"Hvor lenge en vannverdi regnes som fersk, hvor ofte den prøvetas, og hvor stor endring det "
-"spørres om, per parameter."
+"Hvor lenge en vannverdi regnes som fersk, hvor ofte den prøvetas, og hvor stor endring og hvor "
+"lav verdi det spørres om, per parameter."
 
 msgid "How long after a failed attempt the notification is tried again. 1 to 3600."
 msgstr "Hvor lenge etter et mislykket forsøk varselet prøves igjen. 1 til 3600."
@@ -14986,6 +15135,15 @@ msgid "In the list already, left as they are: %(days)s."
 msgstr "Er alt i listen og blir stående som de er: %(days)s."
 
 msgid ""
+"In the parameter’s own unit. A value typed below this is asked about, never refused, unless the "
+"last one at the point was below it too: it may be right in another unit (2 mmol/L of alkalinity "
+"is 100 mg/L as CaCO₃). Empty: never asked."
+msgstr ""
+"I parameterens egen enhet. Det spørres om en innskrevet verdi under dette, den avvises aldri, med"
+" mindre den forrige ved punktet også var under: den kan være riktig i en annen enhet (2 mmol/L "
+"alkalitet er 100 mg/L som CaCO₃). Tomt: det spørres aldri."
+
+msgid ""
 "In the parameter’s own unit. A value typed further than this from the last one taken at the point"
 " in the 30 days before it is asked about, never refused (8.0 typed as 28.0). Empty: never asked. "
 "The program starts wide: set your own, with your fish-health service."
@@ -15201,6 +15359,10 @@ msgid ""
 msgstr ""
 "Godtas et oppdrettsanlegg som den som melder planlagt slakting, og regnes kiloene i rund eller "
 "sløyd vekt? Betyr ukedagen slaktedagen?"
+
+#, python-format
+msgid "Is it %(value)s mg/L as CaCO₃, or %(value)s mmol/L (meq/L), which is %(converted)s mg/L?"
+msgstr "Er det %(value)s mg/L som CaCO₃, eller %(value)s mmol/L (mekv/L), som er %(converted)s mg/L?"
 
 msgid "Is the diagnosis suspected or confirmed?"
 msgstr "Er diagnosen mistenkt eller bekreftet?"
@@ -16178,6 +16340,15 @@ msgstr "La alle stå uten kryss når den gjelder hele lokaliteten."
 msgid "Leave channel"
 msgstr "Forlat kanalen"
 
+msgid ""
+"Leave it at every stage for the species’ own limit. A limit for a stage wins over it for the fish"
+" of that stage: eggs and alevins by what the batch was stocked as, until its first feeding; fry "
+"and older by their weight. Where a unit holds several, the strictest limit counts."
+msgstr ""
+"La det stå på alle stadier for artens egen grense. En grense for et stadium går foran den for "
+"fisken i det stadiet: rogn og plommesekkyngel etter hva partiet ble satt ut som, til første "
+"fôring; yngel og eldre etter vekten. Har en enhet flere, gjelder den strengeste grensen."
+
 msgid "Leave it empty for a day that is a holiday on every site."
 msgstr "La den stå tom for en dag som er fridag på alle lokaliteter."
 
@@ -16308,6 +16479,9 @@ msgstr "Grenser og utvalg"
 
 msgid "Limits gone past"
 msgstr "Grenser som er overskredet"
+
+msgid "Limits of grown fish"
+msgstr "Grenser for større fisk"
 
 msgid "Limits of the fish in the unit"
 msgstr "Grenser for fisken i enheten"
@@ -17560,6 +17734,10 @@ msgstr "Må godkjennes"
 msgid "Needs attention"
 msgstr "Trenger oppfølging"
 
+#, python-format
+msgid "Needs the %(values)s."
+msgstr "Trenger %(values)s."
+
 msgid "Needs the calcium and a salinity of 5 to 44 ‰, the range of Mucci (1983)."
 msgstr "Trenger kalsium og en salinitet på 5 til 44 ‰, området til Mucci (1983)."
 
@@ -17682,6 +17860,15 @@ msgstr "Nitrat (mg/L NO₃ som N)"
 msgid "Nitrite (mg/L NO₂ as N)"
 msgstr "Nitritt (mg/L NO₂ som N)"
 
+msgid ""
+"Nitrite has no start here: what it does depends on the chloride of the water. Gutiérrez et al. "
+"(2019) kept salmon parr safe with at least 104 times as much chloride as nitrite-N. Ask your vet "
+"for the figure for your water."
+msgstr ""
+"Nitritt har ingen startverdi her: virkningen avhenger av kloridet i vannet. Gutiérrez mfl. (2019)"
+" holdt lakseparr trygg med minst 104 ganger så mye klorid som nitritt-N. Spør veterinæren om "
+"tallet for vannet ditt."
+
 msgid "Nitrogen"
 msgstr "Nitrogen"
 
@@ -17699,6 +17886,10 @@ msgstr "Ingen %(plural)s samsvarer med «%(query)s»"
 #, python-format
 msgid "No %(plural)s yet"
 msgstr "Ingen %(plural)s ennå"
+
+#, python-format
+msgid "No CO₂ is measured here: it is worked out from %(inputs)s. Measure it."
+msgstr "Ingen CO₂ er målt her: den er regnet ut fra %(inputs)s. Mål den."
 
 msgid "No PDF: the document is known by its reference only."
 msgstr "Ingen PDF: dokumentet er bare kjent ved referansen."
@@ -18133,6 +18324,14 @@ msgstr "Ingen grense er registrert: ingen lusetelling vurderes før en er det."
 
 msgid "No limit set"
 msgstr "Ingen grense satt"
+
+#, python-format
+msgid ""
+"No limit was removed. The limit is for %(stages)s, the fish are not of that stage any more, and "
+"no limit is set for the stage they are in."
+msgstr ""
+"Ingen grense ble fjernet. Grensen gjelder %(stages)s, fisken er ikke på det stadiet lenger, og "
+"det er ikke satt noen grense for stadiet den er på."
 
 msgid "No lines yet. Use “Add line” to add one."
 msgstr "Ingen linjer ennå. Bruk «Legg til linje» for å legge til en."
@@ -18801,6 +19000,9 @@ msgstr "Ikke et lakselusmiddel"
 msgid "Not acknowledged yet"
 msgstr "Ikke bekreftet ennå"
 
+msgid "Not all judged"
+msgstr "Ikke alt vurdert"
+
 msgid "Not allocated"
 msgstr "Ikke fordelt"
 
@@ -18948,6 +19150,9 @@ msgstr "Ikke invitert: ingen e-postadresse. Legg til en, og send deretter invita
 
 msgid "Not invited: the account is inactive."
 msgstr "Ikke invitert: kontoen er inaktiv."
+
+msgid "Not judged:"
+msgstr "Ikke vurdert:"
 
 #, python-format
 msgid "Not judged: %(units)s."
@@ -19482,6 +19687,18 @@ msgstr "Nylon"
 msgid "OK"
 msgstr "OK"
 
+#, python-format
+msgid "OK, %(count)d value not judged"
+msgid_plural "OK, %(count)d values not judged"
+msgstr[0] "OK, %(count)d verdi ikke vurdert"
+msgstr[1] "OK, %(count)d verdier ikke vurdert"
+
+msgid "OK, by the limits of grown fish"
+msgstr "OK, etter grensene for større fisk"
+
+msgid "OK, not all judged"
+msgstr "OK, ikke alt vurdert"
+
 msgid "OPC UA"
 msgstr "OPC UA"
 
@@ -19685,6 +19902,9 @@ msgstr ""
 
 msgid "On-call phone"
 msgstr "Vakttelefon"
+
+msgid "On-growing"
+msgstr "Matfisk"
 
 msgid ""
 "Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
@@ -20011,6 +20231,9 @@ msgid ""
 msgstr ""
 "Bare for fisk som destrueres eller sendes til ensilasje: fra januar 2027 rapporteres de som tap, "
 "med denne årsaken."
+
+msgid "Only for fry and older: eggs, alevins and every fish of the species have no weight here."
+msgstr "Bare for yngel og eldre: rogn, plommesekkyngel og all fisk av arten har ingen vekt her."
 
 msgid "Only one contact can be the primary contact."
 msgstr "Bare én kontaktperson kan være hovedkontakt."
@@ -20719,6 +20942,9 @@ msgstr "Overordnet system"
 msgid "Parent systems over time"
 msgstr "Overordnede systemer over tid"
 
+msgid "Parr"
+msgstr "Parr"
+
 msgid "Part"
 msgstr "Del"
 
@@ -21407,6 +21633,15 @@ msgstr "Protokoll"
 msgid "Published in"
 msgstr "Publisert i"
 
+msgid ""
+"Published values to start from. Each opens a new limit with the values and their source filled "
+"in: look at them with your vet, change what does not fit your fish, and save. Nothing is set "
+"until you save."
+msgstr ""
+"Publiserte verdier å starte fra. Hver åpner en ny grense med verdiene og kilden fylt inn: gå "
+"gjennom dem med veterinæren, endre det som ikke passer for fisken, og lagre. Ingenting er satt "
+"før du lagrer."
+
 msgid "Pumping"
 msgstr "Pumping"
 
@@ -21821,6 +22056,9 @@ msgstr "Registrer at Mattilsynet er varslet"
 
 msgid "Record that it was filed"
 msgstr "Registrer at den ble sendt inn"
+
+msgid "Record the feeding anyway"
+msgstr "Registrer fôringen likevel"
 
 msgid "Record the notice"
 msgstr "Registrer varselet"
@@ -23829,6 +24067,9 @@ msgstr "Små fisk"
 msgid "Smolt"
 msgstr "Smolt"
 
+msgid "Smolt and post-smolt"
+msgstr "Smolt og postsmolt"
+
 #. Translators: a text the product writes into a row of the farm (config/seeded.py): keep its numbers
 #. and sources.
 msgid "Smolt report: a unit emptied in the month, and two species in one tank (R07)"
@@ -24165,6 +24406,9 @@ msgstr "Begynn gjenfangst med en gang (§ 39)."
 
 msgid "Start despite these warnings"
 msgstr "Start til tross for disse advarslene"
+
+msgid "Start from a published value"
+msgstr "Start fra en publisert verdi"
 
 msgid "Start from a ready role"
 msgstr "Start fra en ferdig rolle"
@@ -25398,6 +25642,10 @@ msgid "The browser did not show that this form came from this site: its cookies 
 msgstr ""
 "Nettleseren viste ikke at dette skjemaet kom fra dette nettstedet: informasjonskapslene kan være "
 "slått av."
+
+#, python-format
+msgid "The calculated one is worked out from %(inputs)s. Measure the CO₂ again."
+msgstr "Den beregnede er regnet ut fra %(inputs)s. Mål CO₂ på nytt."
 
 msgid "The calculator's values"
 msgstr "Kalkulatorens verdier"
@@ -27319,6 +27567,10 @@ msgstr "Utløpene på %(owner)s tar %(total)s %% av utstrømmen: mer enn 100 %%.
 msgid "The outlets of %(owner)s would take %(total)s %% of its outflow: at most 100."
 msgstr "Utløpene på %(owner)s ville tatt %(total)s %% av utstrømmen: høyst 100."
 
+#, python-format
+msgid "The oxygen is not known. %(why)s. Measure it before feeding."
+msgstr "Oksygenet er ikke kjent. %(why)s. Mål det før fôring."
+
 msgid ""
 "The pH a simulator step may have, as the water limits say it: inside the warning bounds ok, "
 "outside them a warning, outside the critical bounds critical. Default 6.5 to 8.5 critical and 7.0"
@@ -28969,22 +29221,23 @@ msgid "The water cannot stand higher than the depth."
 msgstr "Vannet kan ikke stå høyere enn dybden."
 
 msgid ""
-"The water each species can be kept in: from which value each parameter is a warning and from "
-"which it is critical."
+"The water each species can be kept in, or one life stage of it: from which value each parameter "
+"is a warning and from which it is critical."
 msgstr ""
-"Vannet hver art kan holdes i: fra hvilken verdi hver parameter er en advarsel, og fra hvilken den"
-" er kritisk."
+"Vannet hver art kan holdes i, eller ett livsstadium av den: fra hvilken verdi hver parameter er "
+"en advarsel og fra hvilken den er kritisk."
 
 msgid ""
 "The water each species is kept in. A value outside the warning bounds is a warning, outside the "
 "critical bounds critical; a value on a bound is in the inner band. A row for a unit’s water type "
-"wins over the row for any water. Nothing is filled in for you: enter the values your vet or "
-"guideline gives, and say where they come from."
+"wins over the row for any water, a row for a life stage over the row for every stage. Nothing is "
+"set for you: enter the values your vet or guideline gives, and say where they come from."
 msgstr ""
-"Vannet hver art holdes i. En verdi utenfor varselgrensene er en advarsel, utenfor de kritiske "
+"Vannet hver art holdes i. En verdi utenfor advarselsgrensene er en advarsel, utenfor de kritiske "
 "grensene kritisk; en verdi på en grense er i det indre båndet. En rad for enhetens vanntype går "
-"foran raden for alt vann. Ingenting fylles inn for deg: legg inn verdiene veterinæren eller "
-"veilederen din gir, og oppgi hvor de kommer fra."
+"foran raden for alt vann, en rad for et livsstadium foran raden for alle stadier. Ingenting er "
+"satt for dere: legg inn verdiene veterinæren eller retningslinjen oppgir, og skriv hvor de kommer"
+" fra."
 
 msgid "The water is at its target."
 msgstr "Vannet er ved målet sitt."
@@ -29437,18 +29690,11 @@ msgid "These fish already have a limit from this weight."
 msgstr "Denne fisken har allerede en grense fra denne vekten."
 
 msgid ""
-"These fish are kept today, and no limit judges these values for them: their monitoring cards say "
-"“No limit” whatever the value is. Add the limits your vet or guideline gives."
+"These fish are kept today, and no limit judges these values for them: their water does not read "
+"OK while it has such a value. Add the limits your vet or guideline gives."
 msgstr ""
-"Denne fisken holdes i dag, og ingen grense vurderer disse verdiene for den: overvåkingskortene "
-"sier «Ingen grense» uansett verdi. Legg inn grensene veterinæren eller veilederen din gir."
-
-msgid ""
-"These fish are kept today. Their monitoring cards say “No limit” whatever the value is. Add the "
-"limits your vet or guideline gives."
-msgstr ""
-"Denne fisken holdes i dag. Overvåkingskortene sier «Ingen grense» uansett verdi. Legg til "
-"grensene veterinæren eller retningslinjen din oppgir."
+"Denne fisken holdes i dag, og ingen grense vurderer disse verdiene for den: vannet vises ikke som"
+" OK så lenge det har en slik verdi. Legg inn grensene veterinæren eller veilederen din gir."
 
 #, python-format
 msgid ""
@@ -29991,8 +30237,8 @@ msgstr "Denne lokaliteten har allerede et system med denne koden."
 msgid "This site does not owe this report: %(why)s."
 msgstr "Denne lokaliteten skal ikke levere denne rapporten: %(why)s."
 
-msgid "This species already has limits for this parameter and water type."
-msgstr "Denne arten har allerede grenser for denne parameteren og vanntypen."
+msgid "This species already has limits for this parameter, water type and life stage."
+msgstr "Denne arten har allerede grenser for denne parameteren, vanntypen og livsstadiet."
 
 msgid "This system is booked on some of these days."
 msgstr "Dette systemet er booket noen av disse dagene."
@@ -30466,8 +30712,12 @@ msgstr "Emner"
 msgid "Total"
 msgstr "Totalt"
 
-msgid "Total alkalinity. A kit in dKH: multiply by 17.85."
-msgstr "Total alkalitet. Et sett i dKH: gang med 17,85."
+msgid ""
+"Total alkalinity, in whole mg/L as CaCO₃. In mmol/L (of H⁺) or meq/L: multiply by 50. In dKH: "
+"multiply by 17.85."
+msgstr ""
+"Total alkalitet, i hele mg/L som CaCO₃. I mmol/L (av H⁺) eller mekv/L: gang med 50. I dKH: gang "
+"med 17,85."
 
 msgid "Total ammonia nitrogen (mg/L TAN as N)"
 msgstr "Total ammoniakknitrogen (mg/L TAN som N)"
@@ -30610,22 +30860,6 @@ msgstr "Type"
 
 msgid "Type the diagonal of the screen, in inches."
 msgstr "Skriv inn skjermens diagonal i tommer."
-
-msgid ""
-"Type the measured salinity: none is fresh here at that time and none is assumed for this water "
-"(sea or brackish water, or salt added to it), and the oxygen’s other unit is worked out with it."
-msgstr ""
-"Skriv inn den målte saliniteten: ingen er gyldig her på det tidspunktet, og ingen antas for dette"
-" vannet (sjøvann eller brakkvann, eller tilsatt salt), og oksygenets andre enhet regnes ut med "
-"den."
-
-#, python-format
-msgid ""
-"Type the measured salinity: none is fresh here at that time, and none is assumed, as salt was "
-"added to %(units)s in this water; the oxygen’s other unit is worked out with it."
-msgstr ""
-"Skriv inn den målte saliniteten: ingen er gyldig her på det tidspunktet, og ingen antas, fordi "
-"det ble tilsatt salt i %(units)s i dette vannet; oksygenets andre enhet regnes ut med den."
 
 msgid "Type your new password twice."
 msgstr "Skriv inn det nye passordet to ganger."
@@ -30876,12 +31110,22 @@ msgstr "Opp til (g)"
 msgid "Up to date"
 msgstr "À jour"
 
+msgid "Up to weight (g)"
+msgstr "Opp til vekt (g)"
+
 msgid ""
 "Up to which day the program is catching up on sensor days that were not closed in time; removed "
 "when that is done."
 msgstr ""
 "Til og med hvilken dag programmet tar igjen sondedager som ikke ble lukket i tide; fjernes når "
 "det er gjort."
+
+msgid ""
+"Up to, not including. Fish not weighed for longer than your “Weigh now” count as this weight or "
+"more."
+msgstr ""
+"Opp til, ikke medregnet. Fisk som ikke er veid på lenger enn «Vei nå» hos dere, regnes som sist "
+"veide vekt eller mer."
 
 msgid "Upcoming"
 msgstr "Kommende"
@@ -31322,11 +31566,19 @@ msgstr "Vannverdi"
 msgid "Water value age limits"
 msgstr "Aldersgrenser for vannverdier"
 
+#, python-format
+msgid "Water values no limit says anything of now: %(values)s."
+msgstr "Vannverdier som ingen grense sier noe om nå: %(values)s."
+
 msgid "Water volume"
 msgstr "Vannvolum"
 
 msgid "Water volume (m³)"
 msgstr "Vannvolum (m³)"
+
+#, python-format
+msgid "Water: %(status)s"
+msgstr "Vann: %(status)s"
 
 msgid "Way back"
 msgstr "Veien tilbake"
@@ -32162,6 +32414,17 @@ msgstr ""
 "lokalitetsnummer hvis det finnes."
 
 msgid ""
+"Where no CO₂ is measured, it is worked out from the pH, the alkalinity, the temperature and the "
+"salinity, as the calculator does, and judged by the fish’s CO₂ limit. Past the critical limit it "
+"is said as a warning, with a warning’s alarm. When ticked, it is critical, with a critical alarm,"
+" as a measured CO₂ and a worked-out NH₃ are. Not ticked until you tick it."
+msgstr ""
+"Der ingen CO₂ er målt, regnes den ut fra pH, alkalitet, temperatur og saltholdighet, slik "
+"kalkulatoren gjør, og vurderes mot fiskens CO₂-grense. Over den kritiske grensen vises den som et"
+" varsel, med alarm som et varsel. Når det er krysset av, er den kritisk, med kritisk alarm, slik "
+"en målt CO₂ og en utregnet NH₃ er. Ikke krysset av før du gjør det."
+
+msgid ""
 "Where no recent temperature is measured: for today’s ration, past days and the plans ahead. A day"
 " with a measured temperature keeps it."
 msgstr ""
@@ -32588,6 +32851,9 @@ msgstr "Hvem du snakket med og hvor, f.eks. kvalitetslederen på slakteriet."
 
 msgid "Whole batch"
 msgstr "Hele fiskegruppen"
+
+msgid "Whole numbers only."
+msgstr "Bare hele tall."
 
 msgid "Whole site"
 msgstr "Hele lokaliteten"
@@ -35405,6 +35671,9 @@ msgstr "ingen fersk nå: skriv den inn"
 
 msgid "none measured, taken as 0 (the safe side)"
 msgstr "ingenting målt, satt til 0 (den sikre siden)"
+
+msgid "none now: the oxygen’s other unit is then not known"
+msgstr "ingen nå: oksygenets andre enhet er da ikke kjent"
 
 #, python-format
 msgid "none planned: %(why)s"

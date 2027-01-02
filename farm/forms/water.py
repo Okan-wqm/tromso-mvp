@@ -31,7 +31,7 @@ from ..models import (Equipment, SamplingPoint, Site, Species, System, Tank, Wat
 from .freshness import AsksLongerFresh
 from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
 from ..models.species import in_reading_order
-from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
+from ..models.water import BOUNDS, FishStage, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
 from ..templatetags.water import limit_text, source
 from ..water import (again, calculation, chemistry, deffeyes, dosing, effect as water_effect, messages, parameters, read,
@@ -115,14 +115,17 @@ def value_field(parameter, help_text=''):
     chosen beside it, `phosphate_field`)."""
     if parameter.code == parameters.PHOSPHATE:
         return phosphate_field(help_text)
-    return number_field(parameter.label, parameter.low, parameter.high, parameter.decimals, help_text=help_text)
+    return number_field(parameter.label, parameter.low, parameter.high, parameter.decimals, help_text=help_text,
+                        too_precise=services.decimals_said(parameter))
 
 
-def number_field(label, low, high, decimals, help_text='', required=False):
-    """A decimal field typed as the language writes it, inside its range and at its precision."""
+def number_field(label, low, high, decimals, help_text='', required=False, too_precise=None):
+    """A decimal field typed as the language writes it, inside its range and at its precision (`too_precise`: what it says of a value with
+    more decimals, else the form's own words)."""
     return forms.DecimalField(
         label=label, required=required, min_value=Decimal(str(low)), max_value=Decimal(str(high)),
-        decimal_places=decimals, localize=True, widget=forms.TextInput(attrs=DECIMAL), help_text=help_text)
+        decimal_places=decimals, localize=True, widget=forms.TextInput(attrs=DECIMAL), help_text=help_text,
+        error_messages={'max_decimal_places': too_precise} if too_precise else None)
 
 
 def point_label(point):
@@ -242,7 +245,8 @@ class OxygenInputs:
             elif code == parameters.SALINITY and assumed is not None:
                 now = _('fresh water, 0')
             else:
-                now = _('none fresh now: enter it')
+                now = (_('none fresh now: enter it') if code == parameters.TEMPERATURE
+                       else _('none now: the oxygen’s other unit is then not known'))
             said = _('Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time '
                      '(%(now)s).') % {'point': point, 'now': now}
             self.fields[code].offered = now                  # a round says it in the cell (farm/water_round.html)
@@ -514,6 +518,10 @@ class DayAgainForm(VoidForm):
 # ---- limits ---------------------------------------------------------------------------------------------
 WATER_LIMIT_TABS = [
     ('limit', _('Limit'), ['species', 'parameter', 'water_type',
+                           Fieldset(_('Life stage'), ['stage', 'min_weight_g', 'max_weight_g'],
+                                    _('Leave it at every stage for the species’ own limit. A limit for a stage wins over it for the fish of '
+                                      'that stage: eggs and alevins by what the batch was stocked as, until its first feeding; fry and '
+                                      'older by their weight. Where a unit holds several, the strictest limit counts.')),
                            Fieldset(_('Bounds'), list(BOUNDS),
                                     _('Inside the warning bounds a value is ok; outside them, a warning; outside the '
                                       'critical bounds, critical. A value on a bound is in the inner band. Leave '
@@ -522,7 +530,7 @@ WATER_LIMIT_TABS = [
 ]
 
 
-EFFECT_OF = ('species', 'parameter', 'water_type', *BOUNDS)     # what decides what a limit changes
+EFFECT_OF = ('species', 'parameter', 'water_type', 'stage', 'min_weight_g', 'max_weight_g', *BOUNDS)     # what decides what a limit changes
 
 
 class ShownInput(forms.HiddenInput):
@@ -542,19 +550,22 @@ class WaterLimitForm(TabbedForm):
     again = ('species', 'water_type')
 
     tabs = WATER_LIMIT_TABS
-    refresh_on = ('parameter', 'species', 'water_type', *BOUNDS)        # what it would change now follows them (`_say_effect`)
+    refresh_on = EFFECT_OF                                              # what it would change now follows them (`_say_effect`)
 
     class Meta:
         model = WaterLimit
         fields = tab_fields(WATER_LIMIT_TABS)
-        localized_fields = BOUNDS
+        localized_fields = ['min_weight_g', 'max_weight_g', *BOUNDS]
         help_texts = {
+            'min_weight_g': _('Fry and older: the average weight from which it counts. Where two stages meet is yours to say, e.g. fry up '
+                              'to 5 g, parr from 5 to 50 g, smolt and post-smolt from 50 g to 1 kg.'),
+            'max_weight_g': _('Up to, not including. Fish not weighed for longer than your “Weigh now” count as this weight or more.'),
             'water_type': _('The water of the units it applies to. A row for a unit’s water type wins over the row '
                             'for any water.'),
             'reference': _('Where the values come from, e.g. “the vet, November 2026” or a guideline.'),
         }
         widgets = {
-            **{bound: forms.TextInput(attrs=DECIMAL) for bound in BOUNDS},
+            **{name: forms.TextInput(attrs=DECIMAL) for name in ('min_weight_g', 'max_weight_g', *BOUNDS)},
             'reference': forms.TextInput(attrs={'placeholder': _('e.g. the vet, November 2026')}),
         }
 
@@ -565,6 +576,7 @@ class WaterLimitForm(TabbedForm):
         self.fields['species'].queryset = in_reading_order(Species.objects)
         self.fields['species'].empty_label = _('Select a species')
         self.fields['parameter'].choices = [('', _('Select a parameter'))] + list(parameters.LIMIT_CHOICES)
+        self.fields['stage'].choices = [('', _('Every stage'))] + list(FishStage.choices)
         code = self.current('parameter')
         if code in parameters.BY_CODE:
             measure = parameters.get(code)
@@ -595,8 +607,9 @@ class WaterLimitForm(TabbedForm):
         """A limit as the hidden field names the one whose effect was shown: its fish and its bounds, never the counts, which move with
         every value a sensor sends."""
         return salted_hmac('farm.water_limit.effect', repr([
-            values['species'].pk, values['parameter'], values['water_type'],
-            *(None if values[bound] is None else values[bound].normalize() for bound in BOUNDS)]), algorithm='sha256').hexdigest()[:20]
+            values['species'].pk, values['parameter'], values['water_type'], values['stage'],
+            *(None if values[name] is None else values[name].normalize() for name in ('min_weight_g', 'max_weight_g', *BOUNDS))]),
+            algorithm='sha256').hexdigest()[:20]
 
     def _effect(self, values):
         """What the limit would change now (farm/water/effect.py), marked as shown; None for a limit that is not whole or not
@@ -1012,7 +1025,7 @@ class CalculatorForm(forms.Form):
         return data
 
 
-FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change'])]
+FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours', 'sample_days', 'ask_change', 'ask_below'])]
 
 
 class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
@@ -1036,12 +1049,15 @@ class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
                       'ask_change': _('In the parameter’s own unit. A value typed further than this from the last one taken at '
                                       'the point in the 30 days before it is asked about, never refused (8.0 typed as 28.0). '
                                       'Empty: never asked. The program starts wide: set your own, with your fish-health '
-                                      'service.')}
+                                      'service.'),
+                      'ask_below': _('In the parameter’s own unit. A value typed below this is asked about, never refused, unless the '
+                                     'last one at the point was below it too: it may be right in another unit (2 mmol/L of alkalinity '
+                                     'is 100 mg/L as CaCO₃). Empty: never asked.')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not parameters.get(self.instance.parameter).measured:        # worked out: nobody samples it or types it
-            del self.fields['sample_days'], self.fields['ask_change']
+            del self.fields['sample_days'], self.fields['ask_change'], self.fields['ask_below']
 
     def clean(self):
         cleaned = super().clean()

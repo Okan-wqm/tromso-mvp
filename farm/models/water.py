@@ -2,23 +2,27 @@
 species (Setup › Reference data › Water limits). Which parameters there are, with their units and
 plausible ranges, is farm/water/parameters.py; how a value is judged is farm/water/evaluate.py, on read;
 where a sample was taken is its sampling point (farm/models/water_point.py)."""
+from decimal import Decimal
 from functools import reduce
 from operator import or_
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Round
+from django.utils.formats import number_format
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.dates import day_name, moment_name
 from core.models import ActiveManager, AuditedModel, SealedManager
 
 from ..water import parameters
-from ..water.evaluate import ANY_WATER
+from ..water.evaluate import ALEVINS, ANY_WATER, EGGS, EGGS_ALEVINS
 from ..water.freshness import FRESH_HOURS_BOUNDS, SAMPLE_DAYS_BOUNDS
 from ..water.parameters import COLUMNS, LIMIT_CHOICES, LIMITED, MEASURED
+from .feed import MAX_WEIGHT_G, WEIGHT_BAND_MESSAGE
 from .species import Species
 from .tank import WaterType
 from .water_point import SamplingPoint, live_owner, local_time
@@ -276,6 +280,22 @@ WATER_CHOICES = [(ANY_WATER, _('Any water')), *WaterType.choices]
 ORDER_MESSAGE = _('The bounds go up: critical below ≤ warning below ≤ warning above ≤ critical above.')
 
 
+class FishStage(models.TextChoices):
+    """The life stage a limit row is for; '' (every fish of the species) is the species' own row. Eggs and alevins are known by what the
+    batch was stocked as and its first feeding, the others by the weights of the row itself, which the farm sets (farm/water/stages.py)."""
+    EGGS = EGGS, _('Eggs')
+    ALEVINS = ALEVINS, _('Alevins (yolk sac)')
+    FRY = 'fry', _('Fry')
+    PARR = 'parr', _('Parr')
+    SMOLT = 'smolt', _('Smolt and post-smolt')
+    ONGROWING = 'ongrowing', _('On-growing')
+
+
+WEIGHED_STAGES = [stage.value for stage in FishStage if stage.value not in EGGS_ALEVINS]
+WEIGHTS_MESSAGE = _('Give the weight from, the weight to, or both: the fish of this stage are known by their weight.')
+NO_WEIGHTS_MESSAGE = _('Only for fry and older: eggs, alevins and every fish of the species have no weight here.')
+
+
 def _bound_checks():
     """Each bound inside its parameter's plausible range and at its precision (WQ-22); the bounds in order."""
     checks = []
@@ -304,13 +324,16 @@ class WaterFreshness(AuditedModel):
     `sample_days`: how often the farm samples the parameter (farm/water/due.py: the places the water round lists as waiting); empty,
     nobody is reminded of it, and always so for a worked-out value. Seeded by migration 0093 for the temperature and the oxygen
     alone, every day. `ask_change`: how far from the last value at its point a value typed is asked about, in the parameter's unit
-    (farm/water/unusual.py); empty, never. Seeded by migration 0094, wide."""
+    (farm/water/unusual.py); empty, never. Seeded by migration 0094, wide. `ask_below`: under what value one typed is asked about,
+    whatever the last one was, as a number in another unit looks (2 mmol/L of alkalinity typed as 2 mg/L); empty, never. Seeded by
+    migration 0101 for the alkalinity alone."""
 
     parameter = models.CharField(_('Parameter'), max_length=30, choices=[(each.code, each.label)
                                                                          for each in parameters.BY_CODE.values()], editable=False)
     fresh_hours = models.PositiveIntegerField(_('Fresh for (hours)'))
     sample_days = models.PositiveSmallIntegerField(_('Sampled every (days)'), null=True, blank=True)
     ask_change = models.DecimalField(_('Ask about a change of more than'), max_digits=8, decimal_places=2, null=True, blank=True)
+    ask_below = models.DecimalField(_('Ask about a value below'), max_digits=8, decimal_places=2, null=True, blank=True)
 
     class Meta:
         db_table = 'water_freshness'
@@ -329,6 +352,8 @@ class WaterFreshness(AuditedModel):
                                    violation_error_message=_('From 1 day to a year (365 days).')),
             models.CheckConstraint(condition=Q(ask_change__isnull=True) | Q(ask_change__gt=0), name='chk_water_freshness_ask_change',
                                    violation_error_message=_('More than 0.')),
+            models.CheckConstraint(condition=Q(ask_below__isnull=True) | Q(ask_below__gt=0), name='chk_water_freshness_ask_below',
+                                   violation_error_message=_('More than 0.')),
             models.CheckConstraint(condition=Q(is_deleted=False), name='chk_water_freshness_kept'),
         ]
 
@@ -345,13 +370,19 @@ class WaterLimit(AuditedModel):
     The unit is the parameter's (farm/water/parameters.py), never a field of its own (WQ-23). Any bound
     may be left open; the ones given go up: critical below ≤ warning below ≤ warning above ≤ critical
     above (WQ-22). None is seeded: the source's seed judged a freshwater hatchery by sea-water salmon limits
-    (WQ-24). One live row per species, parameter and water type; a row for the unit's water type wins over
-    the row for any water (farm/water/evaluate.py)."""
+    (WQ-24). One live row per species, parameter, water type and life stage; a row for the unit's water type wins over
+    the row for any water, a row for the stage of the fish over the species' own, which has none (farm/water/evaluate.py
+    Limits.judging). A row for fry or older says from which weight up to, not including, which it counts."""
 
     species = models.ForeignKey(Species, on_delete=models.CASCADE, related_name='water_limits',
                                 verbose_name=pgettext_lazy('singular', 'Species'))
     parameter = models.CharField(_('Parameter'), max_length=30, choices=LIMIT_CHOICES)
     water_type = models.CharField(_('Water type'), max_length=20, choices=WATER_CHOICES, default=ANY_WATER)
+    stage = models.CharField(_('Life stage'), max_length=20, choices=FishStage.choices, blank=True, default='')
+    min_weight_g = models.DecimalField(_('From weight (g)'), max_digits=10, decimal_places=2, null=True, blank=True,
+                                       validators=[MinValueValidator(0), MaxValueValidator(MAX_WEIGHT_G)])
+    max_weight_g = models.DecimalField(_('Up to weight (g)'), max_digits=10, decimal_places=2, null=True, blank=True,
+                                       validators=[MinValueValidator(Decimal('0.01')), MaxValueValidator(MAX_WEIGHT_G)])
     critical_low = models.DecimalField(_('Critical below'), max_digits=10, decimal_places=4, null=True, blank=True)
     warning_low = models.DecimalField(_('Warning below'), max_digits=10, decimal_places=4, null=True, blank=True)
     warning_high = models.DecimalField(_('Warning above'), max_digits=10, decimal_places=4, null=True, blank=True)
@@ -360,14 +391,23 @@ class WaterLimit(AuditedModel):
 
     class Meta:
         db_table = 'water_limits'
-        ordering = ['species__common_name', 'parameter', 'water_type']
+        ordering = ['species__common_name', 'parameter', 'water_type', F('min_weight_g').asc(nulls_first=True), 'stage']
         verbose_name = _('water limit')
         verbose_name_plural = _('water limits')
         constraints = [
             models.UniqueConstraint(
-                fields=['species', 'parameter', 'water_type'], condition=Q(is_deleted=False),
+                fields=['species', 'parameter', 'water_type', 'stage'], condition=Q(is_deleted=False),
                 name='uq_water_limits_live',
-                violation_error_message=_('This species already has limits for this parameter and water type.')),
+                violation_error_message=_('This species already has limits for this parameter, water type and life stage.')),
+            models.CheckConstraint(condition=Q(stage__in=['', *FishStage.values]), name='chk_water_limits_stage'),
+            models.CheckConstraint(
+                condition=(Q(stage__in=WEIGHED_STAGES) & (Q(min_weight_g__isnull=False) | Q(max_weight_g__isnull=False)))
+                | (~Q(stage__in=WEIGHED_STAGES) & Q(min_weight_g__isnull=True, max_weight_g__isnull=True)),
+                name='chk_water_limits_stage_weights', violation_error_message=WEIGHTS_MESSAGE),
+            models.CheckConstraint(condition=(Q(min_weight_g__isnull=True) | Q(min_weight_g__gte=0, min_weight_g__lte=MAX_WEIGHT_G))
+                                   & (Q(max_weight_g__isnull=True) | Q(max_weight_g__gte=Decimal('0.01'), max_weight_g__lte=MAX_WEIGHT_G))
+                                   & (Q(min_weight_g__isnull=True) | Q(max_weight_g__isnull=True) | Q(min_weight_g__lt=F('max_weight_g'))),
+                                   name='chk_water_limits_weights', violation_error_message=WEIGHT_BAND_MESSAGE),
             models.CheckConstraint(condition=Q(parameter__in=[code for code, _label in LIMIT_CHOICES]),
                                    name='chk_water_limits_parameter'),
             models.CheckConstraint(condition=Q(water_type__in=[value for value, _label in WATER_CHOICES]),
@@ -379,17 +419,39 @@ class WaterLimit(AuditedModel):
         ]
 
     def __str__(self):
-        return f'{self.species} · {self.get_parameter_display()} · {self.get_water_type_display()}'
+        said = f'{self.species} · {self.get_parameter_display()} · {self.get_water_type_display()}'
+        return f'{said} · {self.stage_said}' if self.stage else said
+
+    @property
+    def stage_said(self):
+        """'Eggs', 'Fry · 0.2–5 g', 'On-growing · ≥ 1000 g', 'Fry · < 5 g': the fish it is for; '' for every fish of the species."""
+        low, high = (None if each is None else number_format(each.normalize())
+                     for each in (self.min_weight_g, self.max_weight_g))
+        weights = f'{low}–{high} g' if low and high else f'≥ {low} g' if low else f'< {high} g' if high else ''
+        return ' · '.join(each for each in (str(self.get_stage_display()), weights) if each)
 
     @property
     def measure(self):
         return parameters.get(self.parameter)
 
+    def _stage_errors(self):
+        weights = [name for name in ('min_weight_g', 'max_weight_g') if getattr(self, name) is not None]
+        if self.stage not in WEIGHED_STAGES:
+            return {name: NO_WEIGHTS_MESSAGE for name in weights}
+        if not weights:
+            return {'min_weight_g': WEIGHTS_MESSAGE}
+        if len(weights) == 2 and self.min_weight_g >= self.max_weight_g:
+            return {'max_weight_g': WEIGHT_BAND_MESSAGE}
+        return {}
+
     def clean(self):
-        """The rules of the checks, with the message on the bound to change."""
+        """The rules of the checks, with the message on the bound or the weight to change."""
+        errors = self._stage_errors()
         if self.parameter not in parameters.BY_CODE:
+            if errors:
+                raise ValidationError(errors)
             return
-        measure, errors = self.measure, {}
+        measure = self.measure
         for bound in BOUNDS:
             value = getattr(self, bound)
             if value is None:

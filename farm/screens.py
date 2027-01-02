@@ -355,7 +355,7 @@ SCREENS = {
         delete=(stock.void_round,),
         read=(mortality_round.mortality_round, stock.production_units),
         forms=(stock_forms.MortalityRoundForm, stock_forms.MortalityForm),
-        columns={'void_reason': VOIDED},
+        columns={'void_reason': VOIDED, 'unit': system('the unit of the row with a 0, or whose dialog it was entered in')},
     ),
     'LiceCount': Screen(
         create=(health.record_lice_count,),

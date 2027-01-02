@@ -75,6 +75,8 @@ HUNDRED = Decimal(100)
 # Why a unit or a batch shows no FCR, the dash's title.
 UNWEIGHED = _('Not weighed since the fish came in.')
 WEIGHED_ONCE = _('Weighed once since the fish came in: the FCR starts at the next weighing.')
+MOVED_UNWEIGHED = _('Fish were moved out or in between the weighings without being weighed: what they had grown is not known. The FCR '
+                    'starts again at the next two weighings. Weigh the fish when a unit is split.')
 UNFED = _('No feed recorded up to the last weighing.')
 NO_GAIN = _('No growth up to the last weighing.')
 # Why a figure of the feed is not said to a person outside a confidential trial the tank was in (FED-LATE-2): the trial's
@@ -144,7 +146,8 @@ def _walk(unit_ids, records, days=(), since=None):
     every batch ever in them."""
     lines = ledger(batches_ever_in(unit_ids) if since is None else batches_since_each(since) if isinstance(since, dict)
                    else batches_since(unit_ids, since))
-    return walk(lines, records, days, wasted=wasted_of(lines))
+    fed_from = since if isinstance(since, dict) else dict.fromkeys(unit_ids, since or date.min)
+    return walk(lines, records, days, wasted=wasted_of(lines), fed_from=fed_from)
 
 
 def wasted_of(lines):
@@ -1313,6 +1316,8 @@ def _last_on(points, day):
 
 def window(stay, first=None, last=None):
     """The stay's FCR window: from its first measured point to its last weighing (or the harvest that closed it).
+    Fish moved unweighed before the last weighing (fold `moves`): from the first point after that move, or, with no point between,
+    the whole stay, which then says so and has no growth (Window.unweighed_move).
     A bound `first` or `last` (a day) puts that end on the stay's measured point of that day (the last of the day);
     a day without a measured point gives None, never an interpolated one, and so does a window that would not
     start before it ends. Unbounded it is the whole stay's."""
@@ -1328,6 +1333,8 @@ def window(stay, first=None, last=None):
         end = _last_on(points, last)
     if end is None or end <= start:
         return None
+    if first is None:
+        start = next((index for index in range(start, end) if points[index].moves == points[end].moves), start)
     start, end = points[start], points[end]
     return Window(start, end, stay.fed_kg(start.day, end.day, closing=end.kind == PointKind.CLOSE))
 
@@ -1371,6 +1378,11 @@ class Conversion:
         return sum((item.feed_kg for item in self.windows), ZERO)
 
     @property
+    def moved_unweighed(self):
+        """Whether the growth of one of its windows is not known, fish having been moved unweighed: nor is the sum's."""
+        return any(item.unweighed_move for item in self.windows)
+
+    @property
     def gain_kg(self):
         return sum((item.gain_kg for item in self.windows), ZERO)
 
@@ -1380,17 +1392,19 @@ class Conversion:
 
     @property
     def biological(self):
-        return ratio(self.feed_kg, self.gain_kg)
+        return None if self.moved_unweighed else ratio(self.feed_kg, self.gain_kg)
 
     @property
     def economic(self):
-        return ratio(self.feed_kg, self.economic_gain_kg)
+        return None if self.moved_unweighed else ratio(self.feed_kg, self.economic_gain_kg)
 
     def _why(self, gain):
         if self.withheld:
             return STAY_HIDDEN
         if not self.windows:
             return WEIGHED_ONCE if self.weighed_once else UNWEIGHED
+        if self.moved_unweighed:
+            return MOVED_UNWEIGHED
         if self.feed_kg <= 0:
             return UNFED
         return NO_GAIN if gain <= 0 else ''

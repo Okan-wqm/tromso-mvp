@@ -2554,7 +2554,12 @@ need their own days.
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
   escaped, unaccounted, fish taken as samples too, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
   dash when the fish were not weighed since they came in, were weighed once since (that weighing starts the window), no feed
-  was recorded or there was no growth (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
+  was recorded or there was no growth (the dash's title says which), or **fish that had grown were moved out or in by a plain transfer,
+  unweighed, between the points** (`Window.unweighed_move`): they leave at the book's average, so what they had grown is missing from the
+  gain. 1,000 fish of 100 g fed 30 kg, half of them moved, each half fed 15 kg more and weighed at 160 g read 1.50 where the truth is
+  1.00. They are not counted at the estimate of the day, since that estimate is built on the expected FCR and would give it back as if
+  measured. The window starts again at the first weighing after the move; fish moved on the day they were weighed, or not fed since,
+  leave at their true weight. Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last
   weighed average, so their growth since is not credited (bFCR a little high when many die).
 - **A bounded window** (`read.window(stay, first, last)`, `read.windows_in(unit_ids, first, last)`): the same window

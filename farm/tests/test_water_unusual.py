@@ -14,7 +14,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import audit
+from core.island_props import props_of
 from core.models import AuditLog
+from core.pagesays import strings
 from farm.models import WaterFreshness, WaterMeasurement
 from farm.water import due, freshness, parameters, services, unusual
 
@@ -26,7 +28,12 @@ SLIP = 'Temp. (°C) 28.0 at T-01 › Middle: the last one, of'
 
 def box(response):
     """The value of the box that says the values are right; '' when none is shown."""
-    found = re.search(r'name="unusual_ack"[^>]*value="([^"]*)"|value="([^"]*)"[^>]*name="unusual_ack"', response.content.decode())
+    page = response.content.decode()
+    if 'data-island="record-form"' in page:
+        form = props_of(page, 'record-form')
+        fields = [*(field for tab in form['form']['tabs'] for group in tab['fieldsets'] for field in group['fields']), *form.get('last', ())]
+        return next((field['widget']['value'] for field in fields if field['name'] == 'unusual_ack'), '')
+    found = re.search(r'name="unusual_ack"[^>]*value="([^"]*)"|value="([^"]*)"[^>]*name="unusual_ack"', page)
     return found and (found[1] or found[2]) or ''
 
 
@@ -80,7 +87,8 @@ class FarValueTests(ReadAnew, WaterTestCase):
                 data = self.data(temperature_c='28.0')
                 response = self.client.post(f'{self.url}?ui={look}', data)
                 self.assertEqual((response.status_code, WaterMeasurement.objects.count()), (422, before))
-                self.assertIn(SLIP, unescape(response.content.decode()))
+                page = response.content.decode()
+                self.assertIn(SLIP, unescape(page) if look == 'classic' else ' '.join(strings(props_of(page, 'record-form'))))
                 changed = self.client.post(self.url, {**data, 'temperature_c': '29.0', 'unusual_ack': box(response)})
                 self.assertEqual(changed.status_code, 422)                              # the tick was for 28.0
                 saved = self.client.post(self.url, {**data, 'unusual_ack': box(response)})

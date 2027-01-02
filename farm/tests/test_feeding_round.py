@@ -849,9 +849,10 @@ class PlacesFoldTests(RoundCase):
         for view in self.ROUNDS:
             for look in ('classic', 'next'):
                 with self.subTest(view=view, look=look):
-                    self.assertEqual(self.buttons(view, look, site=self.bergen.pk), [('', self.bergen.name)])
+                    more = ' · Parameters' if view == 'farm:water_round' else ''         # chosen there too
+                    self.assertEqual(self.buttons(view, look, site=self.bergen.pk), [('', f'{self.bergen.name}{more}')])
                     self.assertEqual(self.buttons(view, look, site=self.bergen.pk, production_department=hall.pk),
-                                     [('', f'{self.bergen.name} · {hall.name}')])
+                                     [('', f'{self.bergen.name} · {hall.name}{more}')])
                     self.assertEqual(self.buttons(view, look), [], 'nothing is chosen')
                     self.assertEqual(self.buttons(view, look, site=self.fjord.pk, production_department=hall.pk), [], 'an error')
 

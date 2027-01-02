@@ -299,6 +299,11 @@ def unusual_dose_percent():
     return current().unusual_dose_percent
 
 
+def unusual_bath_percent():
+    """How many percent above its dose the medicine of a bath is asked about (farm/health/dose.py)."""
+    return current().unusual_bath_percent
+
+
 def ration_default_temperature_c():
     """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
     (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""

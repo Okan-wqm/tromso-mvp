@@ -194,7 +194,8 @@ PLATFORM_TABS = [
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
     ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'least_weighed_fish',
-                                       'weight_spread_percent', 'least_feed_per_growth', 'unusual_dose_percent']),
+                                       'weight_spread_percent', 'least_feed_per_growth', 'unusual_dose_percent',
+                                       'unusual_bath_percent']),
 ]
 
 
@@ -393,4 +394,9 @@ class PlatformSettingsForm(TabbedForm):
                                       'is seldom used to the gram; a zero too many or a wrong unit is not. From 100 % only too '
                                       'much is asked about. Confirm the limit with your vet. 10 to 1000 %; 50 until you set '
                                       'another.'),
+            'unusual_bath_percent': _('A bath has a limit of its own, since its water is measured, not estimated, and too much '
+                                      'acts on all the fish at once. Above it the amount is asked about with the '
+                                      'concentration it gives in the water. Less than the dose is said and not asked, since the '
+                                      'water may have been lowered. Confirm the limit with your vet. 2 to 100 %; 10 until you '
+                                      'set another.'),
         }

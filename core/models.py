@@ -562,6 +562,7 @@ LEAST_WEIGHED_FISH = (2, 1000)
 WEIGHT_SPREAD_PERCENT = (5, 100)
 LEAST_FEED_PER_GROWTH = (Decimal('0.20'), Decimal('2.00'))
 UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an estimate: never asked under a tenth
+UNUSUAL_BATH_PERCENT = (2, 100)      # ... a bath's water is measured
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
 # the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
@@ -752,6 +753,9 @@ class PlatformSettings(AuditedModel):
     unusual_dose_percent = models.PositiveSmallIntegerField(
         _('Ask about an amount of medicine this far from its dose (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_DOSE_PERCENT[0]), MaxValueValidator(UNUSUAL_DOSE_PERCENT[1])])
+    unusual_bath_percent = models.PositiveSmallIntegerField(
+        _('Ask about the medicine of a bath this far above its dose (%)'), default=10,
+        validators=[MinValueValidator(UNUSUAL_BATH_PERCENT[0]), MaxValueValidator(UNUSUAL_BATH_PERCENT[1])])
     report_weighing_days = models.PositiveSmallIntegerField(
         _('Monthly report: a weighing counts for (days)'), default=30,
         validators=[MinValueValidator(REPORT_WEIGHING_DAYS[0]), MaxValueValidator(REPORT_WEIGHING_DAYS[1])])
@@ -871,6 +875,7 @@ class PlatformSettings(AuditedModel):
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
                                         ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
                                         ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
+                                        ('unusual_bath_percent', UNUSUAL_BATH_PERCENT),
                                         ('least_weighed_fish', LEAST_WEIGHED_FISH),
                                         ('weight_spread_percent', WEIGHT_SPREAD_PERCENT),
                                         ('least_feed_per_growth', LEAST_FEED_PER_GROWTH),

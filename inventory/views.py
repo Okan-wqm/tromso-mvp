@@ -588,6 +588,10 @@ def take(request, pk):
                 form.add_service_error(error)
             else:
                 messages.success(request, _recorded(operation))
+                in_all = store.provider().taken([treatment.pk]).get(treatment.pk, (0,))[0]
+                strength = dose.after_taking(treatment, health_read.STORE_UNITS[buckets[0].item.unit], in_all) if in_all else ''
+                if strength:
+                    messages.info(request, _('Taken in all: %(said)s') % {'said': strength})
                 return done(request, back)
         return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'again': _again(form)},
                             refused=True)

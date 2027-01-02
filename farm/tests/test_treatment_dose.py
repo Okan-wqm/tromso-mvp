@@ -152,8 +152,32 @@ class AskedAtTheTreatmentTests(DoseCase):
         self.assertFalse(Treatment.objects.exists())
         page = self.post(self.sent(self.powder, '5', **bath))
         self.assertEqual(Treatment.objects.count(), 1)
-        self.assertIn('At this dose 5 g is enough for 25 m³ of water; the units hold 100 m³. That is right when the water was '
-                      'lowered, or the bath was in a tarpaulin or a wellboat; otherwise check the amount.', self.said(page))
+        self.assertIn('5 g in 100 m³ of water gives 0.025 mg/L; the dose is 0.1 mg/L. At this dose 5 g is enough for 25 m³ of '
+                      'water; the units hold 100 m³. That is right when the water was lowered, or the bath was in a tarpaulin or a '
+                      'wellboat; otherwise check the amount.', self.said(page))
+
+    def test_a_bath_has_a_smaller_limit_of_its_own_and_its_concentration_is_always_said(self):
+        bath = {'dose_value': '0.1', 'dose_unit': 'mg_l', 'first': 1}      # 20 g of the powder in 100 m³
+        asked = self.post(self.sent(self.powder, '26', **bath))            # a third too strong: saved without a word before
+        self.asks(asked, '30 % above the 20 g its dose gives')
+        self.asks(asked, 'asked above 10 %). Check the amount, the dose and their units. 26 g in 100 m³ of water gives 0.13 mg/L; the '
+                         'dose is 0.1 mg/L. A bath too strong can kill the fish: if it is not given yet, have the vet confirm it first.')
+        self.assertFalse(Treatment.objects.exists())
+        page = self.post(self.sent(self.powder, '22', **bath))             # 10 % above is not above 10 %
+        self.assertIn('22 g in 100 m³ of water gives 0.11 mg/L; the dose is 0.1 mg/L.', self.said(page))
+        PlatformSettings.objects.update(unusual_bath_percent=50)
+        page = self.post(self.sent(self.powder, '26', **bath))
+        self.assertIn('26 g in 100 m³ of water gives 0.13 mg/L; the dose is 0.1 mg/L.', self.said(page))
+        self.assertEqual(Treatment.objects.count(), 2)
+
+    def test_the_concentration_of_a_bath_given_on_several_days_is_each_days(self):
+        page = self.post(self.sent(self.powder, '66', dose_value='0.1', dose_unit='mg_l', first=3))      # 20 g a day
+        self.assertIn('66 g over 3 days in 100 m³ of water gives 0.11 mg/L each day; the dose is 0.1 mg/L.', self.said(page))
+
+    def test_medicine_in_the_feed_keeps_the_wider_limit(self):
+        page = self.post(self.sent(self.premix, '60'))                     # 37 % above 43.75 g of an estimated biomass
+        self.assertEqual(Treatment.objects.count(), 1)
+        self.assertNotIn('mg/L', ' '.join(self.said(page)))
 
     def test_what_is_not_compared_is_said_after_the_save(self):
         plain = self.medicine(name='No strength', days=0, kind='other', administration='in_feed')
@@ -173,6 +197,9 @@ class AskedAtTheTreatmentTests(DoseCase):
         from core.forms import PlatformSettingsForm
         field = PlatformSettingsForm().fields['unusual_dose_percent']
         self.assertEqual((field.widget.attrs['min'], field.widget.attrs['max']), (10, 1000))
+        bath = PlatformSettingsForm().fields['unusual_bath_percent']
+        self.assertEqual((bath.widget.attrs['min'], bath.widget.attrs['max'], bath.initial or PlatformSettings().unusual_bath_percent),
+                         (2, 100, 10))
         self.assertIn('Confirm the limit with your vet.', str(field.help_text))
 
 

@@ -8,9 +8,11 @@ a wrong unit is found before the treatment is saved. THE one place that works ou
 The biomass is the program's one estimate of the first day (farm.feeding.read.thresholds_of, what the question about a day's feed
 reads), the water a unit's water volume, or its whole volume. An amount further from it than the farm's limit
 (core.platform.unusual_dose_percent) is asked about where it is entered: with the treatment, when its paperwork is completed, or as
-it is taken from the store. Never refused. Too little is not asked about in two cases, because it is right in ordinary work: a bath
-(the water is lowered, or the bath is in a tarpaulin or a wellboat, whose water nobody records: what the amount is enough for is
-said) and a taking from the store, which may be one of several.
+it is taken from the store. Never refused. **A bath has a smaller limit of its own** (core.platform.unusual_bath_percent): its water
+is measured, not estimated, and too much acts on all the fish at once. What an amount gives in the water is always said as a
+concentration (`in_water`), so whoever reads the label's mg/L sees it beside the dose's. Too little is not asked about in two
+cases, because it is right in ordinary work: a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat, whose water
+nobody records: what the amount is enough for is said) and a taking from the store, which may be one of several.
 
 What cannot be compared is said with its reason, never passed over: no dose, no strength, a strength per mL of an amount that is
 weighed. The strength of a percent is by weight for an amount that is weighed, and grams in 100 mL for one in litres."""
@@ -43,10 +45,25 @@ class Given:
     amount: Decimal
     parts: tuple
     water_m3: Decimal = None
+    mg_per_l: Decimal = None                 # of a bath: its dose, and the days it is given on, one bath a day
+    days: int = 1
 
     @property
     def basis(self):
         return ' '.join(f'{sign} {say()}' if sign else say() for sign, say in self.parts)
+
+    def in_water(self, amount, unit):
+        """The concentration `amount` gives in the bath's water, beside its dose; '' of what is no bath."""
+        if self.water_m3 is None:
+            return ''
+        params = {'amount': said(amount, unit, typed=True), 'water': figure(self.water_m3),
+                  'strength': figure(self.mg_per_l * amount / self.amount), 'dose': exact(self.mg_per_l), 'count': self.days}
+        if self.days > 1:
+            return ngettext(
+                '%(amount)s over %(count)d day in %(water)s m³ of water gives %(strength)s mg/L each day; the dose is %(dose)s mg/L.',
+                '%(amount)s over %(count)d days in %(water)s m³ of water gives %(strength)s mg/L each day; the dose is %(dose)s mg/L.',
+                self.days) % params
+        return _('%(amount)s in %(water)s m³ of water gives %(strength)s mg/L; the dose is %(dose)s mg/L.') % params
 
 
 @dataclass(frozen=True)
@@ -71,6 +88,13 @@ class OffDose:
         return f'dose:{self.medicine.pk}:{self.percent > 0}:' + ':'.join(map(str, self.entered))
 
     def message(self):
+        text = self._off()
+        if self.given.water_m3 is None:
+            return text
+        return ' '.join([text, self.given.in_water(self.amount, self.unit), *(
+            [_('A bath too strong can kill the fish: if it is not given yet, have the vet confirm it first.')] if self.percent > 0 else [])])
+
+    def _off(self):
         params = {'amount': said(self.amount, self.unit, typed=True), 'medicine': self.medicine,
                   'percent': number(abs(self.percent)), 'given': said(self.given.amount, self.unit), 'basis': self.given.basis,
                   'limit': self.limit}
@@ -161,7 +185,8 @@ def given(units, first, last, method, medicine, dose, dose_unit, unit):
             'kilos': figure(kilos), 'anchor': oldest.anchor} if oldest else _('%(kilos)s kg of fish') % {'kilos': figure(kilos)}))
     if days > 1:
         parts.append(('×', lambda: ngettext('%(count)d day', '%(count)d days', days) % {'count': days}))
-    return Given(milligrams / strength / SIZE[unit], (*parts, ('÷', how)), water), ''
+    bath = (water, dose, days) if water is not None else ()
+    return Given(milligrams / strength / SIZE[unit], (*parts, ('÷', how)), *bath), ''
 
 
 def _no_fish(units, day):
@@ -176,16 +201,17 @@ def compare(units, first, last, method, medicine, dose, dose_unit, amount, unit,
     found, why = given(units, first, last, method, medicine, dose, dose_unit, unit)
     if found is None:
         return None, _('The amount is not checked against the dose: %(why)s.') % {'why': why}
-    limit = platform.unusual_dose_percent()
+    bath = found.water_m3 is not None
+    limit = platform.unusual_bath_percent() if bath else platform.unusual_dose_percent()
     entered = (amount, unit, dose, dose_unit, first, last, *sorted(str(each.pk) for each in units))
     off = OffDose(medicine, amount, unit, found, limit, taken, entered)
     if off.percent > limit:
         return off, ''
     if -off.percent <= limit or taken:
-        return None, ''
-    if found.water_m3 is None:
+        return None, found.in_water(amount, unit)
+    if not bath:
         return off, ''
-    return None, _('At this dose %(amount)s is enough for %(enough)s m³ of water; the units hold %(water)s m³. That is right when the '
+    return None, found.in_water(amount, unit) + ' ' + _('At this dose %(amount)s is enough for %(enough)s m³ of water; the units hold %(water)s m³. That is right when the '
                    'water was lowered, or the bath was in a tarpaulin or a wellboat; otherwise check the amount.') % {
         'amount': said(amount, unit, typed=True), 'enough': figure(found.water_m3 * amount / found.amount),
         'water': figure(found.water_m3)}
@@ -207,4 +233,14 @@ def before_taking(treatment, unit, taken):
     found, why = given(*_course(treatment), unit)
     text = (_('Its dose gives %(given)s (%(basis)s).') % {'given': said(found.amount, unit), 'basis': found.basis} if found
             else _('The amount is not checked against the dose: %(why)s.') % {'why': why})
-    return f'{text} ' + _('Taken so far: %(taken)s.') % {'taken': said(taken, unit, typed=True)} if taken else text
+    if not taken:
+        return text
+    return ' '.join(filter(None, (text, _('Taken so far: %(taken)s.') % {'taken': said(taken, unit, typed=True)},
+                                  found.in_water(taken, unit) if found else '')))
+
+
+def after_taking(treatment, unit, taken):
+    """The concentration all that is `taken` from the store for a bath gives in its water; '' of what is no bath or cannot be worked
+    out (Take from the store said why before it was taken)."""
+    found, _why = given(*_course(treatment), unit)
+    return found.in_water(taken, unit) if found else ''

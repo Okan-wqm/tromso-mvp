@@ -91,6 +91,9 @@ UNREACHED = {
     'experiments:experiment_revoke': POST_BACK,
     'farm:floor_lift': ('linked from a treatment whose withdrawal a floor holds: the test world has none '
                         '(farm/tests/test_withdrawal_on_screen.py opens it in both looks)'),
+    'farm:prescription_file': FILE,
+    'farm:withdrawal_case': ('linked from a harvest or a live delivery found inside a withdrawal: the test world has none '
+                             '(farm/tests/test_withdrawal_cases.py opens it in both looks)'),
     'farm:temperature_day_again': ('linked from a closed temperature day: the test world has none '
                                    '(farm/tests/test_withdrawal_on_screen.py opens it in both looks)'),
     'farm:water_calculator_results': FRAGMENT,

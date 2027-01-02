@@ -214,7 +214,7 @@ class Rule:
     @property
     def stated(self):
         """The dose and the length the row's product text is stated for (product_text.text_of); '' when neither is recorded."""
-        return product_text.text_of(self.row, self.row.medicine.administration)
+        return product_text.text_of(self.row)
 
     def _parts(self, prescribed=None):
         """[(the row's value, the row's used, the prescription's, how its unit is said)], degree-days first. `prescribed`: what the
@@ -286,7 +286,7 @@ class Rule:
                           for _label, used, prescribed, _say in self._parts())
         else:
             covered = (self.treatment.withdrawal_degree_days or 0) >= least
-        return '' if self.off or covered else product_text.unknown_said(self.treatment.medicine, self.unknown, factor, least)
+        return '' if self.off or covered else product_text.unknown_said(self.treatment, self.unknown, factor, least)
 
 
 def _counted(row, treatment):

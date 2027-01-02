@@ -52,7 +52,7 @@ class CourseMoveTestCase(HarvestInsideTestCase):
 
     def lines(self, unit):
         """What the unit's health part says of the courses brought into it."""
-        return [treatment.brought.said() for treatment in read.recent_treatments([unit])[unit.pk] if hasattr(treatment, 'brought')]
+        return [treatment.brought.said() for treatment in read.recent_treatments([unit])[unit.pk] if treatment.brought]
 
 
 class AskedTests(CourseMoveTestCase):
@@ -179,7 +179,7 @@ class WithdrawalTests(CourseMoveTestCase):
         self.going_on(self.move, Answer(True, 'The night shift'), days_ago=2)
         self.going_on(services.change_last_day, self.user, self.course, self.day(1))
         self.assertTrue(self.held(self.t2))
-        rows = [{'species': None, 'degree_days': None, 'days': 2, 'safety_margin_pct': Decimal(0), 'basis': 'vet', 'note': '',
+        rows = [{'species': None, 'degree_days': None, 'days': 2, 'safety_margin_pct': Decimal(0), 'basis': 'label', 'note': '',
                  'dose_value': None, 'dose_unit': '', 'length_min': None, 'length_max': None}]
         for name, module, write in (
                 ('its last day', services, lambda: services.change_last_day(self.user, self.course, self.day(2))),

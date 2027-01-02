@@ -71,7 +71,7 @@ class MedicineWithdrawalList(RowList):
         text = f'{row.species.shown_name if row.species_id else gettext("Every species")}: {Rule.of(row).text()}'
         if row.basis == WithdrawalBasis.LABEL:
             text = gettext('%(withdrawal)s, from the product text') % {'withdrawal': text}
-        stated = product_text.text_of(row, row.medicine.administration)
+        stated = product_text.text_of(row)
         if stated:
             text = gettext('%(withdrawal)s, given %(dose)s') % {'withdrawal': text, 'dose': stated}
         return f'{text} ({row.note})' if row.note else text

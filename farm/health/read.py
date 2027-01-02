@@ -232,6 +232,7 @@ def recent_treatments(units, days=RECENT_DAYS):
             .select_related('treatment__medicine'))
     for row in rows:
         if row.treatment.end_date >= since[row.tank_id]:
+            row.treatment.brought = None                # given in the unit itself, not brought with its fish
             found[row.tank_id].append(row.treatment)
     for unit_id, came in courses.brought(units, since).items():
         for each in came:

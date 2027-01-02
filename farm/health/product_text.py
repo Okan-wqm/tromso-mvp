@@ -120,14 +120,14 @@ def _dose(value, unit):
     return f'{exact(value)} {DoseUnit(unit).label}'
 
 
-def text_of(row, administration):
+def text_of(row):
     """What a withdrawal row's product text is stated for, as the Medicines page and the activity log say it: at most 10 mg/kg
     biomass per day for 7 to 10 days; '' when neither is recorded."""
     said = []
     if row.dose_value is not None:
         said.append(_('at most %(dose)s') % {'dose': _dose(row.dose_value, row.dose_unit)})
     if row.length_min is not None or row.length_max is not None:
-        said.append(_('for %(length)s') % {'length': _text_length(row, administration in IN_MINUTES)})
+        said.append(_('for %(length)s') % {'length': _text_length(row, row.medicine.administration in IN_MINUTES)})
     return ' '.join(said)
 
 
@@ -146,13 +146,13 @@ def off_said(row, course, off):
     return said
 
 
-def unknown_said(medicine, unknown, factor, least=0):
+def unknown_said(course, unknown, factor, least=0):
     """What could not be compared, why, and what it would do to the withdrawal (`factor` times as long; of a text that says none
     `least` degree-days); '' for nothing."""
     if not unknown:
         return ''
     what = {name for name, _why in unknown}
-    params = {'why': '; '.join(dict.fromkeys(_WHY[why](medicine) for _name, why in unknown)), 'factor': exact(factor)}
+    params = {'why': '; '.join(dict.fromkeys(_WHY[why](course.medicine) for _name, why in unknown)), 'factor': exact(factor)}
     if what == {DOSE, LENGTH}:
         text = _('Its dose and length could not be compared with the product text: %(why)s.')
     elif DOSE in what:

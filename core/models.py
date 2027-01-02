@@ -555,6 +555,11 @@ SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
 UNUSUAL_LOSS_PERCENT = (1, 100)
 UNUSUAL_WEIGHT_PERCENT = (5, 1000)
+# How good a weighed sample is (farm/stock/sampled.py): the fewest fish not asked about, how far the weights of a unit's fish
+# spread (their coefficient of variation), and the least feed (kg) that can give a kilo of growth (farm/stock/unusual.py).
+LEAST_WEIGHED_FISH = (2, 1000)
+WEIGHT_SPREAD_PERCENT = (5, 100)
+LEAST_FEED_PER_GROWTH = (Decimal('0.20'), Decimal('2.00'))
 UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an estimate: never asked under a tenth
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
@@ -730,6 +735,15 @@ class PlatformSettings(AuditedModel):
     unusual_weight_percent = models.PositiveSmallIntegerField(
         _('Ask about a weight this far from the estimate (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
+    least_weighed_fish = models.PositiveSmallIntegerField(
+        _('Ask about a weighing of fewer fish than'), default=30,
+        validators=[MinValueValidator(LEAST_WEIGHED_FISH[0]), MaxValueValidator(LEAST_WEIGHED_FISH[1])])
+    weight_spread_percent = models.PositiveSmallIntegerField(
+        _('The weights of a unit’s fish spread by (%)'), default=25,
+        validators=[MinValueValidator(WEIGHT_SPREAD_PERCENT[0]), MaxValueValidator(WEIGHT_SPREAD_PERCENT[1])])
+    least_feed_per_growth = models.DecimalField(
+        _('The least feed that can give a kilo of growth (kg)'), max_digits=3, decimal_places=2, default=Decimal('0.50'),
+        validators=[MinValueValidator(LEAST_FEED_PER_GROWTH[0]), MaxValueValidator(LEAST_FEED_PER_GROWTH[1])])
     unusual_dose_percent = models.PositiveSmallIntegerField(
         _('Ask about an amount of medicine this far from its dose (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_DOSE_PERCENT[0]), MaxValueValidator(UNUSUAL_DOSE_PERCENT[1])])
@@ -851,6 +865,9 @@ class PlatformSettings(AuditedModel):
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
                                         ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
                                         ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
+                                        ('least_weighed_fish', LEAST_WEIGHED_FISH),
+                                        ('weight_spread_percent', WEIGHT_SPREAD_PERCENT),
+                                        ('least_feed_per_growth', LEAST_FEED_PER_GROWTH),
                                         ('report_weighing_days', REPORT_WEIGHING_DAYS),
                                         ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
                                         ('share_ending_days', SHARE_ENDING_DAYS),

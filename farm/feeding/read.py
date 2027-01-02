@@ -55,6 +55,7 @@ from farm.models import (
 from farm.models.feeding import FeedTarget
 from farm.models.site import zone_of
 from farm.models.stock import MovementKind
+from farm.stock import sampled
 from farm.stock.dates import end_of, local_today, shown_date, start_of
 from farm.stock.fold import operations
 from farm.stock.read import (
@@ -622,6 +623,7 @@ class Estimate:
     blind_on: tuple = ()          # the days `blind_days` counts
     measured_of: frozenset = frozenset()    # the batches measured on `measured_on`
     unread: bool = False          # that day is not for the person it is printed for (farm.stock.read.day_unread)
+    sample: tuple = None          # the sample weighed that day, of several batches the smallest (farm.stock.sampled)
 
     @property
     def estimated(self):
@@ -667,7 +669,7 @@ class Estimate:
             said = ngettext('The weight measured %(date)s, %(days)s day ago, with no estimate since',
                             'The weight measured %(date)s, %(days)s days ago, with no estimate since', self.days)
         parts = [said % params]
-        for words in (blind_said(self.blind_days, self.counted, self.blind_on), outside_said(self.outside_days, self.counted),
+        for words in ('' if self.unread else sampled.said(self.sample), blind_said(self.blind_days, self.counted, self.blind_on), outside_said(self.outside_days, self.counted),
                       capped_said(self.capped_days, self.counted)):
             if words:
                 parts.append(str(words))
@@ -703,8 +705,9 @@ def estimate_of(item, unit_day):
             factors[share.batch_id] = share.capped_factor
     oldest = min((on for on, _stocked, _batch_id in measured), default=None)
     stocked = bool(measured) and all(was for on, was, _batch_id in measured if on == oldest)
+    sample = sampled.fewest(share.sample for share in item.counted if share.last_weighed == oldest)
     return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, len(blind), outside, stocked, capped, True, factors,
-                    frozenset(feedings), blind, frozenset(batch_id for on, _stocked, batch_id in measured if on == oldest))
+                    frozenset(feedings), blind, frozenset(batch_id for on, _stocked, batch_id in measured if on == oldest), sample=sample)
 
 
 def feed_shown(user=None):
@@ -924,7 +927,7 @@ class Threshold:
 def anchor_of(shares):
     """The measured point an estimate of `shares` (projection.ShareDay) runs from, in words ('' with none): the oldest,
     "as stocked on 22.11.2026" when it is a stocking's mean weight, "the weighing on 22.11.2026" otherwise (a weighing, a
-    grading's measured fish). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
+    grading's measured fish), with the fish weighed where they are known ("the weighing of 50 fish on …"). What a question says its estimate is ("… (as stocked on 22.11.2026 and the growth since)"),
     never "the last weighing" of fish that were never weighed (the coordinator's call of 2026-12-12)."""
     points = [(share.measured_on, share.as_stocked and share.last_weighed == share.measured_on, share.batch_id)
               for share in shares if share.measured_on is not None]
@@ -934,7 +937,10 @@ def anchor_of(shares):
     stocked = all(was for on, was, _batch_id in points if on == oldest)
     if any(day_unread(batch_id, oldest) for on, _stocked, batch_id in points if on == oldest):
         return _('as stocked, the day not shown') if stocked else _('a weighing, the day not shown')
-    return (_('as stocked on %(date)s') if stocked else _('the weighing on %(date)s')) % {'date': shown_date(oldest)}
+    if stocked:
+        return _('as stocked on %(date)s') % {'date': shown_date(oldest)}
+    return sampled.weighing_said(sampled.fewest(share.sample for share in shares if share.measured_on == oldest == share.last_weighed),
+                                 shown_date(oldest))
 
 
 def threshold_biomass_kg(unit, day, book):

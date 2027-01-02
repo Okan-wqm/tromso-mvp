@@ -68,6 +68,8 @@ class Line:
     # Its batch is of a cleaner-fish species (D-1): never in the fold, read by the feeding walk, which feeds the
     # cleaner fish and the production fish of a unit apart.
     cleaner: bool = False
+    # How many fish a weighing's average was weighed on; None when only the average is known.
+    sample: int = None
 
 
 class StockError(Exception):
@@ -95,6 +97,7 @@ class Share:
     since: date = None
     last_weighed: date = None
     as_stocked: bool = False      # the average last measured is the stocking's mean weight (7-G3)
+    sample: tuple = None          # (the fish it was weighed on, the fish there then); None: not known (farm/stock/sampled.py)
     fish_in: int = 0
     deaths: int = 0
     culls: int = 0                # fish taken as samples too; `samples`: what they are in the survival, None without any
@@ -185,13 +188,13 @@ def _arriving(share, line, moved):
 
 def _measured(line, op, measured):
     """(the day the average of fish arriving where their batch had none was measured, whether it was their stocking's
-    mean weight): a stocking's own day (an opening balance's takeover day is the farm's count, not a stocking's weight),
+    mean weight, the sample it was weighed on): a stocking's own day (an opening balance's takeover day is the farm's count, not a stocking's weight),
     a transfer's fish bring theirs (a grading's were weighed on its day), anything else has none."""
     if line.kind == MovementKind.INPUT:
-        return op.date, op.stocked_on is None
+        return op.date, op.stocked_on is None, None
     if line.kind == MovementKind.TRANSFER_IN:
-        return measured.get(line.pair, (None, False))
-    return None, False
+        return measured.get(line.pair, (None, False, None))
+    return None, False, None
 
 
 def fold(lines, observe=None, *, before=None, on_line=None):
@@ -205,7 +208,7 @@ def fold(lines, observe=None, *, before=None, on_line=None):
         if before is not None:
             before(op, shares)
         moved = {}
-        measured = {}           # pair -> (the day the moved fish's average was measured, whether at their stocking)
+        measured = {}           # pair -> (the day the moved fish's average was measured, whether at their stocking, its sample)
         touched = []
         weighed = _weighed(op_lines)
         for line in op_lines:
@@ -228,18 +231,19 @@ def fold(lines, observe=None, *, before=None, on_line=None):
                     share.fish_in += k          # a recount says how many fish came in, fewer as well as more (STK-9)
                 elif line.kind == MovementKind.TRANSFER_OUT:
                     moved[line.pair] = out
-                    measured[line.pair] = ((op.date, False) if op.kind == OperationKind.GRADING
-                                           else (share.last_weighed, share.as_stocked))
+                    measured[line.pair] = ((op.date, False, None) if op.kind == OperationKind.GRADING
+                                           else (share.last_weighed, share.as_stocked, share.sample))
             elif line.kind == MovementKind.WEIGHING:
                 if not share.count:
                     raise StockError(StockError.NOTHING_TO_WEIGH, line)
                 share.grams = share.count * line.avg_weight_g
                 share.last_weighed, share.as_stocked = op.date, False
+                share.sample = (line.sample, share.count) if line.sample else None
             else:
                 grams = _arriving(share, line, moved)
                 if not share.count:
                     share.since, share.fish_in, share.deaths, share.culls = op.stocked_on or op.date, 0, 0, 0
-                    share.last_weighed, share.as_stocked = _measured(line, op, measured)
+                    share.last_weighed, share.as_stocked, share.sample = _measured(line, op, measured)
                     share.samples = None
                 share.count += k
                 share.grams += grams

@@ -193,7 +193,8 @@ PLATFORM_TABS = [
     ('server', _('Server'), ['server_silent_minutes']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
-    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'unusual_dose_percent']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'least_weighed_fish',
+                                       'weight_spread_percent', 'least_feed_per_growth', 'unusual_dose_percent']),
 ]
 
 
@@ -370,6 +371,18 @@ class PlatformSettingsForm(TabbedForm):
                                         'delivery, this far above or below the estimate for the batch that day is asked '
                                         'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
                                         'another.'),
+            'least_weighed_fish': _('A sample of fewer fish than this is asked about before it is saved, unless it is every fish in '
+                                    'the unit, and “only 3 fish weighed” stands beside the weight wherever it is used. No authority '
+                                    'sets a number: the average of 30 fish is up to 9 % off by chance, of 100 up to 5 %. 2 to '
+                                    '1000; 30 until you set another.'),
+            'weight_spread_percent': _('How far the weights of the fish of one unit spread around their average (the coefficient of '
+                                       'variation), from which the program works out how far the average of a sample may be off. '
+                                       'Farmed fish of one batch spread by 20 to 30 %; weigh fish one by one to learn yours. 5 to '
+                                       '100; 25 until you set another.'),
+            'least_feed_per_growth': _('A weighing that would mean more growth than the feed recorded since the last measured weight '
+                                       'can give is asked about: a wrong number of fish, a wrong scale, or feed nobody recorded. '
+                                       '0.50 is the lowest feed conversion a feeding table takes here. '
+                                       '0.20 to 2.00 kg of feed for a kilo of growth; 0.50 until you set another.'),
             'unusual_dose_percent': _('The amount of medicine used for a treatment, or taken from the store for it, this far '
                                       'above or below what its dose gives for the fish or the water is asked about in the same '
                                       'way. Half as much again is let through, since the fish’s weight is an estimate and a pack '

@@ -85,7 +85,9 @@ class Track:
     day's ration at any temperature, a stand-in's included, which a threshold and the stock's figures read (REVIEW-06-08
     M5 and M2; None at the start: the measured grams). `feedings`: the ids of the feedings on the days it counts (blind,
     outside the table, capped), whether the person reading its counts may read every one of them (REVIEW-2 M1:
-    farm.feeding.read.counts_shown)."""
+    farm.feeding.read.counts_shown). `eaten_kg`: every kilo its fish were given since their measured points, with an expected
+    FCR or without and above the ration too, less the part of fish that left: what a weighing is asked against (farm/stock/
+    unusual.py)."""
     grams: Decimal = ZERO
     measured_on: date = None
     feed_kg: Decimal = ZERO
@@ -95,6 +97,7 @@ class Track:
     capped: Decimal = None
     capped_days: set = field(default_factory=set)     # the days `capped` credited less than the pages' estimate
     feedings: set = field(default_factory=set)        # the feedings on the days counted
+    eaten_kg: Decimal = ZERO
 
     def __post_init__(self):
         if self.capped is None:
@@ -108,7 +111,7 @@ class Track:
         """The track of some of its fish, `share` of them, weighing `grams` (`capped` in the threshold's estimate)."""
         return Track(grams, self.measured_on, self.feed_kg * share, self.feed_per_fcr * share, set(self.blind_days),
                      set(self.outside_days), grams if capped is None else capped, set(self.capped_days),
-                     set(self.feedings))
+                     set(self.feedings), self.eaten_kg * share)
 
     def merge(self, other):
         """Fish of another track join this one; the older measured point is the estimate's age."""
@@ -118,6 +121,7 @@ class Track:
             self.measured_on = other.measured_on
         self.feed_kg += other.feed_kg
         self.feed_per_fcr += other.feed_per_fcr
+        self.eaten_kg += other.eaten_kg
         self.blind_days |= other.blind_days
         self.outside_days |= other.outside_days
         self.capped_days |= other.capped_days
@@ -130,6 +134,7 @@ class Track:
         self.capped += theirs.capped - capped
         self.feed_kg += theirs.feed_kg
         self.feed_per_fcr += theirs.feed_per_fcr
+        self.eaten_kg += theirs.eaten_kg
         self.blind_days |= theirs.blind_days
         self.outside_days |= theirs.outside_days
         self.capped_days |= theirs.capped_days
@@ -261,6 +266,8 @@ class ShareDay:
     # line says, on the meal board and the monitoring card (REVIEW-3 R3-H1: a batch's count is its own fish's).
     fed_meals: int = 0
     as_stocked: bool = False      # the measured average is the stocking's (7-G3: said "as stocked" with its day)
+    sample: tuple = None          # (the fish that average was weighed on, the fish there then); None: not known (sampled.said)
+    eaten_kg: Decimal = ZERO      # every kilo of feed its fish were given since their measured points (Track.eaten_kg)
     outside_kg: Decimal = ZERO    # the feed given that day outside the table, credited up to its nearest column (8-G1)
     outside_at: Decimal = None    # ... that column's temperature
     outside_days: int = 0         # the feeding days fed outside the table since the measured point (8-G1)
@@ -582,6 +589,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
         grown = grown_of(track.grams / fish) if grown_of is not None else basis
         result.fed_kg += part
         result.fed_meals += feeding.meals or 1
+        track.eaten_kg += part
         if grown.fcr is None:
             result.blind_kg += part
             if not grown.cleaner_fish:      # cleaner fish without a table of their own are not modelled: no gap
@@ -689,6 +697,7 @@ class _Line:
         result = feed(track, share.count, share.avg_weight_g, share.last_weighed, day,
                       self.parts if self.own is None else self.own, self.basis_of, now, self.grown_of, self.had)
         result.batch_id, result.as_stocked, result.start_fish = self.batch_id, share.as_stocked, self.fed_fish
+        result.sample, result.eaten_kg = share.sample, track.eaten_kg
         if self.elsewhere:
             result.start_g, result.capped_start_g = self.start
             result.start = self.basis_of(result.start_g)
@@ -765,6 +774,7 @@ class Projector:
             self.moves.line(line, share.count, out, held)
             track.grams = track.grams - out if share.count else ZERO
             track.capped = track.capped - held if share.count else ZERO
+            track.eaten_kg = track.eaten_kg * share.count / before
         else:
             if line.kind == MovementKind.TRANSFER_IN:
                 self.moves.line(line, share.count)

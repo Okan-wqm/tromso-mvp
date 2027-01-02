@@ -8,8 +8,10 @@ from django.urls import reverse
 
 from core.models import AuditLog, PlatformSettings
 
+from ..feeding.services import record_feeding
+from ..models import Feed
 from ..stock import read, services
-from .helpers import make_facility, no_rise_judged, rows_data
+from .helpers import make_facility, no_rise_judged, role, rows_data
 from .test_stock_at_once import AtOnceCase
 from .test_stock_typed_wrong import MODAL, TypedWrongCase
 
@@ -70,6 +72,9 @@ class SampleAndWeightTests(UnusualCase):
         self.assertEqual(read.stock_of([self.t1])[self.t1.pk].biomass_kg, Decimal(1100))
 
     def test_the_limit_is_the_farms(self):
+        feed = Feed.objects.create(name='Grower 9', code='GR-9', feed_type='grower', pellet_size_mm=Decimal(9))
+        self.user.groups.add(role('Feeds', 'view_feedingrecord', 'add_feedingrecord', 'view_feed'))
+        record_feeding(self.user, unit=self.t1, day=self.day(4), feed=feed, amount_kg=Decimal(50), ack=True)       # grown on feed
         self.assertSaved('weighing', avg_weight_g='150', date=self.day(3).isoformat())            # 50 %: at the limit
         [said], *_rest = self.asked('weighing', avg_weight_g='74', date=self.day(2).isoformat())  # of 150 g
         self.assertIn('An average of 74.0 g is 51 % below the 150.0 g estimated for', said)

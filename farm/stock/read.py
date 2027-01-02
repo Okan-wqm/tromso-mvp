@@ -33,6 +33,7 @@ from farm.models import Batch, Site, StockMovement, StockOperation, Tank, UnitRo
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
 
+from . import sampled
 from .dates import local_today
 from .fold import Line, Op, Share, fold
 from .sizes import Lots, size_mixes
@@ -107,17 +108,17 @@ def _read_lines(batch_ids, include_op=None):
             place=_column('stock_entered_again', F('operation__place'))).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
-            'opening', 'batch__input_date', 'empties', 'place'))
+            'opening', 'batch__input_date', 'empties', 'place', 'sample_count'))
     first = {}
     for row in rows:
         first[row[1]] = min(first.get(row[1], row[0]), row[0])
     ops = {}
     lines = []
     for line_id, op_id, op_kind, op_date, unit_id, batch_id, kind, delta, weight, pair, measured, reason, cleaner, \
-            opening, stocked_on, empties, place in rows:
+            opening, stocked_on, empties, place, sample in rows:
         op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, (place or first[op_id], first[op_id]),
                                       stocked_on if opening else None, bool(empties)))
-        lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
+        lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner), sample))
     return lines
 
 
@@ -922,6 +923,7 @@ class BatchShare:
     siblings: int = 1        # the batches of its kind in the unit, itself included
     lots: list = field(default_factory=list)   # sizes.Lot: its fish by size (a grading's classes kept apart)
     as_stocked: bool = False  # its average last measured is the stocking's mean weight (7-G3)
+    sample: tuple = None      # (the fish that average was weighed on, the fish there then); None: not known (sampled.said)
     batch_life: object = None  # BatchLife: the batch since it was stocked, in every unit (7-G2); None: not read
     # Whether the person looking may read every line of the stay (REVIEW-1 M5; `stay_seen`, asked of LinesSeen when a
     # figure first needs it; None: every line): its own figures (survival here, the losses) are made of every line as the
@@ -1285,6 +1287,11 @@ class UnitStock:
         return day is not None and all(share.as_stocked for share in self.counted if share.last_weighed == day)
 
     @property
+    def sample(self):
+        """The sample its last measured average was weighed on, of several batches the smallest (sampled.fewest)."""
+        return sampled.fewest(share.sample for share in self.counted if share.last_weighed == self.last_weighed)
+
+    @property
     def one_batch(self):
         """The unit's only batch of its kind (its BatchShare), whose batch figures a card can say beside the unit's; None
         with several."""
@@ -1449,7 +1456,7 @@ def _unit_stocks(units, shares, batch_ids, lots=None, lives=None, reads=None):
             stock.setdefault(unit_id, UnitStock(by_id[unit_id])).shares.append(BatchShare(
                 batches[batch_id], share.count, share.grams, share.since, share.last_weighed, share.fish_in,
                 share.deaths, share.culls, lots=lots.of.get((unit_id, batch_id), []) if lots else [],
-                as_stocked=share.as_stocked, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id,
+                as_stocked=share.as_stocked, sample=share.sample, batch_life=(lives or {}).get(batch_id), reads=reads, unit_id=unit_id,
                 samples=share.samples))
     for unit_stock in stock.values():
         kinds = {target: unit_stock.of(target) for target in FeedTarget.values}

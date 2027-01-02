@@ -955,7 +955,10 @@ book had. `check_stock` names such an operation; it stops no other record of its
 
 **Figures that look typed wrong are asked about** (audit STK-12, `farm/stock/unusual.py`: the one place that decides it): a
 loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
-(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
+(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, one of fewer than
+the farm's least number that is not every fish there (30; with how far its average may be off by chance, below), a weighing or a
+grading's lots together above what the fish can have grown to on the feed recorded since their last measured weight (a kilo of growth
+for 0.5 kg of feed at the most, and the 9 % chance adds to an average of 30 fish: 59 kg of feed cannot have taken 600 kg of fish to 870), a weight
 further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
 only when heavier; the lots of a grading together, as its large lot is above the mean, one alone when lighter, and one heavier than the
 largest so many of the fish average where weights spread by that limit: truncation selection of a normal spread, Falconer &
@@ -965,6 +968,14 @@ Nothing is refused: the box "The figures are right" appears with what was typed 
 questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
+
+**How many fish a weight was weighed on is said wherever it is used** (`farm/stock/sampled.py`): "weighed 03.12.2026, 50 fish weighed",
+and of fewer than the farm's least "only 3 fish weighed, ±62 %", on Production units and its drawer, the meal board, the cards, the
+production plans, a harvest's check, the line under an estimated density and every question that runs from that weight ("the weighing of
+only 3 fish (±62 %) on …"). The ± is the 95 % interval of a mean of n fish out of N, t·CV/√n·√((N−n)/(N−1)) (Cochran 1977, ch. 2), with
+the spread of the weights of one unit's fish from the platform settings (25 %): the least a sample may be off, as fish caught where they
+crowd to feed are off by more. It is 0 when every fish was weighed. A weighing that gives an average alone says no number, since none is
+known. The fold carries it (`Share.sample`), so it goes with fish that are moved.
 
 **The day's dead on one page: the mortality round** (`/operations/units/round/`, the button **Mortality round** on Production
 units; `farm/stock/mortality_round.py`). A site, or a production department or a system of it, a row for each batch in a unit
@@ -8486,7 +8497,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
-  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about an amount of medicine this far from its
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about a weighing of fewer fish than** (2 to 1000, 30), **The weights of a unit’s fish spread by (%)** (5 to
+  100, 25) and **The least feed that can give a kilo of growth (kg)** (0.20 to 2.00, 0.50, the lowest feed conversion a feeding table
+  takes): `least_weighed_fish()`, `weight_spread_percent()`, `least_feed_per_growth()`. No authority sets any of the three; they are the
+  program's own. **Ask about an amount of medicine this far from its
   dose (%)**, 10 to 1000, 50 until the owner sets another, confirmed with the farm's vet (`unusual_dose_percent()`,
   `farm/health/dose.py`): half as much again is let through, as the fish's weight is an estimate and a pack is seldom used
   to the gram; from 100 % only too much is asked about.

@@ -10,7 +10,11 @@ Asked, in this order:
   (core.platform.unusual_loss_percent); never one fish, nor exactly all of them: neither is a zero too many (STK-V3);
 - deaths that take the unit to critical by the farm's mortality limits, or its day past the day's critical one (farm/stock/
   raised.py, Setup › Reference data › Mortality limits): a count to check, and what is to be done when it is right;
-- a sample of more fish than the unit holds (STK-12);
+- a sample of more fish than the unit holds (STK-12), and one of fewer than the farm's least (core.platform.least_weighed_fish)
+  that is not every fish there: with how far its average may be off by chance (farm/stock/sampled.py);
+- a weighing, or a grading's lots together, above what the fish can have grown to: their last measured weight and the feed recorded
+  for them since, at the least feed that can give a kilo of growth (core.platform.least_feed_per_growth), and what chance
+  adds to an average of the farm's least sample (`_too_grown`);
 - a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
   the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the small ones (STK-V2). A
   grading sorts by size, so its large lot is above the mean: its lots are compared together, one alone when lighter, and a
@@ -38,8 +42,8 @@ from core.templatetags.dates import site_clock
 
 from ..models import StockOperation
 from ..models.stock import AdjustmentReason, MovementKind, OperationKind
-from ..templatetags.stock import number
-from . import raised, read, said
+from ..templatetags.stock import kilos, number
+from . import raised, read, said, sampled
 
 LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
 
@@ -85,6 +89,8 @@ def questions(kind, day, entries, answer, today, species=None, by=None, place=No
     for entry in entries:
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
+        elif entry.sample_count and sampled.too_few(entry.sample_count, book.get(_key(entry), 0)):
+            found.append(_few(entry, day, book[_key(entry)]))
     found.extend(_weights(kind, day, entries, book))
     again = _twice(kind, day, entries, species, by)
     found.extend(_again(operation, entries) for operation in again)
@@ -138,6 +144,20 @@ def _sample(entry, day, book):
         'date': _day(day)}
 
 
+def _few(entry, day, book):
+    def say():
+        words = {'count': number(entry.sample_count), 'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code,
+                 'date': _day(day), 'spread': platform.weight_spread_percent(), 'least': platform.least_weighed_fish()}
+        off = sampled.off_percent(entry.sample_count, book)
+        if off is None:
+            return _('Only 1 of the %(book)s fish of %(batch)s in %(unit)s was weighed on %(date)s. One fish does not say what they '
+                     'average, and their ration, density and doses of medicine go by it. Weigh at least %(least)s.') % words
+        return _('Only %(count)s of the %(book)s fish of %(batch)s in %(unit)s were weighed on %(date)s. Where weights spread by '
+                 '%(spread)s %%, the average of so few is up to %(percent)s %% off by chance, and their ration, density and doses of '
+                 'medicine go by it. Weigh at least %(least)s.') % {**words, 'percent': number(off)}
+    return say
+
+
 def _entered(entry):
     """The average weight in grams a line's figures say, or None."""
     if entry.avg_weight_g is not None:
@@ -158,8 +178,8 @@ def _weights(kind, day, entries, book):
     found = []
     for entry in weighed:
         unit_day = days.get((entry.unit.pk, day))
-        expected = next((share.start_g for share in (unit_day.shares if unit_day else [])
-                         if share.batch_id == entry.batch.pk), None)
+        share = next((share for share in (unit_day.shares if unit_day else []) if share.batch_id == entry.batch.pk), None)
+        expected = share.start_g if share is not None else None
         if not expected:
             continue
         if kind == OperationKind.GRADING and entry is weighed[0]:       # one batch out of one unit: one estimate
@@ -168,11 +188,38 @@ def _weights(kind, day, entries, book):
             if abs(percent) > limit:
                 found.append(_weight(entry, day, together, expected, percent, limit, graded=True))
             else:
-                found.extend(_too_large(weighed, day, book[_key(entry)], max(together, expected), expected, limit))
+                found.extend(_too_large(weighed, day, book[_key(entry)], max(together, expected), expected, limit)
+                             or [_too_grown(entry, day, together, share)])
         percent = 100 * (_entered(entry) - expected) / expected
+        if kind == OperationKind.WEIGHING and percent <= limit:         # further from the estimate it is asked about as that
+            found.append(_too_grown(entry, day, _entered(entry), share))
         if (percent > limit and kind != OperationKind.GRADING) or (percent < -limit and entry.kind not in LOSSES):
             found.append(_weight(entry, day, _entered(entry), expected, percent, limit))
     return found
+
+
+def _too_grown(entry, day, grams, share):
+    """The question of an average no feed can have given these fish, or None. Growth is made of feed: their biomass at their last
+    measured weight and the feed recorded for them since (projection.ShareDay.eaten_kg, that day's too), a kilo of growth for
+    every so many kilos of it (the farm's setting, 0.5: the lowest feed conversion a feeding table here takes). What chance adds
+    to an average of the farm's least sample is let through, so that a true weighing soon after another is not asked about."""
+    if not share.measured_g or not share.fish:
+        return None
+    least, feed = platform.least_weighed_fish(), platform.least_feed_per_growth()
+    chance = Decimal(sampled.off_percent(least, max(share.fish, least + 1)))
+    most = (share.measured_g + share.eaten_kg / feed * 1000 / share.fish) * (1 + chance / 100)
+    if grams <= most:
+        return None
+
+    def say():
+        from ..feeding.read import anchor_of
+        return _('%(batch)s in %(unit)s averaged %(from)s g (%(anchor)s). With the %(fed)s recorded as fed to them since, they can '
+                 'average %(most)s g at most on %(date)s, and %(grams)s g was entered. Check the weight, the number of fish '
+                 'weighed and the unit, and that every feeding is recorded.') % {
+            'batch': entry.batch.code, 'unit': entry.unit.code, 'from': number(share.measured_g, 1),
+            'anchor': anchor_of([share]) or _('as last measured'), 'fed': kilos(share.eaten_kg), 'most': number(most, 1),
+            'date': _day(day), 'grams': number(grams, 1)}
+    return say
 
 
 def _together(lots, book):

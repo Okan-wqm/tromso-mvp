@@ -20,6 +20,9 @@ read, so a rule that depends on one cannot read it its own way.
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
   `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
+  `least_weighed_fish()`, `weight_spread_percent()`: the fewest fish a weighing is not asked about, and how far the weights of
+  a unit's fish spread (farm/stock/sampled.py); `least_feed_per_growth()`: the least feed that can give a kilo of growth
+  (farm/stock/unusual.py);
   `round_by_hour()`: by which hour of a site's day its daily round is done (farm/stock/looked.py);
   `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
@@ -268,6 +271,21 @@ def unusual_loss_percent():
 def unusual_weight_percent():
     """How many percent from the estimate a weight entered is asked about (farm/stock/unusual.py)."""
     return current().unusual_weight_percent
+
+
+def least_weighed_fish():
+    """A weighing of fewer fish than these is asked about, and said wherever its weight is used (farm/stock/sampled.py)."""
+    return current().least_weighed_fish
+
+
+def weight_spread_percent():
+    """How far the weights of the fish of one unit spread: their coefficient of variation in % (farm/stock/sampled.py)."""
+    return current().weight_spread_percent
+
+
+def least_feed_per_growth():
+    """The least feed (kg) that can give a kilo of growth: a weight that would need less is asked about (farm/stock/unusual.py)."""
+    return current().least_feed_per_growth
 
 
 def unusual_dose_percent():

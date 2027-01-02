@@ -136,11 +136,18 @@ def measured_unread(share):
 
 @register.filter
 def last_weighed_said(stock):
-    """The day a unit's fish were last weighed: the date alone; what it was when it was a stocking, and that the day is not
+    """The day a unit's fish were last weighed: the date, and the fish weighed; what it was when it was a stocking, and that the day is not
     shown, in words (`weighed_said`)."""
     if stock.last_weighed is None or stock.as_stocked or measured_unread(stock):
         return weighed_said(stock)
-    return formats.date_format(stock.last_weighed, 'DATE_FORMAT')
+    return _with_sample(formats.date_format(stock.last_weighed, 'DATE_FORMAT'), stock)
+
+
+def _with_sample(said, share):
+    """`said` and how many fish that weight was weighed on, where it is known (farm.stock.sampled.said)."""
+    from farm.stock.sampled import said as sample_said
+    sample = sample_said(getattr(share, 'sample', None))
+    return f'{said}, {sample}' if sample else said
 
 
 @register.filter
@@ -155,6 +162,7 @@ def since_said(share):
 def weighed_said(share):
     """When a share's (a unit's, a day's line's) average was measured, in words (7-G3): "weighed 23.11.2026"; "as
     stocked 23.11.2026" for a stocking's mean weight, never said as a farm weighing; "as stocked" when no day is known.
+    With the fish weighed, where they are known: "weighed 23.11.2026, only 3 fish weighed, ±62 %" (farm/stock/sampled.py).
     Anything with `last_weighed` and `as_stocked` (stock.read BatchShare and UnitStock, feeding.projection ShareDay)."""
     day = getattr(share, 'last_weighed', None)
     if day is None:
@@ -162,7 +170,7 @@ def weighed_said(share):
     if measured_unread(share):
         return _('as stocked, the day not shown') if getattr(share, 'as_stocked', False) else _('weighed, the day not shown')
     words = _('as stocked %(date)s') if getattr(share, 'as_stocked', False) else _('weighed %(date)s')
-    return words % {'date': formats.date_format(day, 'DATE_FORMAT')}
+    return _with_sample(words % {'date': formats.date_format(day, 'DATE_FORMAT')}, share)
 
 
 @register.filter
@@ -175,4 +183,4 @@ def measured_said(share):
     if measured_unread(share):
         return f'{weight} {weighed_said(share)}'
     words = _('%(weight)s as stocked %(date)s') if share.as_stocked else _('%(weight)s weighed %(date)s')
-    return words % {'weight': weight, 'date': formats.date_format(day, 'DATE_FORMAT')}
+    return _with_sample(words % {'weight': weight, 'date': formats.date_format(day, 'DATE_FORMAT')}, share)

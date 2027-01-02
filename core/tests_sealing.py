@@ -269,6 +269,8 @@ SYSTEM_CALLS = {
                                     'in its place, one the person may not see too',
     'farm/health/effect.py:carry': 'what was said of a treatment’s effect goes with the one entered in its place, which the person '
                                    'corrects; nothing of it is shown',
+    'farm/health/prescriptions.py:carry': 'the copies of a treatment’s prescription go with the one entered in its place, by the person '
+                                          'who corrects it; nothing of them is said',
     'farm/health/repeated.py:asked': 'the same substance given to the same fish, in whichever unit: of a course hidden from the person '
                                      'only that there was one is said',
     'farm/health/services.py:product_text_asked': 'the withdrawal’s facts: the species of the treated fish choose the product text’s '
@@ -910,6 +912,8 @@ SEALED_JOINS = {
     **_joins('farm/health/cases.py:of_batch', ('operation__movements__batch',),
              'the lines of the harvest the case itself is of: a case is sealed by its harvest, so one hidden from the person is not '
              'among the rows the join chooses from'),
+    **_joins('farm/health/services.py:sampled', ('units',), 'the sedation of this unit that day, read by who records another: one they may '
+             'not see is not counted, and recording a second only holds the fish the same'),
     **_joins('farm/health/effect.py:waiting', ('effects__isnull',), 'a treatment’s own words of its effect, sealed as the treatment is'),
     **_joins('farm/resources/equipment.py:EquipmentResource.filter_list', ('children', 'children__is_deleted'),
              '`children` here is a piece of equipment\'s parts (Equipment is exempt), not a system\'s nested loops: a '

@@ -20,8 +20,9 @@ from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
 from core import audit, sealing
-from farm.models import StockMovement, Treatment, TreatmentMove
+from farm.models import Treatment, TreatmentMove
 from farm.models.stock import MovementKind, OperationKind
+from farm.stock import read as stock_read
 from farm.stock.dates import day_of, earliest_today, shown_date
 
 MOVES = (OperationKind.TRANSFER, OperationKind.GRADING)
@@ -205,15 +206,9 @@ def brought(units, since=None):
     if not running:
         return found
     first = min(min(day, day_of(treatment.created_at, None) - timedelta(days=1)) for given in running.values() for day, treatment in given)
-    into = (StockMovement.objects.filter(unit__in=list(found), kind=MovementKind.TRANSFER_IN, operation__is_deleted=False,
-                                         operation__date__gte=first).values_list('operation', 'pair', 'unit', 'operation__date', 'operation__created_at'))
-    into = {(operation, pair): (unit, day, recorded) for operation, pair, unit, day, recorded in into}
-    out = StockMovement.objects.filter(operation__in={operation for operation, _pair in into}, unit__in=list(running),
-                                       kind=MovementKind.TRANSFER_OUT).values_list('operation', 'pair', 'unit')
     seen = {}
-    for operation, pair, left in out:
-        unit_id, day, recorded = into.get((operation, pair), (None, None, None))
-        for began, treatment in running[left] if unit_id is not None else ():
+    for operation, _batch_id, day, recorded, left, unit_id in stock_read.moves(first, into=set(found)):
+        for began, treatment in running.get(left, ()):
             own = {unit.pk for unit in treatment.units.all()}
             # in the middle of the course, or after it was planned and before it began
             crossed = began <= day < treatment.end_date or _to_come(treatment, day) and recorded > treatment.created_at

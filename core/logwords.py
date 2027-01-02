@@ -33,7 +33,7 @@ CURRENCY = '[A-Z]{3}'
 TYPED = {
     'Reason', 'Reason for voiding', 'Reason for lifting', 'Reason it left', 'Reason it ended', 'Why', 'Why it is closed',
     'Why it is corrected', 'Why it is switched off', 'Instruction', 'Carried out by', 'Mattilsynet’s permission',
-    'Receipt or reference', 'Note', 'Checklist', 'Contacts', 'Channel name', 'Stored file',
+    'Receipt or reference', 'Note', 'Checklist', 'Contacts', 'Channel name', 'Stored file', 'Copy of the prescription',
     # the product's frame around a person's words: "Placed by hand: <why>", "Cold (8); 2 replicates"
     'Allocation', 'Design',
 }

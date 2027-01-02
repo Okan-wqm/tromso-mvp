@@ -7,7 +7,6 @@ Asked in the treatment's dialog, never refused: a second bath may be just what t
 course the person may not see is said without its days. Not asked of a vaccine (its second dose is the same substance) or a sedative,
 nor of a chitin synthesis inhibitor in the feed, which has the law's own, longer rule (farm/health/chitin.py). Substances of one group
 with another name (two pyrethroids) are not known to be alike: the medicine's record has no group."""
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -15,9 +14,8 @@ from django.db.models import Q
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, sealing
-from farm.models import StockMovement, Treatment
+from farm.models import Treatment
 from farm.models.health import TreatmentMethod
-from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import shown_date
 
@@ -75,25 +73,11 @@ def _reached(course, batch_ids, moves):
     there = set()
     for batch_id in batch_ids:
         units = set(courses.places(course))
-        for day, left, came in moves[batch_id]:
-            if left in units and day >= course.start_date:
-                units.add(came)
+        for move in moves:
+            if move.batch == batch_id and move.left in units and move.day >= course.start_date:
+                units.add(move.came)
         there |= {(unit_id, batch_id) for unit_id in units}
     return there
-
-
-def _moves(batch_ids, since):
-    """{batch id: [(day, the unit left, the unit come to)]} of the live moves of these batches, the first first."""
-    ends = defaultdict(dict)
-    for operation, pair, kind, unit_id, batch_id, day in (StockMovement.objects.filter(
-            kind__in=(MovementKind.TRANSFER_OUT, MovementKind.TRANSFER_IN), batch__in=batch_ids, operation__is_deleted=False,
-            operation__date__gte=since).order_by('operation__date', 'operation__created_at', 'pk')
-            .values_list('operation', 'pair', 'kind', 'unit', 'batch', 'operation__date')):
-        ends[(operation, pair, batch_id, day)][kind] = unit_id
-    found = defaultdict(list)
-    for (_operation, _pair, batch_id, day), pair in ends.items():
-        found[batch_id].append((day, pair.get(MovementKind.TRANSFER_OUT), pair.get(MovementKind.TRANSFER_IN)))
-    return found
 
 
 def asked(units, first, last, medicine, without=None):
@@ -112,7 +96,7 @@ def asked(units, first, last, medicine, without=None):
         spans, unit_ids = stock_read.Spans(), [unit.pk for unit in units]
         here = spans.between(unit_ids, first, last)
         met = withdrawal.met_by(spans, rows)
-        moves = _moves(here, min(row.start_date for row in rows)) if here else {}
+        moves = stock_read.moves(min(row.start_date for row in rows), batches=here) if here else []
         found = []
         for row in rows:
             shared = met[row.pk] & here

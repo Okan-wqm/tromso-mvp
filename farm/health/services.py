@@ -45,7 +45,7 @@ from farm.feeding import read as feeding_read
 from farm.handling import check, withdrawal as registry
 from farm.health import arrival, chitin, courses, dose, effect, late, lice, partial, prescriptions, read as health_read, repeated, store, withdrawal
 from farm import withdrawal_gate as gate
-from farm.models import (Batch, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
+from farm.models import (HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Tank, Treatment,
                          WithdrawalFloor)
 from farm.models.handling import HandlingKind
 from farm.models.health import (
@@ -292,7 +292,7 @@ def product_text_asked(units, course):
     course.end_date = last
     with sealing.system('the species in the treated units: which withdrawal rows a course is held by'):
         met = stock_read.Spans().met([unit.pk for unit in units], course.start_date, last)
-        species = set(Batch.all_objects.filter(pk__in=met).values_list('species_id', flat=True))
+        species = {batch.species_id for batch in stock_read.batches_of(met).values()}
         rows = list(MedicineWithdrawal.objects.filter(medicine=course.medicine_id))
     found = {row.pk: row for row in (withdrawal.row_for(rows, each) for each in species or {None}) if row is not None}
     rules = [withdrawal.Rule.of(row, None, course) for _pk, row in sorted(found.items())]

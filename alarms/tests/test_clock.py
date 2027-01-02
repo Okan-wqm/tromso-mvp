@@ -300,8 +300,9 @@ class TooOldMeasurementTests(ClockCase):
         with reads() as found:
             skew = sensor_clock.skews(self.now, [self.device.pk])[self.device.pk]
         self.assertEqual((skew.received_at, skew.at_least), (self.now, True))
-        # a handful of index entries and rows (CI: 3), never the 5000: without the bound it is a scan of all of them
-        self.assertLessEqual(found.read('sensors_dead_letter'), 10, found.described('sensors_dead_letter', 10))
+        # a handful of index entries and rows (CI: 3; some tens where the letters of tests before this one, taken back, are not
+        # vacuumed yet), never the 5000: without the bound it is a scan of all of them
+        self.assertLessEqual(found.read('sensors_dead_letter'), 100, found.described('sensors_dead_letter', 100))
 
     def test_a_skew_measured_from_good_values_is_kept_beside_too_old_letters(self):
         """A right clock replaying a backlog older than the late limit: its good values measure it; the too-old letters

@@ -24,7 +24,7 @@ export function bindFilters(doc: Document = document): void {
     const form = within(event);
     const box = event.target as HTMLElement;
     if (!form || !byHand || !box.matches('select, input[type="checkbox"]') || !box.closest('[data-often]')) return;
-    if (!matchMedia('(max-width: 639px)').matches) form.requestSubmit();
+    if (!matchMedia('(max-width: 899px)').matches) form.requestSubmit();
   });
   doc.addEventListener('submit', (event) => {
     const form = within(event);

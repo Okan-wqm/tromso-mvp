@@ -9946,7 +9946,7 @@ Pages drawn by an island in the new look (the classic page is behind `?ui=classi
     of `chips` or the `alert`, in a kind of `AT_ONCE` (critical, warning, stale, hold), never an item of `sub`.
   - **Widths go by what the columns hold**: the two columns with the longest words get the room (`wide` says otherwise), figures
     never wrap, a unit stands in the head. At 1280 px no list's last columns lie under its actions; a table wider than its
-    frame scrolls in it, its actions at the frame's right edge (under 640 px they stand in the row's card).
+    frame scrolls in it, its actions at the frame's right edge (under 900 px they stand in the row's card).
   - **On a phone a card has its name and four values**, or those the list names (`column(..., phone=)`), and whatever is in
     `AT_ONCE`; the others open with the same "Details".
   - **A row's actions**: the one that comes next with its word (`labelled`), every other in one menu with words (`word`), what
@@ -10640,8 +10640,8 @@ shows the current tab, the charts' text size):
 - **A field keeps its distance from what follows it**, in both looks: a grid of fields gives it (`.form-grid`, `.ui-form-grid`), a
   field that stands in its form or a notice itself has it as its own margin. Without it a label is read as the box's above it.
   `frontend/test/fieldgap.browser.test.ts` reads from the templates what a field stands in and measures each, a new one too.
-- **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
-  on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
+- **On a phone a list's row is a card** (under 900 px: a tablet held upright too, and an office screen at 200 %; the rows of a form
+  under 640 px): its name, then each value under its column's name, two on a line (four from 640 px), its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
   columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`
   sets it on every `.data-table` and `.ui-table` a template writes, the parts that come later included, and takes the names
   from the table's own heads; the islands' `ui/Table.tsx` says it itself. A table that is **read across** (a week's days,
@@ -10655,7 +10655,8 @@ shows the current tab, the charts' text size):
   the Add link stay outside. One rule for both looks, `core/folded.py`: an island's toolbar is made by `core/listprops.bar`,
   a form the server draws stands in `{% folded_filters %}`, which reads the filters back from the form's own markup (a new
   form without it fails `core/tests_folded.py`; `templates/crud/list.html` has it around every tab's block `filters`).
-  A list of the new look has its own toolbar (How a list reads): chips in place of the words, and `{% list_bar %}` around a form.
+  A list of the new look has its own toolbar (How a list reads): chips in place of the words, and `{% list_bar %}` around a form;
+  it is one line from 900 px, the search and the button below, as its rows are cards there.
   The button is a `<details>` that holds nothing: ds.css hides what follows it while it is closed, so it needs no script, the
   keyboard and a screen reader know it, and from 640 px no box is another than before. An introduction is cut
   from 240 characters (`info` and `neutral` notices of words alone, a tab's block `notice` or `{% folded_intro %}`); a

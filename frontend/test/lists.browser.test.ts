@@ -154,9 +154,22 @@ test('a list in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
       const head = await tab.evaluate(() => document.querySelector('.ui-table thead th')?.getBoundingClientRect().top ?? -1);
       assert.ok(head >= 0 && head < 120, `the heads are at ${head}`);
       await tab.close();
-      const narrow = await opened(browser, origin, 660);
-      assert.ok(await narrow.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'the page never scrolls sideways');
-      await narrow.close();
+    });
+
+    // a tablet held upright, an office screen at 200 %: the last columns (a withdrawal among them) lay under the row's actions
+    await t.test('between a phone and a desk a row is a card, with nothing of it past an edge', async () => {
+      for (const width of [640, 768, 899]) {
+        const tab = await opened(browser, origin, width);
+        assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${width}: the page never scrolls sideways`);
+        assert.ok(await tab.evaluate(() => { const frame = document.querySelector('.ui-table-wrap'); return frame !== null && frame.scrollWidth <= frame.clientWidth + 1; }), `${width}: the list neither`);
+        assert.ok(await seen(tab, '#content .ui-filters-button summary') && !(await seen(tab, 'label[data-often]')), `${width}: one button for the filters, the sorting among them`);
+        await tab.click('#content .ui-row-open >> nth=0');
+        assert.ok(await seen(tab, FOLD), `${width}: its card opens`);
+        await tab.close();
+      }
+      const desk = await opened(browser, origin, 900);
+      assert.ok(await seen(desk, '#content thead th'), 'a table from 900 px');
+      await desk.close();
     });
 
     await t.test('a row and a card are short', async () => {

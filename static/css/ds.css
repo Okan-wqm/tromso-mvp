@@ -196,7 +196,7 @@
 .ui-in-force a:hover { border-color: var(--crit-text); }
 .ui-in-force-clear { display: inline-flex; align-items: center; min-height: 28px; padding: 0 var(--space-2); color: var(--action); font-weight: 600; }
 @media (pointer: coarse) { .ui-in-force :is(a, li > span) { min-height: 44px; } }
-@media (min-width: 640px) {
+@media (min-width: 900px) {
   .ui-list-filters > .ui-filters-button[data-phone], .ui-filters-all, .ui-sort-choice { display: none !important; }
   .ui-filters-button[data-phone] ~ .ui-filters-more { display: none; }
   /* a choice says what it is by its first line ("All sites"); a day by its name beside it */
@@ -205,8 +205,8 @@
   /* for the keyboard: a choice made by hand applies by itself (frontend/filters.ts); in sight when it is reached, or where no script runs */
   .ui-filters-enter:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 640px) and (scripting: none) { .ui-filters-enter.ui-filters-enter { position: static; width: auto; height: auto; min-height: var(--h); padding: 0 var(--space-4); clip-path: none; } }
-@media (max-width: 639px) {
+@media (min-width: 900px) and (scripting: none) { .ui-filters-enter.ui-filters-enter { position: static; width: auto; height: auto; min-height: var(--h); padding: 0 var(--space-4); clip-path: none; } }
+@media (max-width: 899px) {
   .ui-week-ways { flex: 1 1 100%; flex-wrap: wrap; }
   .ui-week-ways > .ui-head-range { order: -1; flex: 1 1 100%; }
   .ui-week-ways > .ui-btn { flex: 1 1 auto; }
@@ -661,9 +661,17 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   .data-table td.row-actions:has(.button, .ui-btn) > * { margin: 0 0 var(--space-1) var(--space-1); }
   .data-table td.row-actions :is(.button, .ui-btn) { padding-inline: var(--space-3); overflow-wrap: normal; white-space: nowrap; }
 }
+/* a tablet held sideways (1024 px): the same columns, closer still */
+@media screen and (min-width: 900px) and (max-width: 1199px) {
+  [data-ui="next"] :is(.ui-table-wrap, .table-wrap):is(*, :has(thead th:nth-child(8))) { --cell-px: 6px; }
+  .ui-table thead th[data-wide] { min-width: 8rem; }
+  .ui-table thead th[data-wide="long"] { min-width: 10rem; }
+  .ui-table tbody td:has(> .ui-cell-sub) { min-width: 5.5rem; }
+}
 .ui-table :is(th, td).ui-actions { position: sticky; right: 0; padding-top: var(--space-1); padding-bottom: var(--space-1); background: var(--plate, var(--surface-sheet)); box-shadow: -1px 0 0 var(--line-hair); vertical-align: middle; }
 .ui-table thead th.ui-actions { background: var(--surface-sunken); }
 .ui-table .ui-actions { width: 1%; white-space: nowrap; }
+.ui-table:has(.ui-actions):not(:has(td.ui-actions :is(a, button))) .ui-actions { display: none; }      /* a reader who may do nothing to any row: no empty column */
 /* On a phone a row's actions scroll with their row: kept at the frame's right edge, a column of labelled actions (Growth
    plan, Plan harvest, Delete) covered most of every row at 390 px and hid its name (COVERAGE.md backlog;
    frontend/test/listactions.browser.test.ts). From 640 px they stay at the edge while a wide table scrolls. */
@@ -696,7 +704,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-row-parts > div { min-width: 0; }
 .ui-row-parts dt { color: var(--text-3); font-size: var(--fs-caption); }
 .ui-row-parts dd { margin: 0; color: var(--text-1); overflow-wrap: anywhere; white-space: pre-wrap; }
-@media screen and (min-width: 640px) {
+@media screen and (min-width: 900px) {
   .ui-row-open[data-phone], .ui-row-open-word { display: none; }
   .ui-table[data-folds] > :is(thead, tbody) > tr:not(.ui-row-fold) > :first-child { padding-left: 38px; }
   .ui-table[data-folds] > tbody > tr:not(.ui-row-fold) > :first-child { position: relative; }
@@ -706,7 +714,7 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   tr[data-open]:has(+ .ui-row-fold) > *, .ui-table .ui-row-fold:hover > * { background: var(--surface-sunken); }
   .ui-row-fold > td { background: var(--surface-sunken); }
 }
-@media screen and (min-width: 640px) and (pointer: coarse) {
+@media screen and (min-width: 900px) and (pointer: coarse) {
   .ui-row-open { top: 0; left: 0; width: 44px; height: 44px; }
   .ui-table[data-folds] > :is(thead, tbody) > tr:not(.ui-row-fold) > :first-child { padding-left: 46px; }
 }
@@ -733,25 +741,24 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    that says so (data-cards: every list, frontend/cards.ts and ui/Table.tsx; RowGrid's rows of a form over four columns) shows
    each value under its column's name (data-label). So a row's warning, the word behind its colour and its actions, which stand
    in its last columns, are in sight without a sideways scroll. The head stays for a screen reader. From 640 px, and on paper,
-   it is the table it always was. The name is said three times to outrank the table's and the columns' own widths and places. */
-@media screen and (max-width: 639px) {
-  table[data-cards][data-cards][data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr,
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
-  table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
-  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
-  table[data-cards] > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
-  table[data-cards][data-cards] > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
-  table[data-cards] .ui-row-actions { flex-wrap: wrap; }
-  table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
-  /* the rows of a form: a card each, a field on each line */
-  table.grid-table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
+   it is the table it always was. A list's rows are cards up to 899 px: on a tablet held upright and at 200 % on an office screen
+   its last columns, a withdrawal among them, lay under its actions; the rows of a form stay a table there. The name is said three times to outrank the table's and the columns' own widths and places. */
+@media screen and (max-width: 899px) {
+  table[data-cards][data-cards][data-cards]:not(.grid-table), table[data-cards]:not(.grid-table) > tbody, table[data-cards]:not(.grid-table) > tbody > tr,
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
+  table[data-cards]:not(.grid-table) > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
+  table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
+  table[data-cards]:not(.grid-table) > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
+  table[data-cards][data-cards]:not(.grid-table) > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
+  table[data-cards]:not(.grid-table) .ui-row-actions { flex-wrap: wrap; }
+  table[data-cards]:not(.grid-table) > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
   /* the rows of a list: its name over the whole width, its values two on a line, its actions at the foot, a line between two rows */
   table[data-cards]:not(.grid-table) > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding: var(--space-2) 0; border-bottom: 1px solid var(--line-control); }
   table[data-cards]:not(.grid-table) > tbody:last-child > tr:last-child { border-bottom: 0; }
   table[data-cards]:not(.grid-table) > tbody > tr > :is([data-label=""], [data-wide], [colspan]:not([colspan="1"])) { grid-column: 1 / -1; }
   /* the card's further values, and its fold-out, open with its button, which stands at the right of its name */
-  table[data-cards]:not(.grid-table) > tbody > tr:not([data-open]) > td[data-later], table[data-cards] > tbody > tr > td[data-later]:empty { display: none; }
+  table[data-cards]:not(.grid-table) > tbody > tr:not([data-open]) > td[data-later], table[data-cards]:not(.grid-table) > tbody > tr > td[data-later][data-later]:empty { display: none; }
   table[data-cards][data-cards][data-cards]:not(.grid-table) > tbody > tr.ui-row-fold[hidden] { display: none; }
   table[data-cards]:not(.grid-table) > tbody > tr[data-open]:has(+ .ui-row-fold:not([hidden])) { border-bottom: 0; }
   table[data-cards]:not(.grid-table) > tbody > tr:not(.ui-row-fold) { position: relative; }
@@ -769,6 +776,23 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
   table[data-cards][data-cards][data-cards] > tbody > tr:has(> .ui-actions > .ui-row-actions > .ui-menu-open:first-child) > th:has(> .ui-row-open) { padding-right: 9rem; }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="critical"] { box-shadow: var(--edge-crit); }
   table[data-cards]:not(.grid-table) > tbody > tr[data-status="warning"] { box-shadow: var(--edge-warn); }
+}
+@media screen and (min-width: 640px) and (max-width: 899px) {
+  table[data-cards]:not(.grid-table) > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  table[data-cards]:not(.grid-table) > tbody > tr > [data-wide][data-wide]:not([data-label=""]) { grid-column: span 3; }
+  .ui-list-bar .ui-list-filters :is(label, .ui-filters-more > label):is(label) { flex: 1 1 40%; }
+}
+@media screen and (max-width: 639px) {
+  table.grid-table[data-cards][data-cards][data-cards], table.grid-table[data-cards] > tbody, table.grid-table[data-cards] > tbody > tr,
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
+  table.grid-table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
+  table.grid-table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
+  table.grid-table[data-cards] > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
+  table.grid-table[data-cards][data-cards] > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
+  table.grid-table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
+  /* the rows of a form: a card each, a field on each line */
+  table.grid-table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
 }
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
 /* A row of many fields (a delivery's line has ten) is a card at every width, each field under its name and as many beside each

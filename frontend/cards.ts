@@ -1,4 +1,4 @@
-// A list on a phone: under 640 px each row stands as a card, each value under its column's name (static/css/ds.css,
+// A list on a phone: under 900 px each row stands as a card, each value under its column's name (static/css/ds.css,
 // table[data-cards]), so what a farmer in the field must see is never past a sideways scroll: a row's warning is mostly its
 // last column, and its actions come after it. One rule for every list a template writes, in both looks; the islands' lists
 // say it themselves (ui/Table.tsx, ui/RowGrid.tsx). The names are the table's own heads, so a page has nothing to write twice.

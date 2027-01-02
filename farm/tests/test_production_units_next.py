@@ -67,7 +67,7 @@ def old_values(props, language):
     with translation.override(language):
         old, both = gettext('no recent data'), gettext('%(status)s, no recent data')
     cells = [row['cells']['unit'] for row in props['table']['rows']]
-    return {both % {'status': cell['chips'][0]['text']}: old for cell in cells if cell['chips'] and cell['alert'] and cell['alert']['text'] == old}
+    return {both % {'status': cell['chips'][0]['text']}: old for cell in cells if cell.get('alert', {}).get('text') == old}
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)

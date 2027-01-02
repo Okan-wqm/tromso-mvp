@@ -19,7 +19,8 @@ from core.testing import LookPages, one_moment
 
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
-    HandlingAcknowledgement, ProductionDepartment, Site, StockMovement, StockOperation, System, Tank, WithdrawalAcknowledgement,
+    HandlingAcknowledgement, MortalityLimit, ProductionDepartment, Site, StockMovement, StockOperation, System, Tank,
+    WithdrawalAcknowledgement,
 )
 from ..stock import integrity, read, services
 from ..stock.dates import site_today
@@ -512,6 +513,26 @@ class BudgetTests(RoundCase):
         four = self.counted(lambda: services.record_mortality_round(self.user, day=self.today, rows=rows[4:8]))
         # the locks with what they read and the withdrawal guard, more than half of a record's statements, are the round's
         self.assertLessEqual((four - two) / 2, one / 2, (one, two, four))
+
+
+    def test_the_mortality_limits_are_read_once_for_the_round(self):
+        """The independent check's finding 4: with limits on file each row read them, the stock, the estimates and the week again, 19
+        statements a row."""
+        units = [make_unit(f'B-{number:02d}', self.hall) for number in range(12)]
+        rows = [services.DeadRow(unit, self.stock(unit, count=500), 1, 'unknown', answer=services.unusual.Answer('', self.today))
+                for unit in units]
+
+        def a_row(of):
+            two, four = (self.counted(lambda: services.record_mortality_round(self.user, day=self.today, rows=some)) for some in (of[:2], of[2:]))
+            return (four - two) / 2
+        without = a_row(rows[:6])
+        for target in ('production', 'cleaner_fish'):
+            MortalityLimit.objects.create(target=target, from_weight_g=0, day_warning=1, day_critical=2, week_warning=2, week_critical=4,
+                                          least_dead=1)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(a_row(rows[6:]), without)
+        of_table = {table: sum(f'FROM "{table}"' in query['sql'] for query in queries) for table in ('mortality_limits', 'unit_rounds')}
+        self.assertEqual(of_table, {'mortality_limits': 2, 'unit_rounds': 2}, 'once for each of the two rounds')
 
 
 class TurnsTests(Walked, TransactionTestCase):

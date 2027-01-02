@@ -67,10 +67,11 @@ def left_open(day, opened, today):
                       'date if it happened today.') % {'opened': _day(day), 'today': _day(today)}]
 
 
-def questions(kind, day, entries, answer, today, species=None, by=None, place=None):
+def questions(kind, day, entries, answer, today, species=None, by=None, place=None, rise=None):
     """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
     whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
-    stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again."""
+    stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again;
+    `rise`: what the dead of a whole round are judged by (raised.Asked), read once for its rows."""
     found = left_open(day, answer.opened, today)
     book = {}
     for entry in entries:
@@ -84,7 +85,8 @@ def questions(kind, day, entries, answer, today, species=None, by=None, place=No
             found.append(_loss(entry, day, book[_key(entry)], limit))
     for entry in entries:
         if entry.kind == MovementKind.MORTALITY and book[_key(entry)]:
-            over = raised.question(entry, day, book[_key(entry)])
+            rise = rise or raised.Asked([entry.unit], day)
+            over = rise.question(entry, book[_key(entry)])
             found.append(_critical(entry, over) if over is not None else None)
     for entry in entries:
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:

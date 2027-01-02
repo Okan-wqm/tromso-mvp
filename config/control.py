@@ -32,13 +32,18 @@ def _asked(asks, url=''):
 
 
 def stock(user):
-    """The units whose deaths are raised (farm.stock.raised), the critical first, and those nobody looked in today
-    (farm.stock.looked); before them the notices Mattilsynet has not had, for who may not read them under Fish health."""
+    """The units whose deaths are raised (farm.stock.raised), the critical first, those nobody looked in today or yesterday
+    (farm.stock.looked), and the kinds of fish in stock whose deaths no limit judges; before them the notices Mattilsynet has not
+    had, for who may not read them under Fish health."""
     if not user.has_perm('farm.view_stockoperation'):
         return None
     from config import attention
+    from farm.stock import raised
     told = [] if user.has_perm('farm.view_healthevent') else _asked(attention.to_notify(user))
-    return [*told, *_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user))]
+    limits = reverse('farm:mortalitylimit_list' if user.has_perm('farm.view_mortalitylimit') else 'farm:production_units')
+    return [*told, *_asked(attention.deaths(user), reverse('farm:production_units')), *_asked(attention.rounds(user)),
+            *(Sign(WARNING, _('%(fish)s: no mortality limit is on file, so no rise in their deaths is said') % {'fish': target.label}, limits)
+              for target in raised.unjudged())]
 
 
 def facility(user):

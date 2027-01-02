@@ -6,6 +6,7 @@ from decimal import Decimal
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -91,6 +92,21 @@ class AskedAtTheSaveTests(RaisedCase):
         self.assertContains(answer, 'T-02 is at a critical number of deaths', status_code=422)
 
 
+    def test_two_batches_of_one_unit_are_judged_together_in_a_round_as_one_by_one(self):
+        """Each alone is under the day's 0.5 %; the second count makes the unit critical, on its own row, though the round reads the unit
+        once; and its fish are weighed without those counted before it, as in the unit's own dialog."""
+        second = self.stock(self.t2, count=50000, weight='150', days_ago=15, ack=True)
+        rows = [services.DeadRow(self.t2, batch, 300, 'unknown', answer=services.unusual.Answer('', self.today)) for batch in (self.big, second)]
+        with self.assertRaises(services.RowsRefused) as round_:
+            services.record_mortality_round(self.user, day=self.today, rows=rows)
+        self.assertEqual(list(round_.exception.rows), [1])
+        self.die(300)
+        with self.assertRaises(ValidationError) as alone:
+            services.record_mortality(self.user, unit=self.t2, batch=second, day=self.today, count=300, cause='unknown', answer=rows[1].answer)
+        self.assertEqual(round_.exception.rows[1].message_dict, alone.exception.message_dict)
+        self.assertIn('600 of the 100,000 fish dead on', alone.exception.message_dict['unusual_ack'][0])
+
+
 class JudgedTests(RaisedCase):
     def test_the_level_follows_the_ledger(self):
         """A death entered late, corrected (void and a new record) or voided moves it."""
@@ -123,6 +139,43 @@ class JudgedTests(RaisedCase):
         self.die(50000)
         self.assertEqual(self.level(), ('critical', 'day'))
         self.assertEqual(raised.now()[self.t2.pk].percent, 100)
+
+    def test_fish_lighter_than_every_limit_are_judged_by_the_lowest(self):
+        """The independent check's finding 3: with no limit under 500 g, 20,000 dead of 50,000 fish of 100 g were raised nowhere."""
+        MortalityLimit.objects.filter(target='production', from_weight_g__lt=500).delete()
+        said = self.post_dead(20000)
+        self.assertIn('T-02 is at a critical number of deaths', said.context['form'].errors['unusual_ack'][-1])
+        self.die(20000)
+        self.assertEqual((self.level(), raised.now()[self.t2.pk].limit), (('critical', 'day'), MortalityLimit.objects.get(target='production').day_critical))
+
+    def test_fish_put_in_since_do_not_end_it(self):
+        """The independent check's finding 5: all 50,000 dead, 1,000 put in the same day, and nothing was raised any more."""
+        new = {}
+        for back, unit in ((0, self.t2), (1, self.t3)):
+            batch = self.big if unit == self.t2 else self.stock(unit, count=50000, weight='100', days_ago=20)
+            self.die(50000, days_ago=back, batch=batch, unit=unit)
+            new[unit] = self.stock(unit, count=1000, weight='90', days_ago=0)
+            with self.subTest(dead_days_ago=back):
+                found = raised.now()[unit.pk]
+                self.assertEqual((found.level, found.span, found.day, found.dead, found.fish), ('critical', 'day', self.day(back), 50000, 50000))
+                self.assertIn('100 % (critical above 0.5 %); other fish have been put in since', str(found.said))
+        self.die(20, batch=new[self.t3], unit=self.t3)                            # 2 % of the new ones: theirs is said first
+        found = raised.now()[self.t3.pk]
+        self.assertEqual((found.dead, found.fish, found.gone), (20, 1000, False))
+
+    def test_fish_put_in_two_days_later_start_anew(self):
+        self.die(50000, days_ago=2)
+        new = self.stock(self.t2, count=1000, weight='90', days_ago=0)
+        self.assertIsNone(self.level())
+        self.die(4, batch=new)
+        self.assertEqual((self.level(), raised.now()[self.t2.pk].fish), (('warning', 'day'), 1000))
+
+    def test_what_died_before_a_batch_left_and_came_back_is_counted_of_all_there_were(self):
+        self.die(30, days_ago=1)
+        services.record_transfer(self.user, source=self.t2, batch=self.big, day=self.today, legs=[(self.t3, 49970)], reason='density')
+        services.record_transfer(self.user, source=self.t3, batch=self.big, day=self.today, legs=[(self.t2, 400)], reason='density')
+        found = raised.now()[self.t2.pk]
+        self.assertEqual((found.level, found.dead, found.fish), ('warning', 30, 50000))
 
     def test_no_limit_is_no_rise(self):
         self.die(600)
@@ -190,6 +243,16 @@ class SaidTests(RaisedCase):
         self.assertEqual((tile['label'], tile['figure'], tile['status'], tile['sub2']), ('Critical mortality', '2', 'critical', 'T-02'))
         self.assertIn('T-01: 30 of the 1,000 fish dead on', tile['sub'])
         self.assertRegex(str(overview_props(self.admin, found=found)['today']['how']), r'Critical mortality: Production units · \d\d:\d\d')
+
+    def test_a_kind_of_fish_no_limit_judges_is_said_in_the_control_centre(self):
+        self.assertEqual(stock_signs(self.admin), [])
+        MortalityLimit.objects.filter(target='cleaner_fish').delete()
+        self.assertEqual(stock_signs(self.admin), [], 'the farm has no cleaner fish')
+        MortalityLimit.objects.all().delete()
+        for person, page in ((self.admin, 'farm:mortalitylimit_list'), (self.someone('keeper', 'view_tank', 'view_stockoperation'), 'farm:production_units')):
+            [sign] = stock_signs(person)
+            self.assertEqual((sign.status, sign.text, sign.url), (
+                WARNING, 'Production fish: no mortality limit is on file, so no rise in their deaths is said', reverse(page)))
 
     def test_an_older_event_does_not_answer_for_a_new_rise(self):
         """The independent check's finding 2: an event of 25 days ago, answered and still open, stood for 20,000 dead today; neither the
@@ -324,6 +387,14 @@ class AlarmTests(RaisedCase):
         services.void(self.user, late, 'typed in the wrong unit')
         self.passes(160, 200, 4000)
         self.assertEqual({alarm.clearance.cause for alarm in self.alarms()}, {ClearCause.RESTORED})
+
+    def test_new_fish_in_the_unit_do_not_end_the_alarm_of_those_that_died(self):
+        self.die(50000)
+        self.passes(1, 40)
+        self.stock(self.t2, count=1000, weight='90', days_ago=0)
+        self.passes(80, 120, 4000)
+        self.assertEqual([(alarm.severity, hasattr(alarm, 'clearance')) for alarm in self.alarms()],
+                         [(Severity.CRITICAL, False), (Severity.WARNING, False)])
 
 
 class LimitsTabTests(RaisedCase):

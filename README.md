@@ -719,10 +719,14 @@ Mattilsynet has called unacceptable in a cage in a week), and so are all figures
 - *What is judged*: the live mortality lines of the stock ledger, each time it is asked: a death entered late, corrected or voided moves
   it everywhere. Today and yesterday each by the day's limit (what was found last evening still stands in the morning), and the seven
   days together by the week's. Culled fish are not counted. Production and cleaner fish of a unit apart. The weight is today's
-  estimate where there is one, as for the density. A share is over a limit when it is more than it.
+  estimate where there is one, as for the density; fish lighter than every limit on file are judged by the lowest one, and a kind of
+  fish in stock with no limit at all has a warning of its own in the Control centre. A share is over a limit when it is more than it.
+  Fish put into a unit in which others died over the day's limit that day or the day before do not end it: those stay raised until the
+  day after, with "other fish have been put in since" (`read.Dead.before`).
 - *At the save* (`unusual.py`): a count that takes the unit to critical, or its own day past the day's critical limit, is asked about as the
   other figures that look wrong are, in the dialog and on the round's row, and the question says what to do when it is right. A count
-  that only raises it is saved without a question, and said.
+  that only raises it is saved without a question, and said. A round reads the limits, the stock and the week once for all its rows
+  (`raised.Asked`), and judges each row with those before it, as the units' own dialogs would one after the other.
 - *Said* to whoever may read the stock: Production units and the drawer, the critical ones first of everything under Needs attention on
   Production › Overview, the first tile of Company › Overview, Fish and stock in the Control centre; and by an alarm (Alarms: "deaths").
 - *What is done about it* (`farm/health/rises.py`): the unit's open health event of an increased mortality with what it still asks, else
@@ -8082,7 +8086,7 @@ from which device, how late) is logged. The server side is built; the push trans
   with the cause "merged" (cross review F7).
 - **The deaths in a unit** (`sources.deaths`): raised mortality is a warning and critical mortality a critical alarm, two subjects a unit
   (`system:unit:<unit>:raised_mortality:<severity>`), by the one judge the pages ask (`farm/stock/raised.py`, Raised mortality). They end
-  ("Restored") when it says so: the days have passed, or a record was corrected or voided.
+  ("Restored") when it says so: the days have passed, or a record was corrected or voided; not because other fish were put in the unit.
 - **Levels (ISA-18.2 L and LL)**: a unit's parameter (the dissolved oxygen in mg/L and in % is one) has a warning and a
   critical subject, each its own alarm: warning holds while the value is judged warning or critical, critical while it is
   judged critical, so a severity change never clears and reopens (defect 2). A level is raised once it has held for its

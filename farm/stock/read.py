@@ -220,6 +220,8 @@ class Dead:
     withheld: bool = False   # an earlier day has a line the person may not read: `days` is today alone
     cleaner: object = None   # the Dead of the cleaner fish beside them, when any are recorded (D-1: figures of their own)
     there: tuple = ()        # the fish in the unit on each of `days`: those there at its end and those that left on it
+    before: tuple = ()       # where the fish there now came today or yesterday: (how many days back, the dead, the fish) of today and
+                             # yesterday, of those that stood there before them (farm/stock/raised.py)
 
     @property
     def today(self):
@@ -246,7 +248,7 @@ def deaths_lately(units, stock, until=None):
     (`DIED`), in one grouped statement for all `units`, as the person looking may read them. `stock`: their `stock_of`.
 
     The days begin with the fish there now when those came inside them (`Dead.days` is shorter then), as "Survival here"
-    does. A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
+    does; the dead of today and yesterday among those before them are said apart (`Dead.before`). A unit without fish has its entry when some are recorded dead in it, over all the days: a tank whose last fish died
     yesterday must not read as merely empty. Nothing is summed over a day with a line the person may not read (`withheld`, of
     whatever kind the line is, so that the words do not tell of a death): the rest alone would be said as the week's. A trial
     that wrote no line makes no difference to what they read, here as in a stay's survival (LinesSeen)."""
@@ -272,8 +274,8 @@ def deaths_lately(units, stock, until=None):
                               {at for at in span if (unit_id, day - at) in shut},
                               {day - at for at in span if (unit_id, day - at) in looked})
                         for target in (FeedTarget.PRODUCTION, FeedTarget.CLEANER_FISH))
-        cleaner = cleaner if cleaner.total else None
-        if item or own.total or own.withheld or cleaner:
+        cleaner = cleaner if cleaner.total or cleaner.before or until is not None else None
+        if item or own.total or own.before or own.withheld or cleaner:
             found[unit_id] = replace(own, cleaner=cleaner)
     return found
 
@@ -296,16 +298,16 @@ def _dead(lines, shares, days, shut, looked=frozenset()):
     the days on which somebody looked and found none dead."""
     there, batches = sum(share.count for share in shares), {share.batch.pk for share in shares}
     since = min((share.since for share in shares), default=None)
-    by_day = defaultdict(lambda: [None, 0, 0])
+    by_day, others = defaultdict(lambda: [None, 0, 0]), [None, 0, 0]
     for day, batch_id, died, moved, left in lines:
         if day > days[0]:                     # dated ahead of the unit's today (a clock changed): the count has it already
             there -= moved
-        elif day != since or batch_id in batches:       # what the fish before these did on the day these came is not theirs
-            of_day = by_day[day]
+        else:
+            of_day = by_day[day] if day != since or batch_id in batches else others     # what the fish before these did on the day these came
             of_day[0] = (of_day[0] or 0) - died if died is not None else of_day[0]
             of_day[1] += moved
             of_day[2] -= left or 0
-    stocked, fish, counts, of_today, of_days = there > 0, there, [], None, []
+    stocked, fish, counts, of_today, of_days, before = there > 0, there, [], None, [], ()
     for day in days:
         if days[0] - day in shut:
             return Dead(tuple(counts[:1]) or (None,), of_today or there, of_today or there, withheld=True,
@@ -316,9 +318,21 @@ def _dead(lines, shares, days, shut, looked=frozenset()):
         fish += left
         of_today = fish if of_today is None else of_today
         there -= moved
+        if stocked and day == since:
+            before = _before(others, there, by_day.get(day - timedelta(days=1)), (days[0] - day).days, shut)
         if stocked and (day == since or there <= 0):    # the day their count here begins: a stocking, a takeover
             break
-    return Dead(tuple(reversed(counts)), fish, of_today, there=tuple(reversed(of_days)))
+    return Dead(tuple(reversed(counts)), fish, of_today, there=tuple(reversed(of_days)), before=before)
+
+
+def _before(others, there, eve, back, shut):
+    """`Dead.before` of fish that came `back` days ago: `others`, what the fish before them did on that day, (died, moved, left);
+    `there`: those of the fish there now that were there already as it began; `eve`: what all did on the day before it, None: nothing."""
+    died, moved, left = others
+    found = [(back, died, left)] if back <= 1 and died else []
+    if back == 0 and eve is not None and eve[0] and timedelta(days=1) not in shut:
+        found.append((1, eve[0], there - moved + eve[2]))
+    return tuple(found)
 
 
 def present(*by, **where):

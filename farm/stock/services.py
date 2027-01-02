@@ -101,7 +101,7 @@ from farm.models.stock import (
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
 
-from . import at_sea, loops, read, unusual
+from . import at_sea, loops, raised, read, unusual
 # The farm's dates are one rule for every daily record; services.local_today and the others stay here.
 from .dates import (  # noqa: F401
     check_date, earliest, earliest_today, local_today, opening_way_out, shown_date, site_earliest, sites_of, too_old,
@@ -247,11 +247,12 @@ def _places_locked(units):
 @dataclass(frozen=True)
 class Held:
     """What a round did once for all its rows, so that `_commit` does it again for none of them: its units asked of the guard of
-    confidential work (`refuse_withheld`), and its fish and its places locked, in the one order, and read. A row written with it
-    stands inside the round's own medicine-withdrawal guard (`record_mortality_round`)."""
+    confidential work (`refuse_withheld`), its fish and its places locked, in the one order, and read, and what its dead are asked
+    about by (raised.Asked). A row written with it stands inside the round's own medicine-withdrawal guard (`record_mortality_round`)."""
     batches: dict
     units: dict
     sites: dict
+    rise: object = None
 
     def of(self, entries):
         """({batch id: batch}, {unit id: unit}) of these entries."""
@@ -385,7 +386,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             before = read.unit_counts(list(units))
             looks_wrong = [] if answer is None else unusual.questions(
                 kind, day, entries, answer, earliest_today(units.values()),
-                species=new_batch.fields['species'] if new_batch is not None else None, by=user, place=place)
+                species=new_batch.fields['species'] if new_batch is not None else None, by=user, place=place,
+                rise=held.rise if held is not None else None)
             if new_batch is not None:
                 stocked = new_batch.input_date or day
                 batch = Batch(**new_batch.fields, code=next_code(Batch, f'B-{stocked.year}-'), input_date=stocked,
@@ -1745,7 +1747,7 @@ def record_mortality_round(user, *, day, rows, token=None):
                 answer=row.answer, withdrawal_ack=row.withdrawal_ack, token=keys[row], held=held))
 
         if not any(row.withdrawal_ack for row in rows):
-            held = Held(locked(Batch, batch_ids), units, sites)
+            held = Held(locked(Batch, batch_ids), units, sites, raised.Asked(units.values(), day))
             try:
                 return withdrawal.guarded(user, fish, earliest_today(units.values()), lambda: write(held), combining=True)
             except withdrawal.WithdrawalChanged:

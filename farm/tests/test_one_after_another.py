@@ -17,8 +17,10 @@ from core.island_props import props_of
 
 from .. import onward
 from ..feeding import services
-from ..models import Feed, ProductionDepartment, Site, StockMovement, WaterMeasurement
+from ..models import Feed, ProductionDepartment, Site, StockMovement
+from ..models.feed import FeedStatus
 from ..stock import read
+from ..water import services as water_services
 from .helpers import may_record, point_of
 from .test_feeding import FeedingTestCase
 from .test_stock import StockTestCase, make_unit
@@ -53,7 +55,7 @@ class NextUnitTests(StockTestCase):
         empty = make_unit('T-01B', self.hall)
         other = make_unit('A-01', ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB'))
         self.stock(other)
-        self.stock(self.p1)                                         # another site's: never the next one
+        self.stock(make_unit('S-01', self.sea))                     # another site's: never the next one
         self.assertEqual(read.next_with_fish(self.t1), self.t2, f'not {empty}, which holds no fish')
         self.assertEqual(read.next_with_fish(self.t2), other, 'then the next department')
         self.assertIsNone(read.next_with_fish(other), 'the last of its site')
@@ -66,14 +68,14 @@ class NextUnitTests(StockTestCase):
         self.assertEqual(answer.status_code, 302)
         to = urlsplit(answer['Location'])
         self.assertEqual(to.path, reverse('farm:stock_mortality', args=[self.t2.pk]))
-        self.assertEqual(StockMovement.objects.get(kind='mortality').count_delta, -3, 'saved before it goes on')
+        self.assertEqual(StockMovement.objects.get(kind='mortality', batch=self.b1).count_delta, -3, 'saved before it goes on')
         back = parse_qs(to.query)['next'][0]
         self.assertEqual(back, f'{reverse("farm:production_units")}?unit={self.t1.pk}')
         last = self.client.post(answer['Location'], self.dead(self.b2))
         self.assertEqual(last['Location'], back)
 
     def test_the_last_unit_offers_none_and_an_unknown_one_is_no_way_on(self):
-        self.assertIsNone(props(self, reverse('farm:stock_mortality', args=[self.t2.pk]))['again'])
+        self.assertIsNone(props(self, reverse('farm:stock_mortality', args=[self.t2.pk])).get('again'))
         answer = self.client.post(f'{self.dialog}?unit={self.t1.pk}', self.dead(self.b1, **{AGAIN: 'https://elsewhere.example'}))
         self.assertEqual(answer['Location'], f'{reverse("farm:production_units")}?unit={self.t1.pk}')
 
@@ -101,7 +103,7 @@ class LastFeedTests(FeedingTestCase):
 
     def test_a_feed_no_longer_used_is_not_offered(self):
         self.record(days_ago=2)
-        Feed.objects.filter(pk=self.feed.pk).update(status=Feed.Status.INACTIVE)
+        Feed.objects.filter(pk=self.feed.pk).update(status=FeedStatus.INACTIVE)
         self.assertEqual(value(self.box()), '')
 
     def test_one_of_a_feeding_taken_back_is_not(self):
@@ -129,8 +131,8 @@ class WaterSampleTests(StockTestCase):
         first = self.groups()
         self.assertNotIn('fold', first['temperature_c'], 'the first group is asked of everybody')
         self.assertIn('fold', first['tan_mg_l'], 'never measured here: folded under its name')
-        WaterMeasurement.objects.create(point=point_of(self.t1), measured_at=timezone.now() - timedelta(days=1), source='manual',
-                                        tan_mg_l=Decimal('0.4'), created_by=self.user)
+        water_services.record(self.user, point=point_of(self.t1), measured_at=timezone.now() - timedelta(days=1), source='manual',
+                              values={'tan_mg_l': Decimal('0.4')})
         self.assertNotIn('fold', self.groups()['tan_mg_l'])
 
 
@@ -180,6 +182,12 @@ class NextRecordTests(TestCase):
         for name in ('farm:feeding_round', 'farm:mortality_round', 'farm:water_round'):
             with self.subTest(name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_the_button_a_rounds_places_stand_behind_names_all_that_is_chosen_there(self):
+        for name, said in (('farm:mortality_round', 'Bergen · Hall A'), ('farm:water_round', 'Bergen · Hall A · Parameters')):
+            with self.subTest(name):
+                page = self.client.get(reverse(name), {'site': self.site.pk, 'production_department': self.hall.pk})
+                self.assertEqual(page.context['scope'].said(), said)
 
     def test_an_edit_is_never_filled_in(self):
         found = boxes(props(self, reverse('farm:productiondepartment_edit', args=[self.hall.pk])))

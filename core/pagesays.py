@@ -114,6 +114,22 @@ def strings(payload, keys=True):
     return found
 
 
+def units_apart(payload):
+    """What a page that says a figure's unit beside its box says in two runs ("Depth", "(m)": registration/_field.html), of every
+    field of the payload whose label has both in one."""
+    found = []
+
+    def walk(value):
+        if isinstance(value, dict):
+            unit, label = value.get('unit'), value.get('label')
+            if unit and isinstance(label, str) and label.endswith(f'({unit})'):
+                found.extend((squash(label.removesuffix(f'({unit})')), f'({squash(unit)})'))
+        for each in value.values() if isinstance(value, dict) else value if isinstance(value, (list, tuple)) else ():
+            walk(each)
+    walk(json.loads(payload) if isinstance(payload, (str, bytes)) else payload)
+    return found
+
+
 def clock_held():
     """Whether `timezone.now()` stands still here: it is replaced by a stand-in that gives one moment
     (core.testing.one_moment, a FrozenClock class that does not run on, a test's own patch with a return value), never
@@ -141,7 +157,7 @@ def unsaid(old_html, payload, ignore=(), new_html=None, once=(), said_as=None):
         raise AssertionError('unsaid compares two renders: render both, and compare them, with the clock held '
                              '(core.testing.one_moment(), or a FrozenClock class), or it may move between them.')
     carried = strings(payload) + ([value for _kind, value in says(new_html)] if new_html is not None else [])
-    left = Counter(carried)
+    left = Counter(carried + units_apart(payload))
     # a control's name is carried as a value of the payload (a widget's name) or a control of the new page's own markup,
     # never by a key of the payload's JSON ("name", "label", "kind")
     controls = set(strings(payload, keys=False)) | ({value for kind, value in says(new_html) if kind == 'control'}

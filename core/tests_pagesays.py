@@ -57,6 +57,13 @@ class SaysTests(FrozenClock, SimpleTestCase):
         self.assertEqual(unsaid(OLD, payload),
                          [('text', 'On hand now'), ('href', '/storage-locations/1/'), ('text', '0')])
 
+    def test_a_figures_unit_said_beside_its_box_is_carried_by_the_label_that_ends_with_it_and_by_no_other(self):
+        page = '<main><label>pH <span>(m)</span></label><input name="box"></main>'
+        field = {'name': 'box', 'label': 'pH (m)', 'unit': 'm'}
+        self.assertEqual(unsaid(page, {'fields': [field]}), [])
+        self.assertEqual(unsaid(page, {'fields': [{**field, 'unit': ''}]}), [('text', 'pH'), ('text', '(m)')])
+        self.assertEqual(unsaid(page + page.replace('box', 'again'), {'fields': [field, {'name': 'again'}]}), [('text', 'pH'), ('text', '(m)')])
+
     def test_a_bare_figure_is_never_found_inside_a_longer_text(self):
         old = '<main><p>3</p><p>kg on hand</p></main>'
         self.assertEqual(unsaid(old, {'note': '3 kg on hand, 13 lots'}), [('text', '3')])

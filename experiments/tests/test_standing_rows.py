@@ -219,7 +219,7 @@ class WithheldDayTests(StandingCase):
         def first_days(user, way):
             self.client.force_login(user)
             page = self.client.get(reverse('farm:protocolassignment_list'), {'ui': 'next', 'sort': f'{way}from'})
-            return [row['cells']['from']['text'] for row in props_of(page.content.decode(), 'list-page')['table']['rows']]
+            return [row['cells']['from']['text'] for row in props_of(world.page_text(page), 'list-page')['table']['rows']]
         for way in ('', '-'):
             with self.subTest(way=way):
                 told = first_days(self.researcher, way)

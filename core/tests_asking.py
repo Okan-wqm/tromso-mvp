@@ -155,6 +155,29 @@ class EveryFormTests(TestCase):
                     self.assertFalse(bound.field.required and bound.value() in (None, '', []), f'{resource.__name__}.{name}')
         self.assertGreater(said, 20)
 
+    def test_buttons_with_none_pressed_are_asked_for_as_an_empty_list_is(self):
+        """Buttons post nothing until one is pressed, a list posted its empty line: over every tab's new form the server says the
+        same of both, and takes no default of the table for an answer nobody gave."""
+        request = RequestFactory().get('/')
+        request.user = get_user_model().objects.create_superuser('asking-admin')
+        request.session = {}
+        said = 0
+        for resource in Resource.registry:
+            if resource.form_class is None or not resource.allows('add'):
+                continue
+            form = resource.form(request)
+            buttons = [name for name, field in fields_of(form_payload(form, action='/')).items() if field.get('buttons')
+                       and form[name].value() in (None, '')]                    # one that starts pressed is always sent
+            if not buttons:
+                continue
+            left, empty = (resource.form(request, data, {}).errors for data in ({}, dict.fromkeys(buttons, '')))
+            for name in buttons:
+                said += 1
+                with self.subTest(form=resource.__name__, field=name):
+                    self.assertEqual(left.get(name), empty.get(name))
+                    self.assertEqual(name in left, form.fields[name].required)
+        self.assertGreater(said, 5)
+
     def test_nor_in_a_form_that_is_no_tabs(self):
         """A dialog's form and its rows' (a feeding, a delivery's line): a name its class calls rare is its own field, and one
         that must be answered starts with a value."""

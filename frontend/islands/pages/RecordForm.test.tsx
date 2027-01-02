@@ -77,7 +77,9 @@ test('every field of every tab form posts what the old page posts', () => {
   const failures: string[] = [];
   for (const { case: name, field, controls } of ORACLE.cases) {
     const drawn = controlsOf(renderToStaticMarkup(<FieldOf field={field} optional="optional" source={() => undefined} />));
-    const want = posted(controls);
+    // a short list that must be answered is buttons: with none pressed they post nothing, where the old list posted its empty
+    // line; the server asks for the answer either way (core/tests_asking.py)
+    const want = posted(controls).filter((each) => !(field.buttons && each.endsWith('=')));
     const got = posted(drawn);
     if (JSON.stringify(want) !== JSON.stringify(got)) failures.push(`${name}: posts ${JSON.stringify(got)}, the old page ${JSON.stringify(want)}`);
     const files = (list: Control[]) => list.filter((c) => c.type === 'file' && !c.disabled).map((c) => c.name).sort();

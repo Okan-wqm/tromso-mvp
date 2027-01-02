@@ -79,6 +79,15 @@ class NextUnitTests(StockTestCase):
         answer = self.client.post(f'{self.dialog}?unit={self.t1.pk}', self.dead(self.b1, **{AGAIN: 'https://elsewhere.example'}))
         self.assertEqual(answer['Location'], f'{reverse("farm:production_units")}?unit={self.t1.pk}')
 
+    def test_the_button_a_rounds_places_stand_behind_names_all_that_is_chosen_there(self):
+        may_record(self.user, 'view_watermeasurement', 'add_watermeasurement')
+        point_of(self.t1)
+        for name, said in (('farm:mortality_round', 'Bergen · Hall A'), ('farm:water_round', 'Bergen · Hall A · Parameters')):
+            with self.subTest(name):
+                page = self.client.get(reverse(name), {'site': self.bergen.pk, 'production_department': self.hall.pk})
+                self.assertContains(page, f'<summary class="ui-btn">{said}<')
+                self.assertContains(page, '<p class="ui-filters-covered">Bergen · Hall A</p>')          # a round on paper says where it is
+
     def test_the_dead_are_never_filled_in(self):
         box = boxes(props(self, self.dialog))['count']
         self.assertEqual(value(box), '')
@@ -182,13 +191,6 @@ class NextRecordTests(TestCase):
         for name in ('farm:feeding_round', 'farm:mortality_round', 'farm:water_round'):
             with self.subTest(name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 200)
-
-    def test_the_button_a_rounds_places_stand_behind_names_all_that_is_chosen_there(self):
-        for name, said in (('farm:mortality_round', 'Bergen · Hall A'), ('farm:water_round', 'Bergen · Hall A · Parameters')):
-            with self.subTest(name):
-                page = self.client.get(reverse(name), {'site': self.site.pk, 'production_department': self.hall.pk})
-                self.assertEqual(page.context['scope'].behind(), said)
-                self.assertContains(page, '<p class="ui-filters-covered">Bergen · Hall A</p>')          # a round on paper says where it is
 
     def test_an_edit_is_never_filled_in(self):
         found = boxes(props(self, reverse('farm:productiondepartment_edit', args=[self.hall.pk])))

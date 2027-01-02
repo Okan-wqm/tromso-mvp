@@ -32,7 +32,7 @@ export function search(lines: Line[], query: string): Found[] {
       ?? words.find((each) => parts.some((part) => plain(each).includes(part) && !name.includes(part))) ?? '';
     const rank = `${name} `.startsWith(`${asked} `) ? 0 : name.startsWith(asked) ? 1 : name.includes(` ${asked}`) ? 2
       : name.includes(asked) ? 3 : word && plain(word).startsWith(asked) ? 4 : word ? 5 : 6;
-    return [{ line, word: rank < 4 || parts.every((part) => name.includes(part)) ? '' : word, rank, at }];
+    return [{ line, word: parts.every((part) => name.includes(part)) ? '' : word, rank, at }];
   });
   return ranked.sort((a, b) => a.rank - b.rank || a.at - b.at).map(({ line, word }) => ({ line, word }));
 }

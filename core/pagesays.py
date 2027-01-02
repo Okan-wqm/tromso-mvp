@@ -53,6 +53,7 @@ ANEW = {
     'Biological feed conversion ratio: the feed given per kg': ('bFCR is the biological feed conversion ratio',),
     'Estimated: the measured weight and the feed since': ('The average weight is an estimate',),
     'Specific feeding rate: the share of the body weight': ('The estimated biomass times the feeding rate (SFR)',),
+    'One channel of a water quantity the limits judge has': ('They measure water the limits judge, but no active rule “No fresh value” watches',),
     'A snoozed alarm is still raised, kept and cleared': ('What a snooze does', 'Where to snooze'),
     'Every table the application stores': ('What stands here', 'Deleted records'),
     'Fish already on the farm when it started using the platform': ('What stands here', 'Who registers one'),

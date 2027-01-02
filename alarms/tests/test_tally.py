@@ -112,7 +112,7 @@ class CountTests(TallyWorld):
         day = lambda days: formats.date_format(company_today() - timedelta(days=days), 'd.m.Y')   # noqa: E731
         typed = {'from': day(4), 'to': day(3)}
         self.assertEqual(self.figures(**typed)['pH (NBS scale) · T-01'][0], '2')
-        [said] = [notice['text'] for notice in self.most(**typed)['notices'] if notice['key'] == 'counted']
+        [said] = self.most(**typed)['lines']
         self.assertIn(f'Alarms counted: 2, opened from {day(4)} 00:00 to {day(2)} 00:00.', said)
         # without days: the last 30, today with them; the first day after the last is the last
         self.water('ph', days=tally.DAYS - 1, clock=time(0, 0))
@@ -183,7 +183,7 @@ class ShownTests(TallyWorld):
     def test_names_are_for_who_may_read_the_recipients(self):
         rows = self.most()['table']['rows']
         self.assertEqual(rows[0]['cells']['notifications']['more'], {'summary': 'Who', 'lines': ['Ola: 3', 'Mona: 1']})
-        [people] = [notice for notice in self.most()['notices'] if notice['key'] == 'people']
+        [people] = [part for part in self.most()['how']['parts'] if part['title'] == 'Who got most notifications']
         self.assertEqual((people['text'], people['items']), ('2 people were notified.', ['Ola: 3, about 2 alarms', 'Mona: 2, about 2 alarms']))
         reader = self.person('reader')
         self.client.force_login(reader)

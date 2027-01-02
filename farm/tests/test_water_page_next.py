@@ -133,10 +133,11 @@ class WaterPageNextTests(FrozenClock, TestCase):
 
     def test_the_safety_line_and_the_states_are_the_servers(self):
         old, new, props = self.held('en', {})
-        # what a critical value does, in "How values are judged" above the table; whether the alarms are checked and sent is said by
-        # the line at the top of the page (core/ui.py)
-        self.assertIn('A warning or a critical value raises an alarm (Company › Alarms).', new)
-        self.assertLess(new.index('raises an alarm'), new.index('data-island="list-page"'))
+        # what a critical value does, with how a value is judged at the table's foot; whether the alarms are checked and sent is
+        # said by the line at the top of the page (core/ui.py)
+        raises = [part['text'] for part in props['how']['parts'] if part['title'] == 'What raises an alarm']
+        self.assertEqual(len(raises), 1)
+        self.assertTrue(raises[0].startswith('A warning or a critical value raises an alarm (Company › Alarms).'), raises)
         self.assertIn('data-strip="watch"', new)
         rows = {row['cells']['point']['text']: row for row in props['table']['rows']}
         tm = rows['TM-01']

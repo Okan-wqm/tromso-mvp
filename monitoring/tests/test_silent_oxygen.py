@@ -28,6 +28,7 @@ from alarms.tests import farm_alarms
 from core.island_props import props_of
 from core.pagesays import unsaid
 from core.testing import one_moment
+from core.text import capfirst
 from farm.models import SamplingPoint, System, Tank
 from farm.stock import services as stock_services
 from farm.tests.helpers import point_of, stock_fish
@@ -632,12 +633,14 @@ class CardHasItsAlarmTests(SilentOxygenCase):
         """The new look's Production › Overview (config/production_props.py) lists that unit too, without a point, on its
         department and site, saying why it is critical, and says all the classic page says (core.pagesays)."""
         from farm.tests.test_production_overview_next import as_next, figures, said_another_way
+        from farm.words import ESTIMATED_SINCE
+        estimated = {str(ESTIMATED_SINCE): capfirst(str(ESTIMATED_SINCE))}                 # a sentence of its own under the tiles
         unit, _none = self.bare('Q6', system=False)
         with one_moment():                    # both looks say the same time ("Stock records at 21:59")
             old = as_next(self.client.get(reverse('production_home'), {'ui': 'classic'}).content.decode())
             new = self.client.get(reverse('production_home'), {'ui': 'next'}).content.decode()
             props = props_of(new, 'production')
-            self.assertEqual(unsaid(old, props, new_html=new, ignore=said_another_way(old), once=figures(old)), [])
+            self.assertEqual(unsaid(old, props, new_html=new, ignore=said_another_way(old), once=figures(old), said_as=estimated), [])
         [row] = [row for row in props['attention']['rows'] if row['title'] == unit.code and row['kind'] == 'water']
         self.assertEqual((row['key'], row['kind'], row['status']), (f'water-unit-{unit.pk}', 'water', 'critical'))
         self.assertTrue(row['sub'].startswith(f'{self.hall.name}, '), row['sub'])

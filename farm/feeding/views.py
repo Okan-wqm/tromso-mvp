@@ -39,7 +39,7 @@ from ..stock.dates import earliest, local_today, shown_date
 from ..stock.services import AlreadyRecorded
 from ..templatetags.feeding import amount
 from ..templatetags.stock import measured_unread, tonnes
-from . import export, pages, read, services
+from . import export, meal_water, pages, read, services
 from .temperature import temperature_for
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -304,6 +304,7 @@ def meal_board(request):
         # the estimate's sentence, so no person is named for its counts)
         read.with_estimates({unit.pk: stock[unit.pk] for unit in stocked},
                             {unit.pk: projection.days.get((unit.pk, today[unit.pk])) for unit in stocked})
+    waters = meal_water.of(stocked, request.user)
     # when the fish of each unit were last fed, by the one reader, from the ledger lines the walk holds (the suggestions, A4)
     fed = read.last_fed_in({unit.pk: stock[unit.pk] for unit in stocked}, lines=projection.lines) if stocked else {}
     can_record, can_sample, here = (request.user.has_perm(RECORD), request.user.has_perm('farm.add_watermeasurement'),
@@ -323,7 +324,7 @@ def meal_board(request):
             # the estimate where feed was credited since the measured point, the threshold's (REVIEW-06-08 M5)
             'mixes': stock[unit.pk].size_mixes,
             'last_fed': check.last_fed_said(fed.get(unit.pk), unit, today[unit.pk]),
-            'placements': chips.get(unit.pk, ()),
+            'placements': chips.get(unit.pk, ()), 'meal_water': waters[unit.pk],
             'record_url': f'{reverse("farm:feeding_record", args=[unit.pk])}?'
                           f'{urlencode({"meal": "next", "next": here})}' if can_record else '',
             'water_url': f'{reverse("farm:water_record")}?{urlencode({"unit": unit.pk})}' if can_sample else ''})
@@ -371,11 +372,12 @@ def choose_unit(request):
     units = list(Tank.objects.select_related('production_department__site').order_by('code'))
     stock = stock_read.stock_of(units)
     left = stock_read.left_within([unit for unit in units if unit.pk not in stock], earliest)
+    waters = meal_water.of([unit for unit in units if unit.pk in stock], request.user)
     target = request.GET.get('next', '')
     query = f'?{urlencode({"next": target})}' if target else ''
     return _page(request, 'farm/feeding_choose.html', _context(
         heading=_('Record feeding'), back_url=_back(request),
-        units=[{'unit': unit, 'stock': stock.get(unit.pk), 'left': left.get(unit.pk),
+        units=[{'unit': unit, 'stock': stock.get(unit.pk), 'left': left.get(unit.pk), 'water': waters.get(unit.pk),
                 'url': reverse('farm:feeding_record', args=[unit.pk]) + query}
                for unit in units if unit.pk in stock or unit.pk in left]), pages.choose_props)
 
@@ -437,6 +439,9 @@ def record_feeding(request, pk):
 
     def shown(form, meal, **kwargs):
         form.say()
+        # its water now, beside a feeding of today alone: of a day gone by it says nothing
+        form.read_water(meal_water.of([unit], request.user)[unit.pk] if form.fish is not None and form.fish.day == local_today(unit)
+                        else None)
         return dialogs.page(request, 'farm/feeding_form.html', {
             **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to), **_fasting(unit, form.fish)}, **kwargs)
     if draft:

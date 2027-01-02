@@ -77,6 +77,9 @@ class FeedingRecord(AuditedModel):
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     # The person accepted a feeding above the platform owner's limit, % of the estimated biomass a day (owner decision Q-F5; 8-G2).
     high_rate_ack = models.BooleanField(_('Above the usual feed rate, accepted'), default=False)
+    # The person went on past "Do not feed": the unit's water was critical, or its oxygen not known, when it was recorded (farm/feeding/
+    # meal_water.py). What it was, with its figures, stands in the record's critical log entry.
+    water_ack = models.BooleanField(_('Fed although the water said do not feed'), default=False)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
     # Entered again in place of a voided record (`replaces`, once): on its day in its unit it keeps that one's place in
     # the store's book (`placed_by`, the moment it was first recorded, which the store's fold places a feeding with no

@@ -262,7 +262,7 @@ class LinesOfTheProductTests(SimpleTestCase):
         for path, functions in (('farm/stock/unusual.py', '.*'), ('farm/water/unusual.py', '.*'), ('farm/health/dose.py', 'message'),
                                 ('farm/harvest/enough.py', 'asked'), ('farm/stock/services.py', '_.*_message'),
                                 ('farm/handling/check.py', 'fast_text'), ('farm/water/degree_days.py', 'missing_sentence'),
-                                ('farm/health/withdrawal.py', 'message')):
+                                ('farm/health/withdrawal.py', 'message'), ('farm/feeding/meal_water.py', 'stop_said')):
             tree = ast.parse((settings.BASE_DIR / path).read_text(encoding='utf-8'))
             for function in ast.walk(tree):
                 if not isinstance(function, ast.FunctionDef) or not re.fullmatch(functions, function.name):

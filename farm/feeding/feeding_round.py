@@ -3,8 +3,8 @@ one page, a row for a unit's fish and one for the cleaner fish beside them. A ro
 the feeding the unit's own dialog records (services.record_feeding), with its questions; a voided or wrong one is put right there.
 
 It is no second meal board: what the ration is and why stands on the board, which opens this page with its own filters. A row says
-of it only what the person who feeds needs beside the amount: the next meal and its feed, what is left, or why there is none, and
-when the fish were last fed, all read as the board reads them, and what everyone who works the unit must read (a trial's care
+of it only what the person who feeds needs beside the amount: what its water says (meal_water), the next meal and its feed, what is left,
+or why there is none, and when the fish were last fed, all read as the board reads them, and what everyone who works the unit must read (a trial's care
 instructions, its diet among them). None of it is filled in as given: the amount is what was fed.
 
 Beside the amount stands what is recorded of those fish on the day already, by whom and when; what was recorded after the page was
@@ -31,7 +31,7 @@ from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import local_today, site_today
 from ..stock.services import ROUND_ROWS
 from ..templatetags.feeding import amount, feed_kg, feed_said
-from . import read, services
+from . import meal_water, read, services
 from .said import fed_said
 from .views import BOARD, _context, noticed
 
@@ -169,6 +169,7 @@ def _rows(user, data, sent, offered, stock, day):
                                      lines=projection.walked.lines) for target in {target for _unit, target in offered}}
     feeds = {str(feed.pk): feed for feed in active_feeds()}
     chips = placements.of(list(units.values()), user)
+    waters = meal_water.of([unit for unit in units.values() if day == local_today(unit)], user)
     rows = []
     for unit, target in offered:
         unit_day, here = projection.days.get((unit.pk, day)), local_today(unit)
@@ -183,6 +184,7 @@ def _rows(user, data, sent, offered, stock, day):
         row.cleaner, row.placements = cleaner, chips.get(unit.pk, ())
         row.recorded = [fed_said(record, unit.production_department.site) for record in recorded.get((unit.pk, target), ())]
         row.ration = _ration_said(lines, meal, day == here)
+        row.read_water(waters.get(unit.pk))
         notes = read.ration_notes(lines)            # the temperature it is read at: its source, or the stand-in's warning (Basis.stand_in_note)
         row.source = notes['said']
         row.warnings = [*notes['stand_in'], *filter(None, [row.unlisted_said()])]

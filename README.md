@@ -2354,8 +2354,22 @@ squares say its own batch's meals ("1 meal done, 4 planned" on the lumpfish's li
 "0 kg" while they are fed). **Record meal** opens the existing feeding dialog with today,
 now on the site's clock, the band's feed, the next meal's kilos and one meal, each batch's temperature and its source,
 and a stand-in as a warning (also when a refused save shows the dialog again), posts the existing feeding record path
-unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. No new column on `feeding_records`.
+unchanged (`farm.feeding.services.record_feeding`) and comes back to the board.
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
+
+**The water where a meal is recorded** (`farm/feeding/meal_water.py`, the one reader; the science audit of 2027-01-01, finding 4). The
+Meal board, the feeding dialog, the feeding round and the page that chooses the unit say the unit's water status beside the amount, in
+the words every page has for it ("Water: OK, 2 values not judged · O₂ (mg/L) 8.90, 12 minutes ago"). While a value is critical they say,
+first, **"Do not feed: O₂ (mg/L) 4.00, critical below 6.00 (4 minutes ago)."**: fish use more oxygen for hours after a meal. The same of
+ammonia, CO₂ or any other value past its critical limit, the oxygen's before them. It warns and never refuses: a box, "Record the feeding
+anyway", stands there from the start; the service asks for it first of all its questions (`services._past_water`), and going on is kept
+with the feeding (`FeedingRecord.water_ack`, seen in Records and its file) and with its words in the record's log entry, which is then
+critical. The tick answers which value is past which limit, not its figure, which a probe changes every second; a value that became
+critical after the page was opened is asked about. Oxygen with no recent value counts as not known: of a probe that stopped sending that is
+"Do not feed: the oxygen is not known", asked about in the same way; of a unit measured by hand, where it is so for most of the day,
+"Measure it before feeding" is said and nothing asked, for a tick at every meal is one nobody reads. Values past a warning limit are said
+and not asked about. Who may record feedings but not read the water is told not to feed, without the value. Only a feeding of today is
+asked about: of a day gone by the water of now says nothing.
 
 **A hall's meals on one page: the feeding round** (`/operations/feeding/board/round/`, the button **Feeding round** on the Meal board,
 with the board's filters; `farm/feeding/feeding_round.py`). A round as the mortality round is (`farm/rounds.py`): a site, or a
@@ -2364,8 +2378,8 @@ given in kilos, the feed and a remark; the day, the time of the last meal and th
 is filled in as given**: the next meal and what is left of the day's ration are said in the row as the Meal board says them
 (`read.meal_of`, which Record meal fills in too), or why there is none, with the temperature the ration is read at, a stand-in as
 a warning (`read.ration_notes`: also where the ration is given or the day is over); only the next meal's feed is chosen beforehand. A row
-without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration, its reasons and the
-water stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
+without an amount is skipped, and so is 0, which the answer says. It is no second meal board: the ration and its reasons
+stand there; the board is a list to read, a line per batch, while a feeding is of a unit's fish, so its rows were not made
 writable. Each row with an amount is the feeding the unit's own dialog records (`services.record_feeding`, once a row, under
 `record_feeding_round`), all of them together or none: what one dialog refuses or asks (the feed above the usual rate, the time a
 fast's first day needs, medicated feed that brings a harvest inside its withdrawal) stands under the row it is about, on all such

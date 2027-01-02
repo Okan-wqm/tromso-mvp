@@ -20,7 +20,7 @@ from core.pagesays import squash
 from core.people import recorder
 
 from .. import words
-from ..stock.units_next import mix_chips, placement_chips
+from ..stock.units_next import POINT_CHIP, mix_chips, placement_chips
 from ..templatetags.feeding import age, celsius, day_meals, fcr, feed_kg, feed_said, weights
 from ..templatetags.stock import fish, grams, kilos, measured_said, percent, tonnes
 
@@ -46,7 +46,8 @@ def _department(unit, joint=', '):
 
 
 # ---- the meal board ------------------------------------------------------------------------------
-def _next_meal(line):
+def _next_meal(line, stops=False):
+    """The next meal of a line; `stops`: the unit's water says do not feed (meal_water), which stands beside the amount before all else."""
     share, basis = line['share'], line['share'].end
     if basis.cleaner_fish:
         return L.cell(str(words.CLEANER_FISH_NO_FEEDING_TABLE_OF_THEIR))
@@ -59,7 +60,8 @@ def _next_meal(line):
         if line['feed_until']:            # the first day of a fast that starts inside it (the owner, 2026-12-06)
             sub = [*sub, str(line['feed_until'])]
         # a meal read at a stand-in temperature: a short warning beside its figure, seen on a phone too (REVIEW-5 P5-4)
-        alert = L.chip('warning', _('stand-in temperature')) if basis.stand_in_note else None
+        alert = L.chip('critical', str(words.DO_NOT_FEED)) if stops else L.chip(
+            'warning', _('stand-in temperature')) if basis.stand_in_note else None
         return L.cell(feed_kg(share.next_meal_kg), figure=True, sub=sub, alert=alert)
     if share.ration_kg is not None:            # nothing left of the day's ration (ShareDay.left_kg, 8-G4)
         return L.cell(str(words.RATION_GIVEN))
@@ -124,17 +126,21 @@ def _batch(line):
 
 
 def _water(row):
-    temperature = row['temperature']
+    """The unit's water status (meal_water), its temperature and what is not as it should be."""
+    temperature, water = row['temperature'], row['meal_water']
+    status = [L.chip(POINT_CHIP.get(water.status, 'neutral'), water.water.said)] if water.reads else []
+    notes = water.notes
     if not temperature:
-        return L.cell(str(words.NO_DATA))
+        return L.cell(str(words.NO_DATA), chips=status, sub=notes)
     if temperature.via == 'unit':
         where = _('unit, %(age)s ago') % {'age': age(temperature.age)}
     else:
         where = _('loop %(system)s, %(age)s ago') % {'system': temperature.point.code, 'age': age(temperature.age)}
     if temperature.fresh:
-        return L.cell(celsius(temperature.value_c), sub=[where])
+        return L.cell(celsius(temperature.value_c), sub=[where, *notes], chips=status)
     # never drawn as fresh: the stale chip on the figure, and its warning ("Based on the temperature from …")
-    return L.cell(chip=L.chip('stale', celsius(temperature.value_c)), sub=[where, str(words.STALE), temperature.warning])
+    return L.cell(chip=L.chip('stale', celsius(temperature.value_c)), sub=[where, str(words.STALE), temperature.warning, *notes],
+                  chips=status)
 
 
 def _protocol(line, unit):
@@ -183,17 +189,21 @@ def meal_board_props(request, context):
         fed = L.named(str(words.FED_TODAY), feed_kg(day.fed_kg) if day else feed_kg(0),
                       ngettext('%(meals)s meal', '%(meals)s meals', day.meals_done) % {'meals': day.meals_done}
                       if day and day.feedings else '')
+        # water that says do not feed comes before everything else of the unit, in its first column for the same reason
+        stops = row['meal_water'].stops
         unit_cell = L.cell(unit.code, strong=True, chips=chips + chips_more,
-                           sub=[*sub, *sub_more, _department(unit), fed, row['last_fed']],
-                           alert=L.chip('warning', _('stand-in temperature')) if row.get('stand_in') else None)
+                           sub=[*sub, *sub_more, _department(unit), fed, row['last_fed'],
+                                *([_('stand-in temperature')] if stops and row.get('stand_in') else ())],
+                           alert=L.chip('critical', ' '.join(stops)) if stops else L.chip(
+                               'warning', _('stand-in temperature')) if row.get('stand_in') else None)
         for at, line in enumerate(row['lines']):
             first = at == 0
-            status = 'critical' if line['drift'] == 'now' else (
+            status = 'critical' if line['drift'] == 'now' or first and stops else (
                 'warning' if line['drift'] == 'soon' or line['share'].blind_days
                 or (first and row['temperature'] and not row['temperature'].fresh) else None)
             rows.append(L.row(f"{unit.pk}-{line['batch'].pk}", {
                 'unit': unit_cell if first else L.cell(None),
-                'next': _next_meal(line), 'today': _today(line),
+                'next': _next_meal(line, bool(stops)), 'today': _today(line),
                 'ration': _ration(line), 'batch': _batch(line),
                 'water': _water(row) if first else L.cell(None),
                 'protocol': _protocol(line, unit),
@@ -258,6 +268,8 @@ def records_props(request, context):
         notes = []
         if record.high_rate_ack:
             notes.append(str(words.ABOVE_THE_USUAL_FEED_RATE_ACCEPTED))
+        if record.water_ack:
+            notes.append(str(words.FED_ALTHOUGH_THE_WATER_SAID_DO_NOT_FEED))
         if record.is_deleted:
             notes.append(_('voided by %(name)s: %(reason)s') % {
                 'reason': record.void_reason, 'name': recorder(record.deleted_by)})

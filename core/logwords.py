@@ -106,7 +106,8 @@ LINES = {
 
 # ---- the warnings and the questions a person went on past ---------------------------------------------------------------
 GONE_PAST = {'Handling warnings acknowledged', 'Withdrawal warnings acknowledged', 'Warnings acknowledged', 'Limits gone past',
-             'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result'}
+             'Unusual figures confirmed', 'Planned for more than expected in the unit', 'Late result',
+             'Fed although the water said do not feed'}
 _TICK = 'Tick the box below to go on anyway.'
 _CAGE = '(akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). ' + _TICK
 _MTB = '(MTB, akvakulturdriftsforskriften § 47). ' + _TICK
@@ -132,6 +133,9 @@ ASKED = {
     'Check the amount, the dose and their units.': 'amount percent given basis limit',
     '%(amount)s of %(medicine)s is %(percent)s %% below the %(given)s its dose gives (%(basis)s; asked above %(limit)s %%). '
     'Check the amount, the dose and their units.': 'amount percent given basis limit',
+    # water that said do not feed (farm/feeding/meal_water.py)
+    'Do not feed: %(label)s %(value)s, critical below %(bound)s (%(age)s ago).': 'value bound',
+    'Do not feed: %(label)s %(value)s, critical above %(bound)s (%(age)s ago).': 'value bound',
     # a weight or a number of fish that looks typed wrong (farm/stock/unusual.py)
     '%(count)s fish is %(percent)s %% of the %(book)s fish of %(batch)s in %(unit)s on %(date)s (asked above %(limit)s %%). '
     'Check the number and the unit.': 'count percent book limit',

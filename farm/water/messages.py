@@ -290,13 +290,18 @@ CALCULATED = {'critical_high': _('Calculated CO₂ %(value)s mg/L, above the cri
               'critical_low': _('Calculated CO₂ %(value)s mg/L, below the critical limit %(bound)s.')}
 
 
+def calculated_past(reading):
+    """'Calculated CO₂ 34.6 mg/L, above the critical limit 15.0.'"""
+    from .read import crossed, said_value
+    _source, name, bound = crossed(reading)
+    return str(CALCULATED[name] % {'value': said_value(reading), 'bound': rounded(bound, reading.parameter.decimals)})
+
+
 def calculated(reading):
     """What a page says of a calculated CO₂ past a limit (read.PointWater.why_calculated): the figure, the limit, that nobody
     measured it, what it is worked out from and what to do."""
-    from .read import crossed, said_value
-    _source, name, bound = crossed(reading)
     return ' '.join(str(each) for each in (
-        CALCULATED[name] % {'value': said_value(reading), 'bound': rounded(bound, reading.parameter.decimals)},
+        calculated_past(reading),
         _('No CO₂ is measured here: it is worked out from %(inputs)s. Measure it.') % {'inputs': reading.provenance}))
 
 

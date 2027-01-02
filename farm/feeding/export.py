@@ -55,7 +55,7 @@ def _row(record, batches):
     return (str(record.pk), record.date.isoformat(), record.time.strftime('%H:%M') if record.time else '', names(site.name if site else ''),
             names(unit.code), names(' + '.join(batch.code for batch in batches)), record.target, names(feed.name), names(feed.code),
             '' if feed.pellet_size_mm is None else feed.pellet_size_mm, record.amount_kg, '' if record.meals is None else record.meals,
-            names(record.feeder.name if record.feeder else ''), names(record.notes), 'high_rate_ack' if record.high_rate_ack else '',
+            names(record.feeder.name if record.feeder else ''), names(record.notes), ' '.join(name for name in ('high_rate_ack', 'water_ack') if getattr(record, name)),
             _name(record.created_by), _utc(record.created_at),
             *((_name(record.deleted_by), _utc(record.deleted_at)) if record.is_deleted else ('', '')), names(record.void_reason),
             str(record.replaces_id or ''))

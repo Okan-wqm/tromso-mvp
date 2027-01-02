@@ -182,7 +182,7 @@
 .ui-list-bar .ui-search { flex: 1 1 12rem; min-width: 10rem; max-width: 22rem; }
 .ui-list-bar .ui-list-filters select:not([multiple]) { min-width: 0; max-width: 13rem; }
 .ui-list-bar .ui-list-filters input[data-date-input] { width: 8.5rem; }
-.ui-filters-button > summary { margin: 0; list-style: none; }
+.ui-filters-button.ui-filters-button > summary { margin: 0; padding-block: 0; list-style: none; }
 .ui-filters-button > summary::-webkit-details-marker { display: none; }
 .ui-filters-button[open] > summary { background: var(--action-tint); border-color: var(--action); color: var(--action); }
 .ui-filters-button[open] > summary .icon { transform: rotate(180deg); }

@@ -29,8 +29,8 @@ const PROPS = { ...LIST_PROPS, tabs: null, pager: null, table: {
     { key: 'fish', label: 'Fish', numeric: true }, { key: 'place', label: 'Place' }, { key: 'why', label: 'Why', folded: true }, { key: 'by', label: 'By' }] } };
 const FOLD = '#content .ui-row-fold >> nth=0';
 
-async function opened(browser: Browser, origin: string, width: number, theme = 'industry'): Promise<Page> {
-  const tab = await browser.newPage({ viewport: { width, height: 800 } });
+async function opened(browser: Browser, origin: string, width: number, theme = 'industry', hasTouch = false): Promise<Page> {
+  const tab = await browser.newPage({ viewport: { width, height: 800 }, hasTouch, isMobile: hasTouch });
   await tab.goto(`${origin}/page/${theme}/en`);
   await tab.waitForSelector('[data-island="listpage"][data-mounted] table');
   await tab.evaluate(async () => {        // what the shell does on every page (frontend/shell.ts)
@@ -94,6 +94,15 @@ test('a list in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
       await tab.close();
     });
 
+    await t.test('under a finger the button is as tall as its line, and the list keeps its distance', async () => {
+      const tab = await opened(browser, origin, 390, 'industry', true);
+      const [button, line] = await tab.evaluate(() => ['.ui-filters-button summary', '.ui-list-bar'].map((each) => { const box = document.querySelector(each)!.getBoundingClientRect(); return [box.top, box.bottom, box.height]; }));
+      assert.ok(button[2] >= 44, `a thumb's height: ${button}`);
+      assert.ok(button[0] >= line[0] - 1 && button[1] <= line[1] + 1, `in its line: ${button}; ${line}`);
+      const held = await tab.evaluate(() => { const at = document.querySelector('.ui-filters-button')!; return at.getBoundingClientRect().height - at.firstElementChild!.getBoundingClientRect().height; });
+      assert.ok(Math.abs(held) < 1, `nothing of it over its edge: ${held}`);
+      await tab.close();
+    });
     await t.test('a chip takes its own filter off, a head sorts', async () => {
       const tab = await opened(browser, origin, 1280);
       assert.deepEqual([...(await sentBy(tab, () => tab.locator('.ui-in-force a').first().click())).keys()], ['tab', 'status']);

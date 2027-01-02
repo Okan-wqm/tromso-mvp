@@ -10,7 +10,11 @@ WEIGHED = ['fry', 'parr', 'smolt', 'ongrowing']
 class Migration(migrations.Migration):
     """A water limit can be for one life stage of its species: eggs and alevins by what the batch was stocked as, fry and older by the
     weights of the row (farm/water/stages.py). Every row there is stays the species' own (stage ''), which judges every fish that has
-    no row for its stage, so no value is judged otherwise than before."""
+    no row for its stage, so no value is judged otherwise than before.
+
+    Going back fails once a species has a row for a stage beside its own for the same parameter and water type: the constraint it puts
+    back allows one of them, and which one should judge every fish is not the migration's to say. Nothing is changed or lost by it;
+    remove the rows for stages first."""
 
     dependencies = [
         ('farm', '0099_feedingrecord_water_ack'),

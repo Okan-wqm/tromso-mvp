@@ -138,7 +138,7 @@ class MedicineResource(Resource):
             several = len(medicine.withdrawals.all()) > 1
             unsaid = any(not rule.row.basis for _who, rule in lines)
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
-                          alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0,
+                          alert=L.chip('warning', _('Its source is not said')) if unsaid else None, keep=0, cut=False,        # its end is its last word
                           sub=[*(rule.row.note for _who, rule in lines),
                                *([_('Not said whether the product text or the vet gives it: open the medicine’s '
                                     'Withdrawal and say so.')] if unsaid
@@ -154,8 +154,8 @@ class MedicineResource(Resource):
                         'Nothing is filled in for you.'), _('Withdrawal'), figures=False),
                 L.how(_('From its last day, on the water temperature of the fish’s units (Operations › Treatments).'),
                       _('How a treatment counts it'), figures=False),
-                L.how(_('The fish are held with an unknown end: for the days and at least the degree-days of Platform settings after the '
-                        'course’s last day (180 days and 500 degree-days unless changed). Then they are free.'),
+                L.how(_('The fish are held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days '
+                        'and 500 degree-days unless changed) after the course’s last day. Then they are free.'),
                       _('A species with no withdrawal recorded'), figures=False)],
             'rows': [L.row(medicine.pk, {
                 'medicine': L.title(view, context, medicine, medicine.name, sub=[' · '.join(

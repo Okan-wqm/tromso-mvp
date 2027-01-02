@@ -815,7 +815,7 @@ def acknowledge(record, assessment):
             rows.append(HandlingAcknowledgement(
                 **link, warning=warning.warning, withdrawal_until=block.until,
                 withdrawal_approximate=block.approximate,
-                withdrawal_reason=audit.said_by_nobody(block.said)[:500], batch=block.batch,
+                withdrawal_reason=audit.said_by_nobody(block.said), batch=block.batch,
                 withdrawal_source=withdrawal.source_key(block.source), dated_before=warning.held_today))
         else:
             rows.append(HandlingAcknowledgement(

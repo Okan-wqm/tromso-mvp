@@ -1281,7 +1281,8 @@ def of_treatments(treatments):
 
     A course planned for a day still to come holds nothing today: the fish in its units are shown with the withdrawal it will put on
     them, read on its first day as the check of a harvest planned for then reads it."""
-    treatments = _as_stored(treatments)
+    treatments = list(_as_stored(treatments))
+    prefetch_related_objects(treatments, *courses.PLACES)
     found = {treatment.pk: [] for treatment in treatments}
     given = {treatment.pk: set(courses.places(treatment)) for treatment in treatments}
     spans = stock_read.Spans()
@@ -2057,7 +2058,7 @@ def acknowledge(user, record, found, why=''):
         label = audit.bounded(audit.english(record))
     messages = audit.sealed(lambda: ' '.join(found.messages()))
     acknowledged = [*found.harvested, *found.released, *found.held_again]
-    reasons = audit.said_by_nobody(lambda: [warning.reason[:500] for warning in [*acknowledged, *found.combined]])
+    reasons = audit.said_by_nobody(lambda: [str(warning.reason) for warning in [*acknowledged, *found.combined]])
     WithdrawalAcknowledgement.objects.bulk_create([
         WithdrawalAcknowledgement(
             created_by=user, record_type=record_type, record_id=str(record.pk), record_label=label,

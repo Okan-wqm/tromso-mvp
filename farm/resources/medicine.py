@@ -5,7 +5,7 @@ from core.crud import Resource, RowList, filter_by
 from core.models import AuditLog
 
 from ..forms.health import MedicineForm, MedicineWithdrawalFormSet
-from ..health import product_text, withdrawal
+from ..health import courses, product_text, withdrawal
 from ..health.withdrawal import Rule
 from ..models import Medicine, Treatment
 from ..models.health import WithdrawalBasis
@@ -56,9 +56,9 @@ class MedicineWithdrawalList(RowList):
         # change by a person outside the trial moved (or ended) the withdrawal of the fish it holds unasked, not logged
         # as critical (core-fixes-6a-2: the guard's inputs, REVIEW-1 of core-fixes-6a M1's class)
         with sealing.system('a medicine’s withdrawal rows: the courses given with it, as stored'):
-            treatments = list(Treatment.objects.filter(medicine=medicine).prefetch_related('units'))
-            unit_ids = {unit.pk for treatment in treatments for unit in treatment.units.all()}
-        first = min((treatment.start_date for treatment in treatments), default=None)
+            given = dict(Treatment.objects.filter(medicine=medicine).values_list('pk', 'start_date'))
+            unit_ids = courses.units_of(given)
+        first = min(given.values(), default=None)
         units, batch_ids = lock_fish(unit_ids, first) if first else ({}, set())
         today = earliest_today(units.values())
         withdrawal.guarded(user, batch_ids, today, lambda: super(MedicineWithdrawalList, cls).save(

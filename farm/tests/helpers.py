@@ -246,6 +246,12 @@ NO_WITHDRAWAL_SAID = {'withdrawal_degree_days': Decimal(0)}
 PRESCRIBED = {'prescribed_by': 'Dr. Test', 'prescription_ref': 'RX-1', **NO_WITHDRAWAL_SAID}
 
 
+def not_asked_again():
+    """Inside it the same substance given again within the days is asked about nowhere: a question of its own (test_treatment_effect.py),
+    and most tests have one medicine."""
+    return mock.patch('farm.health.repeated.asked', return_value=[])
+
+
 def brought_data(supplier=None):
     """`brought` as a treatment dialog posts it."""
     found = brought(supplier)

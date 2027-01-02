@@ -539,7 +539,7 @@ def _in_place_of(user, replaces, unit_ids, first):
         return None, units, units, batch_ids
     refuse_withheld(user, _units_of(replaces.pk), [(Treatment, [replaces.pk])], message=WITHHELD, own=True)
     began = Treatment.all_objects.filter(pk=replaces.pk).values_list('start_date', flat=True).first()
-    units, batch_ids = _lock_fish(sorted({*unit_ids, *_units_of(replaces.pk)}), min(first, began or first))
+    units, batch_ids = _lock_fish(sorted({*unit_ids, *courses.units_of([replaces.pk])}), min(first, began or first))
     replaced = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine').filter(pk=replaces.pk).first())
     if replaced is None:
         raise ValidationError({NON_FIELD_ERRORS: ENTERED_ONCE})
@@ -633,9 +633,9 @@ def _takings_hold(treatment, end_date=None):
 
 
 def _treatment_fish(treatment_id, first):
-    """Locks the fish of a stored treatment's units (_lock_fish) before the treatment itself."""
-    unit_ids = list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
-    return _lock_fish(unit_ids, first)
+    """Locks the fish of the units a stored treatment was given in, those it went on in after a move among them (_lock_fish), before
+    the treatment itself."""
+    return _lock_fish(sorted(courses.units_of([treatment_id])), first)
 
 
 def change_last_day(user, treatment, end_date, withdrawal_ack=None):

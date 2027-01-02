@@ -15,7 +15,7 @@ from core.models import AuditLog, PlatformSettings
 
 from ..health import dose
 from ..models import Medicine, Treatment
-from .helpers import brought_data
+from .helpers import brought_data, not_asked_again
 from .test_health import HealthTestCase, treatment_data
 
 D = Decimal
@@ -83,6 +83,7 @@ class DoseCase(HealthTestCase):
 
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.premix = self.medicine(name='Test premix', days=0, kind='other', administration='in_feed', strength_value=D(2),
                                     strength_unit='MILLIGRAM_PER_GRAM')
         self.powder = self.medicine(name='Test powder', days=0, kind='other', strength_value=D(500), strength_unit='MILLIGRAM_PER_GRAM')

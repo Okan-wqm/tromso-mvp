@@ -265,6 +265,8 @@ SYSTEM_CALLS = {
                                 'it has none of, of rows they may read',
     'farm/health/courses.py:asked': 'the courses of the fish that are moved, whoever recorded them: each holds them where they come to; '
                                     'asked of the person who moves them, who reads the fish',
+    'farm/health/courses.py:units_of': 'the units a course was given in, as stored: what a write about it locks the fish of; ids alone, '
+                                     'shown to nobody',
     'farm/health/courses.py:carry': 'the withdrawal’s facts: what was said of a course at its fish’s moves goes with the one entered '
                                     'in its place, one the person may not see too',
     'farm/health/effect.py:carry': 'what was said of a treatment’s effect goes with the one entered in its place, which the person '

@@ -12,7 +12,7 @@ from farm.health import services as health
 from farm.models import Batch, HandlingPlanItem, Medicine, SamplingPoint, Site, Treatment
 from farm.models.site import zone_of
 from farm.stock import services as stock_services
-from farm.tests.helpers import brought, going_on, make_species, rows_data
+from farm.tests.helpers import brought, going_on, make_species, not_asked_again, rows_data
 from farm.tests.test_stock import make_unit
 from farm.water import services as water_services
 
@@ -37,6 +37,7 @@ def temperature(value):
 class LiceTestCase(ReportTestCase):
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.sea.lice_area = Site.LiceArea.SOUTH
         self.sea.timezone = 'Europe/Oslo'             # the authority's clock: no warning of another one
         self.sea.save()

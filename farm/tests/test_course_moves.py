@@ -4,6 +4,7 @@ the course goes on where they come to and who goes on with it, the answer is kep
 withdrawal and the medicated feed it covers read it there (farm/health/courses.py)."""
 import uuid
 from decimal import Decimal
+from unittest import mock
 
 from django.db import DatabaseError, transaction
 from django.urls import reverse
@@ -16,6 +17,7 @@ from ..health import courses, read, services, withdrawal
 from ..health.courses import Answer
 from ..models import Feed, TreatmentMove
 from ..models.health import DoseUnit
+from ..resources import medicine as medicine_resource
 from ..stock import services as stock_services
 from .. import withdrawal_gate as gate
 from .helpers import may_record
@@ -169,6 +171,25 @@ class WithdrawalTests(CourseMoveTestCase):
 
     def fresh(self):
         return type(self.course).objects.get(pk=self.course.pk)
+
+    def test_a_write_about_the_course_locks_and_weighs_the_fish_where_it_went_on_too(self):
+        """The fish already in the new unit are on the course from the day of the move: voiding it, its last day and its medicine's
+        own withdrawal free or hold them as well, so they are locked and asked about like the ones it began with."""
+        other = self.stock(unit=self.t2, count=300, days_ago=20)
+        self.going_on(self.move, Answer(True, 'The night shift'), days_ago=2)
+        self.going_on(services.change_last_day, self.user, self.course, self.day(1))
+        self.assertIn(other.pk, {each.batch.pk for each in self.held(self.t2)})
+        rows = [{'species': None, 'degree_days': None, 'days': 2, 'safety_margin_pct': Decimal(0), 'basis': 'vet', 'note': '',
+                 'dose_value': None, 'dose_unit': '', 'length_min': None, 'length_max': None}]
+        for name, module, write in (
+                ('its last day', services, lambda: services.change_last_day(self.user, self.course, self.day(2))),
+                ('its void', services, lambda: services.void_treatment(self.user, self.course, 'Not given')),
+                ('its medicine', medicine_resource, lambda: medicine_resource.MedicineWithdrawalList.save(self.user, self.feed, rows, 'Medicine'))):
+            with self.subTest(name), mock.patch.object(module, 'lock_fish', wraps=stock_services.lock_fish) as locks:
+                with self.assertRaises(withdrawal.WithdrawalChanged) as asked:
+                    write()
+                self.assertLessEqual({self.t1.pk, self.t2.pk}, {pk for call in locks.call_args_list for pk in call.args[0]})
+                self.assertIn(other.pk, {warning.batch.pk for warning in asked.exception.change.released})
 
     def test_medicated_feed_given_there_is_the_courses_own(self):
         """Without the answer the same feeding had no course, and its withdrawal no known end."""

@@ -65,6 +65,15 @@ def given_in(unit_ids):
         pk__in=TreatmentMove.objects.filter(unit__in=unit_ids, goes_on=True, operation__is_deleted=False).values('treatment'))
 
 
+def units_of(treatments):
+    """The ids of every unit these stored courses were given in, those they go on in after a move among them, as stored: what a write
+    about them locks the fish of."""
+    treatments = list(treatments)
+    with sealing.system('the units a course was given in, as stored: what a write about it locks'):
+        return {*Treatment.units.through.objects.filter(treatment__in=treatments).values_list('tank_id', flat=True),
+                *TreatmentMove.objects.filter(treatment__in=treatments, goes_on=True, operation__is_deleted=False).values_list('unit_id', flat=True)}
+
+
 @dataclass(frozen=True)
 class Answer:
     """What the person at the move says: whether the course goes on where the fish come to (None: not answered), and by whom."""

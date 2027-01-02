@@ -27,7 +27,7 @@ from ..models.handling import HandlingKind
 from ..models.site import zone_of
 from ..models.stock import OperationKind
 from ..stock import services as stock_services
-from .helpers import logged, role
+from .helpers import logged, may_record, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 
 OPEN, WAS, OVER = 'Inside a withdrawal: not dealt with', 'Was inside a withdrawal', 'No longer inside a withdrawal'
@@ -38,6 +38,7 @@ class CaseTestCase(HarvestInsideTestCase):
 
     def setUp(self):
         super().setUp()
+        may_record(self.user, 'view_harvestrecord')
         self.client.force_login(self.user)
         self.bath = self.medicine(days=7)
 
@@ -219,7 +220,7 @@ class PagesTests(CaseTestCase):
         harvest = self.forgotten()
         self.assertIsNotNone(self.row(harvest, inside='1'))
         self.assertIsNone(self.row(other, inside='1'))
-        text = self.client.get(reverse('farm:stock_records'), {'format': 'csv'}).content.decode('utf-8-sig')
+        text = b''.join(self.client.get(reverse('farm:stock_records'), {'format': 'csv'}).streaming_content).decode('utf-8-sig')
         rows = {row['operation_id']: row for row in csv.DictReader(io.StringIO(text), delimiter=text.partition('\n')[0].count(';') and ';' or ',')}
         self.assertIn(OPEN, rows[str(harvest.pk)]['inside_a_withdrawal'])
         self.assertEqual(rows[str(other.pk)]['inside_a_withdrawal'], '')

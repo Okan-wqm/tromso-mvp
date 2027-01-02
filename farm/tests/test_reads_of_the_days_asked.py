@@ -396,7 +396,7 @@ class ClosedYearsTests(MixedFarm):
         return health_services.handling(
             [unit], day, 'bath', self.bath, 'sea_lice', given['medicine_source'], given['outside_supplier'], last_day=day,
             amount=given['amount_value'], amount_unit=given['amount_unit'], prescribed_by=given['prescribed_by'],
-            prescription_ref=given['prescription_ref']).fingerprint
+            prescription_ref=given['prescription_ref'], prescribed_degree_days=given['withdrawal_degree_days']).fingerprint
 
     def assertReadsNoMore(self, works, but=()):
         """`works`: {name: a callable}. Each is done twice (what is kept from one to the next is there), then its rows are

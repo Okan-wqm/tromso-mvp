@@ -173,7 +173,7 @@ class RandomFarm:
         """The dose and the length a product text states a withdrawal for, of half the rows that have one."""
         vets = self.vets
         if basis == 'vet' or vets.random() < .5:
-            return {}
+            return {'dose_value': None, 'dose_unit': '', 'length_min': None, 'length_max': None}
         least = vets.choice([None, 1, 2, 30])
         return {'dose_value': D(vets.choice([5, 10])), 'dose_unit': vets.choice(['mg_l', 'mg_kg_day', 'mg_kg_day']), 'length_min': least,
                 'length_max': vets.choice([None, (least or 1) + vets.choice([0, 1, 4, 30])])}

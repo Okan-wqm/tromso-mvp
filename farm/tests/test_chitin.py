@@ -5,7 +5,7 @@ from core.models import AuditLog, PlatformSettings
 
 from ..health import services
 from ..stock.dates import shown_date
-from .helpers import brought, correction_window
+from .helpers import brought, correction_window, not_asked_again
 from .test_health import HealthTestCase
 
 
@@ -13,6 +13,7 @@ from .test_health import HealthTestCase
 class ChitinTests(HealthTestCase):
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.batch = self.stock(unit=self.t2, days_ago=300)
         self.releeze = self.inhibitor('Releeze vet.', 'DIFLUBENZURON')
         self.ektobann = self.inhibitor('Ektobann vet.', 'TEFLUBENZURON')
@@ -25,7 +26,7 @@ class ChitinTests(HealthTestCase):
         said = brought()
         return services.handling(units or [self.t2], self.day(start_ago), medicine.administration, medicine, 'sea_lice',
                                  said['medicine_source'], said['outside_supplier'], last_day=self.day(end_ago),
-                                 amount=said['amount_value'], prescribed_by=said['prescribed_by'],
+                                 amount=said['amount_value'], prescribed_by=said['prescribed_by'], prescribed_degree_days=said['withdrawal_degree_days'],
                                  prescription_ref=said['prescription_ref'])
 
     def given(self, medicine, start_ago, end_ago, units=None):

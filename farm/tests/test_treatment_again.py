@@ -13,7 +13,7 @@ from core.models import AuditLog
 
 from ..health import services, withdrawal
 from ..models import HealthEvent, LiceCount, Medicine, Site, Treatment, WithdrawalFloor
-from .helpers import brought, correction_window, role
+from .helpers import brought, correction_window, not_asked_again, role
 from .test_health import HealthTestCase
 
 
@@ -26,6 +26,7 @@ class AgainCase(HealthTestCase):
 
     def setUp(self):
         super().setUp()
+        self.enterContext(not_asked_again())
         self.salmosan = self.medicine(days=7)
         self.treatment = self.treat(self.salmosan, 3, 3, prescription_ref='RX-1', notes='Calm sea')
 
@@ -133,11 +134,16 @@ class CorrectedInOneStepTests(AgainCase):
 class NotCountedTests(HealthTestCase):
     """The treatment being corrected counts no more in what the law asks of the site's other treatments."""
 
+    def setUp(self):
+        super().setUp()
+        self.enterContext(not_asked_again())
+
     def handling(self, unit, first, last, medicine, **said):
         given = brought()
         return services.handling([unit], self.day(first), medicine.administration, medicine, 'sea_lice', given['medicine_source'],
                                  given['outside_supplier'], last_day=self.day(last), amount=given['amount_value'],
-                                 prescribed_by=given['prescribed_by'], prescription_ref=given['prescription_ref'], **said)
+                                 prescribed_by=given['prescribed_by'], prescription_ref=given['prescription_ref'],
+                                 prescribed_degree_days=given['withdrawal_degree_days'], **said)
 
     def test_a_chitin_inhibitor_is_not_too_soon_after_itself(self):
         batch = self.stock(unit=self.t2, days_ago=300)

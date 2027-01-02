@@ -27,7 +27,7 @@ from core.testing import delete_confirmed, BAD_HOURS, FrozenClock, rewriting
 
 from ..handling import check as handling_check, withdrawal as registry
 from ..handling.withdrawal import WithdrawalBlock
-from ..health import diseases, lice, notices, repeated, services, withdrawal
+from ..health import diseases, lice, notices, services, withdrawal
 from ..health import read
 from ..health.read import LiceWeek, lice_weeks
 from ..models import (
@@ -40,8 +40,8 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
-    role, rows_data,
+    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal,
+    not_asked_again, point_of, role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
@@ -89,8 +89,7 @@ class HealthTestCase(StockTestCase):
         method, unsaid = fields.pop('method', medicine.administration if medicine else 'thermal'), 'withdrawal_degree_days' not in fields
         if medicine is not None:                  # a pharmacy of its own: the maker's links stay the test's
             fields = {**(PRESCRIBED if 'medicine_source' in fields else brought()), **fields}
-        # the same substance again is a question of its own (test_treatment_effect.py), and most medicines here are of one
-        with mock.patch.object(repeated, 'asked', return_value=[]):
+        with not_asked_again():
             treatment = services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
                                                   start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine, **fields)
         # An unknown end is one that neither the medicine nor the prescription gives: the "none" of PRESCRIBED is not said then.

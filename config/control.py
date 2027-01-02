@@ -297,7 +297,8 @@ AREAS = (
     Area('feeding', gettext_lazy('Feeding'), 'utensils', holds=(
         'farm.models.feed', 'farm.models.feeding', 'farm.models.feeding_protocol')),
     Area('health', gettext_lazy('Health'), 'stethoscope', signs=health, holds=(
-        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling')),
+        'farm.models.health', 'farm.models.lice_rule', 'farm.models.control_rule', 'farm.models.handling', 'farm.models.prescription_copy',
+        'farm.models.treatment_effect')),
     Area('harvest', gettext_lazy('Harvest'), 'package-check', signs=harvest, holds=(
         'farm.models.harvest', 'farm.models.withdrawal_case')),
     Area('storage', gettext_lazy('Storage'), 'package', signs=storage, holds=('inventory',)),

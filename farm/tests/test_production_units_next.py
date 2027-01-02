@@ -121,7 +121,7 @@ class ProductionUnitsNextTests(FrozenClock, TestCase):
                    if each['cells']['unit']['text'] == 'TT-01')
         density = row['cells']['density']
         self.assertTrue(density['text'].endswith('kg/m³'))
-        self.assertRegex(density['gauge']['text'], r'^\d+ % of capacity$')
+        self.assertRegex(density['gauge']['text'], r'^\d+ %$')         # of the capacity, as the column's head says
         self.assertTrue(0 <= density['gauge']['value'] <= 100)
         self.assertIsNone(density['gauge']['status'])
 
@@ -141,8 +141,10 @@ class ProductionUnitsNextTests(FrozenClock, TestCase):
                    if each['cells']['unit']['text'] == 'TM-01')
         oxygen = row['cells']['oxygen']
         self.assertEqual(oxygen['chip'], {'kind': 'stale', 'text': '5.20'})
-        self.assertRegex(oxygen['sub'][0], r'^Stale, was critical · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$')
-        self.assertRegex(oxygen['sub'][-1], r' · 3\sdays ago$')                    # the age: the origin line's
+        self.assertEqual(oxygen['sub'][0], 'Stale, was critical')
+        self.assertTrue(any(re.match(r'\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$', line) for line in oxygen['sub'][2:]), oxygen['sub'])
+        self.assertRegex(oxygen['sub'][1], r'^3\sdays ago$')
+        self.assertEqual(oxygen['keep'], 2, 'what it was and how old it is stand in the row; where it came from, in its fold-out')
         self.assertEqual(was_unsaid(old, props_of(new, 'list-page')), [])
         # the check sees a word the new page leaves out
         self.assertEqual(was_unsaid(old.replace('wq-was-critical" title="Stale', 'wq-was-critical" title="Stale · Nowhere'),

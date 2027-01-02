@@ -143,7 +143,7 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
                 old, new = self.dialog_pages(url, language=language)
                 props = props_of(new, 'list-page')
                 self.assertEqual(unsaid(old, props, new_html=new), [])
-                self.assertEqual(props['toolbar']['add']['href'], reverse('farm:opening_balance_create'))
+                self.assertEqual(props['head']['main']['href'], reverse('farm:opening_balance_create'))
                 if language in ('en', 'nb'):
                     keep(f'setup-opening-balances-{language}', {'island': 'list-page', 'props': props})
 

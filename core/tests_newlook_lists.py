@@ -125,7 +125,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                     props = self.assert_page_says_all(reverse(ISLANDS[key]), language=language, island='list-page')
                     self.assertTrue(props['table']['rows'])
                     self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
-                    self.assertIsNone(props['toolbar']['add'])
+                    self.assertIsNone(props['head']['main'])
                     first = next(iter(props['table']['rows'][0]['cells'].values()))
                     self.assertRegex(first['href'], r'/view/')
 
@@ -148,7 +148,7 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                 props = self.assert_page_says_all(reverse('core:user_list'), language=language, island='list-page')
                 self.assertTrue(props['table']['rows'])
                 self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
-                self.assertIsNone(props['toolbar']['add'])
+                self.assertIsNone(props['head']['main'])
                 # the name opens the person's read page, never the form
                 self.assertTrue(all(row['cells']['username']['href'].endswith('/view/') for row in props['table']['rows']))
 

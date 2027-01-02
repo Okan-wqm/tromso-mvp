@@ -117,7 +117,7 @@ class EquipmentTypesPageTests(TestCase):
                 self.assertContains(self.client.get(URL, {'ui': 'classic'}), escape(said))
                 props, rows = self.props_rows()
                 self.assertEqual([(notice['tone'], notice['text']) for notice in props['notices']], [('info', said)])
-                self.assertIsNone(props['toolbar']['add'])
+                self.assertIsNone(props['head']['main'])
                 self.assertTrue(all(not row['actions'] for row in props['table']['rows']))
         self.reader('view_equipmenttype')
         self.assertContains(self.client.get(URL, {'ui': 'classic'}), MISSING)

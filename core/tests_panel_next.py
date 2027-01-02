@@ -148,7 +148,7 @@ class ListPagesTests(WorldTestCase):
                     self.assertEqual(unsaid(old, props, new_html=new), [])
                     if user == reader:      # Read only: no edit, no delete, nothing to add
                         self.assertFalse(any(row['actions'] for row in props['table']['rows']))
-                        self.assertIsNone(props['toolbar']['add'])
+                        self.assertIsNone(props['head']['main'])
         # the reader is in no experiment's team: Mine is empty, as on the classic page
         self.client.force_login(reader)
         self.assertEqual(props_of(self.pages('experiments:experiment_list', {'view': 'mine'})[1])['table']['rows'], [])

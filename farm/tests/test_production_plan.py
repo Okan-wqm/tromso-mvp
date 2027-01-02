@@ -722,7 +722,7 @@ class TemperatureProfileTests(PlanTestCase):
 
     def test_a_plans_stand_in_and_a_stale_held_temperature_are_warnings_where_the_feed_is_planned(self):
         # REVIEW-6 L-1: the new-look Production plans list draws the plan's stand-in as a warning (an alert), not a grey
-        # line. L-2: the batch plan's card says a measured temperature held, and warns when it is stale (T-01's water,
+        # line: short in the row, the whole of it in the row's fold-out. L-2: the batch plan's card says a measured temperature held, and warns when it is stale (T-01's water,
         # 5 days old), as the list and the growth plan do. L-3: Record meal refused (no amount) keeps its warning.
         Species.objects.filter(pk=self.salmon.pk).update(optimum_temperature_c=D('12'))
         self.set_target('41')
@@ -730,8 +730,8 @@ class TemperatureProfileTests(PlanTestCase):
                          'list-page')
         t1 = next(row for row in plans['table']['rows'] if row['cells']['unit']['text'] == 'T-01')
         note = 'no temperature measured: plan at 12.0 °C, the species optimum — record a temperature'
-        self.assertEqual(t1['cells']['forecast']['alert'], {'kind': 'warning', 'text': note})
-        self.assertNotIn(note, t1['cells']['forecast']['sub'])
+        self.assertEqual(t1['cells']['forecast']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
+        self.assertIn(note, t1['cells']['forecast']['sub'][t1['cells']['forecast']['keep']:])
         record = f"{reverse('farm:feeding_record', args=[self.t1.pk])}?unit={self.t1.pk}&meal=next"
         refused = self.client.post(record, self.data(amount_kg='', date=self.today.isoformat()), headers={'X-Modal': '1'})
         self.assertEqual(refused.status_code, 422)
@@ -753,8 +753,7 @@ class TemperatureProfileTests(PlanTestCase):
         board = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
         row = next(each for each in board['table']['rows'] if each['cells']['unit']['text'] == 'T-02')
         self.assertEqual(row['cells']['next']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
-        # and under the unit's name, the one column a phone shows without a sideways scroll
-        self.assertEqual(row['cells']['unit']['alert'], {'kind': 'warning', 'text': 'stand-in temperature'})
+        self.assertNotIn('next', row['later'], 'on a phone\'s card too')
         self.assertContains(self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}), 'stand-in temperature')
         days = props_of(self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'unit': self.t2.pk,
                                                                           'ui': 'next'}).content.decode(), 'list-page')

@@ -783,6 +783,12 @@ msgstr[0] "Tartımlar için %(count)d görev oluşturuldu: Görevler sayfasında
 msgstr[1] "Tartımlar için %(count)d görev oluşturuldu: Görevler sayfasında."
 
 #, python-format
+msgid "%(count)d thing to put right:"
+msgid_plural "%(count)d things to put right:"
+msgstr[0] "Düzeltilecek %(count)d şey var:"
+msgstr[1] "Düzeltilecek %(count)d şey var:"
+
+#, python-format
 msgid "%(count)d treatment"
 msgid_plural "%(count)d treatments"
 msgstr[0] "%(count)d tedavi"
@@ -7008,6 +7014,9 @@ msgstr "%(at)s itibarıyla durum. O zamandan beri ne geldiğini görmek için sa
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "%(moment)s anındaki durum (%(zone)s)"
 
+msgid "As last time"
+msgstr "Geçen seferki gibi"
+
 msgid "As many tanks or systems as replicates; a system gives all its tanks to one replicate."
 msgstr "Tekrar sayısı kadar tank veya sistem; bir sistem tüm tanklarını tek bir tekrara verir."
 
@@ -7041,6 +7050,9 @@ msgstr "Belgenin kendisinde yazdığı gibi."
 
 msgid "As the feed suits"
 msgstr "Yemin uygunluğuna göre"
+
+msgid "As the last one"
+msgstr "Son eklenen gibi"
 
 msgid ""
 "As the meter or kit reads it. With the temperature, the saturation is worked out when it is not "
@@ -8491,9 +8503,6 @@ msgstr "Kuyulu tekne ve nakliye tedarikçisi seçin."
 msgid "Choose a time: a preset, or from and to."
 msgstr "Bir zaman seçin: hazır bir aralık ya da başlangıç ve bitiş."
 
-msgid "Choose a type on the General tab; its specifications appear here."
-msgstr "Genel sekmesinde bir tür seçin; teknik özellikleri burada görünür."
-
 msgid "Choose a unit, a batch, or both."
 msgstr "Bir birim, bir parti ya da ikisini birden seçin."
 
@@ -8558,8 +8567,8 @@ msgstr "Önce tarihi seçin: açlık ve ilaç arınma süresi o gün için kontr
 msgid "Choose the document in the library it comes from."
 msgstr "Bilginin geldiği kütüphane belgesini seçin."
 
-msgid "Choose the kind on the General tab; its dimensions appear here."
-msgstr "Genel sekmesinde türü seçin; boyutları burada görünür."
+msgid "Choose the kind first: its dimensions are asked here."
+msgstr "Önce türü seçin: ölçüleri burada sorulur."
 
 msgid "Choose the location to count."
 msgstr "Sayılacak yeri seçin."
@@ -8581,6 +8590,9 @@ msgstr "Balıkların ayrıldığı kesimhaneyi seçin."
 
 msgid "Choose the substance as the lice report names it."
 msgstr "Etken maddeyi bit raporundaki adıyla seçin."
+
+msgid "Choose the type first: its specifications are asked here."
+msgstr "Önce türü seçin: teknik özellikleri burada sorulur."
 
 msgid "Choose the unit that was fed."
 msgstr "Yemlenen birimi seçin."
@@ -9357,6 +9369,9 @@ msgstr "Oluştur"
 #, python-format
 msgid "Create %(name)s"
 msgstr "Oluştur: %(name)s"
+
+msgid "Create and add another"
+msgstr "Oluştur, yenisini ekle"
 
 msgid "Create channel"
 msgstr "Kanal oluştur"
@@ -11557,6 +11572,9 @@ msgid "Feed given to a unit is recorded from its drawer on Production units, or 
 msgstr ""
 "Bir birime verilen yem, Üretim birimleri sayfasındaki çekmecesinden ya da Yemleme kaydet ile "
 "kaydedilir."
+
+msgid "Feed in kg; a medicine in kg or L, as it is counted."
+msgstr "Yem kg olarak; ilaç, sayıldığı gibi kg veya L olarak."
 
 msgid "Feed in use"
 msgstr "Kullanılan yem"
@@ -15147,6 +15165,12 @@ msgstr "Her sahada tatil olan bir gün için boş bırakın."
 msgid "Leave left this year"
 msgstr "Bu yıl kalan izin"
 
+#, python-format
+msgid "Leave out the empty one (%(empties)s)"
+msgid_plural "Leave out the empty ones (%(empties)s)"
+msgstr[0] "Boş olanı gizle (%(empties)s)"
+msgstr[1] "Boş olanları gizle (%(empties)s)"
+
 msgid "Leave requests"
 msgstr "İzin talepleri"
 
@@ -16095,6 +16119,9 @@ msgstr "Aylık rapor: bir tartım şu kadar geçerlidir (gün)"
 
 msgid "More"
 msgstr "Diğer"
+
+msgid "More about this"
+msgstr "Daha fazla bilgi"
 
 msgid "More fish than the book"
 msgstr "Kayıttakinden çok balık"
@@ -17938,6 +17965,9 @@ msgstr ""
 
 msgid "Nothing due today"
 msgstr "Bugün süresi dolan bir şey yok"
+
+msgid "Nothing fits what you typed."
+msgstr "Yazdığınıza uyan bir şey yok."
 
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunmadı"
@@ -20918,6 +20948,10 @@ msgstr "Satır"
 msgid "Row %(number)d, %(field)s"
 msgstr "Satır %(number)d, %(field)s"
 
+#, python-format
+msgid "Row %(number)s"
+msgstr "Satır %(number)s"
+
 msgid "Rows"
 msgstr "Satırlar"
 
@@ -21167,6 +21201,10 @@ msgstr "Birimleri kaydet"
 
 msgid "Save withdrawal"
 msgstr "Arınma süresini kaydet"
+
+#, python-format
+msgid "Save, then %(unit)s"
+msgstr "Kaydet, sonra %(unit)s"
 
 msgid "Saved."
 msgstr "Kaydedildi."
@@ -24491,11 +24529,6 @@ msgstr ""
 msgid "The feedings chosen from %(start)s to %(end)s are in the file."
 msgstr "%(start)s ile %(end)s arasında seçilen yemlemeler dosyadadır."
 
-msgid ""
-"The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "
-"first."
-msgstr "Bu balıkların türüne ve ortalama ağırlığına uygun yemler (Referans verileri › Yemler) önce gelir."
-
 msgid "The feeds the farm uses: the maker, the pellet, the analysis and the price."
 msgstr "Çiftliğin kullandığı yemler: üretici, pelet, analiz ve fiyat."
 
@@ -25225,6 +25258,9 @@ msgstr ""
 msgid "The medicated feed came without its lot number or expiry"
 msgstr "İlaçlı yem lot numarası ya da son kullanma tarihi olmadan geldi"
 
+msgid "The medicine given before, with “Yes”"
+msgstr "Önceden verilen ilaç, yanıt “Evet” ise"
+
 #, python-format
 msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
 msgstr "İlaç tedavi süresinin bir gününde alınır: %(first)s - %(last)s."
@@ -25432,6 +25468,9 @@ msgstr "%(name)s için resmî kod %(code)s."
 
 msgid "The one variable the trial is judged on. Needed to start it."
 msgstr "Deneyin değerlendirildiği tek değişken. Başlatmak için gereklidir."
+
+msgid "The only site"
+msgstr "Tek saha"
 
 msgid ""
 "The ordinary week of everyone who is in no working time group. A planned week over it is marked. "
@@ -30909,6 +30948,9 @@ msgstr "Rolünüz henüz şirketin rakamlarından hiçbirini açmıyor."
 
 msgid "Your role opens none of the production figures yet."
 msgstr "Rolünüz henüz üretim rakamlarından hiçbirini açmıyor."
+
+msgid "Your site"
+msgstr "Sizin sahanız"
 
 #, python-format
 msgid "Your username is %(username)s."

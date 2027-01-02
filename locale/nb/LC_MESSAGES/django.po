@@ -776,6 +776,12 @@ msgstr[0] "%(count)d oppgave er laget for veiingene: den ligger under Oppgaver."
 msgstr[1] "%(count)d oppgaver er laget for veiingene: de ligger under Oppgaver."
 
 #, python-format
+msgid "%(count)d thing to put right:"
+msgid_plural "%(count)d things to put right:"
+msgstr[0] "%(count)d ting å rette opp:"
+msgstr[1] "%(count)d ting å rette opp:"
+
+#, python-format
 msgid "%(count)d treatment"
 msgid_plural "%(count)d treatments"
 msgstr[0] "%(count)d behandling"
@@ -6982,6 +6988,9 @@ msgstr "Slik det var %(at)s. Last inn siden på nytt for å se hva som har komme
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "Slik det var %(moment)s (%(zone)s)"
 
+msgid "As last time"
+msgstr "Som sist"
+
 msgid "As many tanks or systems as replicates; a system gives all its tanks to one replicate."
 msgstr "Like mange kar eller systemer som replikater; et system gir alle karene sine til ett replikat."
 
@@ -7015,6 +7024,9 @@ msgstr "Slik dokumentet selv oppgir den."
 
 msgid "As the feed suits"
 msgstr "Etter hva fôret passer for"
+
+msgid "As the last one"
+msgstr "Som den forrige"
 
 msgid ""
 "As the meter or kit reads it. With the temperature, the saturation is worked out when it is not "
@@ -8462,9 +8474,6 @@ msgstr "Velg en leverandør av brønnbåt og transport."
 msgid "Choose a time: a preset, or from and to."
 msgstr "Velg et tidsrom: en forhåndsvalgt periode, eller fra og til."
 
-msgid "Choose a type on the General tab; its specifications appear here."
-msgstr "Velg en type på fanen Generelt; spesifikasjonene vises her."
-
 msgid "Choose a unit, a batch, or both."
 msgstr "Velg en enhet, en fiskegruppe eller begge."
 
@@ -8529,8 +8538,8 @@ msgstr "Velg datoen først: sultingen og tilbakeholdelsestiden kontrolleres for 
 msgid "Choose the document in the library it comes from."
 msgstr "Velg dokumentet i biblioteket kunnskapen kommer fra."
 
-msgid "Choose the kind on the General tab; its dimensions appear here."
-msgstr "Velg typen på fanen Generelt; målene vises her."
+msgid "Choose the kind first: its dimensions are asked here."
+msgstr "Velg type først: målene fylles inn her."
 
 msgid "Choose the location to count."
 msgstr "Velg lagerplassen som skal telles."
@@ -8552,6 +8561,9 @@ msgstr "Velg slakteriet der fisken ble sortert ut."
 
 msgid "Choose the substance as the lice report names it."
 msgstr "Velg virkestoffet slik luserapporten kaller det."
+
+msgid "Choose the type first: its specifications are asked here."
+msgstr "Velg type først: spesifikasjonene fylles inn her."
 
 msgid "Choose the unit that was fed."
 msgstr "Velg enheten som ble fôret."
@@ -9324,6 +9336,9 @@ msgstr "Opprett"
 #, python-format
 msgid "Create %(name)s"
 msgstr "Opprett %(name)s"
+
+msgid "Create and add another"
+msgstr "Opprett, og legg til en ny"
 
 msgid "Create channel"
 msgstr "Opprett kanal"
@@ -11516,6 +11531,9 @@ msgid "Feed given to a unit is recorded from its drawer on Production units, or 
 msgstr ""
 "Fôr gitt til en enhet registreres fra skuffen dens under Produksjonsenheter, eller med Registrer "
 "fôring."
+
+msgid "Feed in kg; a medicine in kg or L, as it is counted."
+msgstr "Fôr i kg; et legemiddel i kg eller L, slik det telles."
 
 msgid "Feed in use"
 msgstr "Fôr i bruk"
@@ -15075,6 +15093,12 @@ msgstr "La den stå tom for en dag som er fridag på alle lokaliteter."
 msgid "Leave left this year"
 msgstr "Permisjon igjen i år"
 
+#, python-format
+msgid "Leave out the empty one (%(empties)s)"
+msgid_plural "Leave out the empty ones (%(empties)s)"
+msgstr[0] "Utelat det tomme feltet (%(empties)s)"
+msgstr[1] "Utelat de tomme feltene (%(empties)s)"
+
 msgid "Leave requests"
 msgstr "Permisjonssøknader"
 
@@ -16022,6 +16046,9 @@ msgstr "Månedsrapport: en veiing gjelder i (dager)"
 
 msgid "More"
 msgstr "Mer"
+
+msgid "More about this"
+msgstr "Mer om dette"
 
 msgid "More fish than the book"
 msgstr "Flere fisk enn i beholdningen"
@@ -17879,6 +17906,9 @@ msgstr ""
 
 msgid "Nothing due today"
 msgstr "Ingenting har frist i dag"
+
+msgid "Nothing fits what you typed."
+msgstr "Ingenting passer til det du skrev."
 
 msgid "Nothing found"
 msgstr "Ingenting funnet"
@@ -20855,6 +20885,10 @@ msgstr "Rad"
 msgid "Row %(number)d, %(field)s"
 msgstr "Rad %(number)d, %(field)s"
 
+#, python-format
+msgid "Row %(number)s"
+msgstr "Rad %(number)s"
+
 msgid "Rows"
 msgstr "Rader"
 
@@ -21104,6 +21138,10 @@ msgstr "Lagre enheter"
 
 msgid "Save withdrawal"
 msgstr "Lagre tilbakeholdelsestid"
+
+#, python-format
+msgid "Save, then %(unit)s"
+msgstr "Lagre, så %(unit)s"
 
 msgid "Saved."
 msgstr "Lagret."
@@ -24407,11 +24445,6 @@ msgstr ""
 msgid "The feedings chosen from %(start)s to %(end)s are in the file."
 msgstr "Fôringene som er valgt fra %(start)s til %(end)s, er i filen."
 
-msgid ""
-"The feeds that suit the species and average weight of these fish (Reference data › Feeds) come "
-"first."
-msgstr "Fôret som passer arten og snittvekten til denne fisken (Referansedata › Fôr) kommer først."
-
 msgid "The feeds the farm uses: the maker, the pellet, the analysis and the price."
 msgstr "Fôret anlegget bruker: produsent, pellet, analyse og pris."
 
@@ -25137,6 +25170,9 @@ msgstr "Merkene en sensormåling kan ha, som utenfor måleområdet, og hvilke av
 msgid "The medicated feed came without its lot number or expiry"
 msgstr "Medisinfôret kom uten partinummer eller utløpsdato"
 
+msgid "The medicine given before, with “Yes”"
+msgstr "Legemidlet som ble gitt før, ved «Ja»"
+
 #, python-format
 msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
 msgstr "Legemiddelet tas ut på en dag i behandlingsforløpet: %(first)s til %(last)s."
@@ -25344,6 +25380,9 @@ msgstr "Artskoden for %(name)s er %(code)s."
 
 msgid "The one variable the trial is judged on. Needed to start it."
 msgstr "Den ene variabelen forsøket bedømmes på. Trengs for å starte det."
+
+msgid "The only site"
+msgstr "Den eneste lokaliteten"
 
 msgid ""
 "The ordinary week of everyone who is in no working time group. A planned week over it is marked. "
@@ -30797,6 +30836,9 @@ msgstr "Rollen din gir ennå ikke tilgang til noen av selskapets tall."
 
 msgid "Your role opens none of the production figures yet."
 msgstr "Rollen din gir ennå ikke tilgang til noen av produksjonstallene."
+
+msgid "Your site"
+msgstr "Din lokalitet"
 
 #, python-format
 msgid "Your username is %(username)s."

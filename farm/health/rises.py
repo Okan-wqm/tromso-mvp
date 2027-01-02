@@ -1,7 +1,10 @@
 """What is done about a rise in mortality (farm/stock/raised.py), said beside it wherever it stands: the health event of it that is
 open, with what it still asks (farm/health/assessment.py), else the way to record one, with the unit, its day and its kind filled in.
+An open event is a rise's when it is dated within the rise's days, or while its question of § 14 is still to be answered: what was
+answered of the fish that died last month says nothing of those that died today. An older one is named, and the rise asked for anew.
 The overviews, Production units and the unit's drawer ask `beside`; each word of it is said here once."""
 from dataclasses import dataclass
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -33,6 +36,11 @@ def chip(found):
     return _('Critical mortality') if found.critical else _('Raised mortality')
 
 
+def _answers(event, found):
+    """Whether an open mortality event is the one of this rise."""
+    return event.date > found.day - timedelta(days=found.days) or bool(assessment.welfare_asked(event))
+
+
 def beside(user, rises):
     """[Rise] of some Raised, in their order, for the person looking."""
     rises = list(rises)
@@ -40,7 +48,9 @@ def beside(user, rises):
     events = read.open_events([found.unit for found in rises]) if rises and may_read else {}
     said = []
     for found in rises:
-        event = next((each for each in events.get(found.unit.pk, ()) if each.kind == HealthEvent.Kind.MORTALITY), None)
+        deaths = [each for each in events.get(found.unit.pk, ()) if each.kind == HealthEvent.Kind.MORTALITY]
+        event = next((each for each in deaths if _answers(each, found)), None)
+        older = max((each.date for each in deaths), default=None) if event is None else None
         unit_url = f"{reverse('farm:production_units')}?{urlencode({'unit': found.unit.pk})}"
         if event is not None:
             asks = ' '.join(filter(None, [_('Health event recorded for %(day)s.') % {'day': shown_date(event.date)},
@@ -54,5 +64,7 @@ def beside(user, rises):
         else:
             asks = _('Check the fish and the water, and tell who is responsible for the fish’s health.')
             url, link = unit_url, _('Production units')
+        if older is not None:
+            asks = f"{asks} {_('The health event of %(day)s, still open, is from before this rise.') % {'day': shown_date(older)}}"
         said.append(Rise(found, event, asks, url, link, opens=url != unit_url))
     return said

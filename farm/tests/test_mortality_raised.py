@@ -191,6 +191,47 @@ class SaidTests(RaisedCase):
         self.assertIn('T-01: 30 of the 1,000 fish dead on', tile['sub'])
         self.assertRegex(str(overview_props(self.admin, found=found)['today']['how']), r'Critical mortality: Production units · \d\d:\d\d')
 
+    def test_an_older_event_does_not_answer_for_a_new_rise(self):
+        """The independent check's finding 2: an event of 25 days ago, answered and still open, stood for 20,000 dead today; neither the
+        new record nor § 14 was asked for."""
+        event = HealthEvent.objects.create(site=self.bergen, date=self.day(25), kind='mortality', diagnosis='ipn', confirmation='confirmed',
+                                           serious_welfare=False)
+        event.units.add(self.t2)
+        self.die(20000)
+        older = f'The health event of {services.shown_date(event.date)}, still open, is from before this rise.'
+        for answered in (False, True):                                            # not serious, or told of already
+            HealthEvent.objects.update(serious_welfare=answered)
+            [row] = self.asks()
+            self.assertEqual(row.link, 'Record health event')
+            for words in ('record the rise as a health event', 'whether Mattilsynet must be told', older):
+                self.assertIn(words, row.text)
+        HealthEvent.objects.update(serious_welfare=False)
+        self.client.force_login(self.admin)
+        for look in ('classic', 'next'):
+            drawer = self.client.get(reverse('farm:production_units'), {'unit': str(self.t2.pk), 'ui': look})
+            self.assertContains(drawer, older)
+        form = self.client.get(row.url, headers=MODAL).context['form'].initial
+        self.client.post(row.url, {'site': str(self.bergen.pk), 'date': form['date'].isoformat(), 'kind': 'mortality', 'units': [str(self.t2.pk)],
+                                   'serious_welfare': 'true'})
+        new = HealthEvent.objects.get(date=self.today)
+        self.assertEqual([each.key for each in attention.to_notify(self.admin)], [f'notice-{new.pk}'])
+        self.assertIn(f'Health event recorded for {services.shown_date(self.today)}.', self.asks()[0].text)
+
+    def test_an_older_event_with_its_question_open_is_where_it_is_answered(self):
+        event = HealthEvent.objects.create(site=self.bergen, date=self.day(25), kind='mortality')
+        event.units.add(self.t2)
+        self.die(20000)
+        [row] = self.asks()
+        self.assertEqual(row.url, reverse('farm:healthevent_edit', args=[event.pk]))
+        self.assertIn('Say on the event whether it was serious for the welfare of the fish', row.text)
+
+    def test_an_event_of_the_rises_own_days_is_its_event(self):
+        self.die(450, days_ago=3)                                                 # 0.9 % and 0.2 %: the week's limit
+        self.die(100)
+        event = HealthEvent.objects.create(site=self.bergen, date=self.day(3), kind='mortality', serious_welfare=False)
+        event.units.add(self.t2)
+        self.assertEqual((self.level(), self.asks()[0].link), (('critical', 'week'), 'Health event'))
+
     def test_a_warning_is_a_sign_of_its_own_colour(self):
         self.die(30)
         self.assertEqual([(sign.status, sign.text) for sign in stock_signs(self.admin)], [(WARNING, '1 unit with raised mortality')])

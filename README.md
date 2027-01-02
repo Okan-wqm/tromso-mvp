@@ -726,7 +726,9 @@ Mattilsynet has called unacceptable in a cage in a week), and so are all figures
 - *Said* to whoever may read the stock: Production units and the drawer, the critical ones first of everything under Needs attention on
   Production › Overview, the first tile of Company › Overview, Fish and stock in the Control centre; and by an alarm (Alarms: "deaths").
 - *What is done about it* (`farm/health/rises.py`): the unit's open health event of an increased mortality with what it still asks, else
-  the way to record one with the unit, the day and the kind filled in, else whom to tell.
+  the way to record one with the unit, the day and the kind filled in, else whom to tell. An event is a rise's own when it is dated
+  within the rise's days, or while its question of § 14 is unanswered; an older one that is still open is named beside the way to record
+  the new one, for what was answered then says nothing of the fish that died today.
 
 **Whether a unit holds fish, and how many, is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
 in it never reads as empty to a person outside it, and is never resized, set to a status of a unit without fish or deleted as

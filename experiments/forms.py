@@ -49,6 +49,7 @@ class ExperimentForm(TabbedForm):
     creating transaction) and never changes."""
 
     rare = ('hypothesis', 'primary_endpoint', 'notes')
+    whole = ('care_instructions',)      # people outside the team read it: no design and no result there
     mine = 'site'
 
     tabs = DETAILS_TABS

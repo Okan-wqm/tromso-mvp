@@ -27,6 +27,7 @@ class AttendanceRecordForm(TabbedForm):
 
     tabs = TABS
     fixed_after_creation = ('employee',)
+    whole = ('note',)           # who writes the reason knows first that the person reads it
     clock_in = SiteClockField(label=_('Clock in'), help_text=_('Date and time on the site’s clock.'))
     clock_out = SiteClockField(label=_('Clock out'), required=False,
                                help_text=_('Empty while the person is still in.'))

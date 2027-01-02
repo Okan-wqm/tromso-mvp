@@ -48,6 +48,17 @@ class WordsTests(SimpleTestCase):
             go_on = forms.BooleanField(help_text='Fish under a withdrawal may not be sold as food. ' * 5)
         self.assertEqual(asking.help_parts(Ack()['go_on'])[1], '')
 
+    def test_nor_is_what_a_form_calls_whole(self):
+        help_text = 'Why it was corrected, in a few words. ' + 'The person it is about reads it, and it is kept with the record. ' * 2
+
+        class Corrected(forms.Form):
+            whole = ('note',)
+            note = forms.CharField(help_text=help_text)
+            other = forms.CharField(help_text=help_text)
+        form = Corrected()
+        self.assertEqual(asking.help_parts(form['note']), (help_text, ''))
+        self.assertEqual(asking.help_parts(form['other'])[0], 'Why it was corrected, in a few words.')
+
     def test_optional_is_said_of_a_box_that_may_stay_empty(self):
         form = Feeding()
         self.assertEqual([bound.name for bound in form if asking.may_be_empty(bound)], ['fish', 'at', 'notes'])
@@ -155,6 +166,7 @@ class EveryFormTests(TestCase):
         for form in {each for each in every(forms.BaseForm) if not each.__module__.startswith(('django.', 'core.tests'))}:
             if hasattr(form, '_meta') and form._meta.model is None:
                 continue                            # a base its tables' own forms fill in
+            self.assertEqual([name for name in getattr(form, 'whole', ()) if name not in form.base_fields], [], form.__qualname__)
             for name in getattr(form, 'rare', ()):
                 said += 1
                 field = form.base_fields.get(name)

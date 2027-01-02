@@ -6,6 +6,8 @@ A form's class says (any Django form, nothing to inherit):
                                it. Open when one is wrong or was filled in by a person (`filled`); one that starts with a value
                                says it on the fold, so nothing is saved that was not in sight. Never a field that must be
                                answered and starts empty (core/tests_asking.py).
+  whole = ('reason',)          fields whose whole help stays in sight, however long: what follows from the box for the fish, for food,
+                               for a report or for another person is known before it is filled in, never behind a press.
   mine = 'site'                the field that starts with the person's own site (`own_site`).
   again = ('site', 'kind')     what the next new one keeps, when the page offers "Create and add another" (core.crud.CreateView).
 `suggest` fills a box with what was used last, and the box says so. It is never used for a figure a person measures, counts or
@@ -56,10 +58,11 @@ def parted(words):
 
 def help_parts(bound):
     """(hint, rest) of a field's help. Whole stays a help that is markup of the project's own (links), and what a tick means:
-    it is read before it is ticked, never behind a press. So does what the form has to say of this record (`remark`), and that a
+    it is read before it is ticked, never behind a press. So does one the form's class calls `whole`, what the form has to say of this record (`remark`), and that a
     box is only words and nothing follows from it (core.crud.TabbedForm.informed)."""
     words = bound.help_text
-    if not words or isinstance(words, SafeData) or isinstance(bound.field.widget, forms.CheckboxInput):
+    if not words or isinstance(words, SafeData) or isinstance(bound.field.widget, forms.CheckboxInput) \
+            or bound.name in getattr(bound.form, 'whole', ()):
         return words, ''
     words = str(words)
     note = getattr(bound.form, 'remarks', {}).get(bound.name) or getattr(bound.form, 'note_of', lambda name: '')(bound.name)

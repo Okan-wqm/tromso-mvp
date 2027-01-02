@@ -287,6 +287,7 @@ class WaterSampleForm(ValuesAsked, OxygenInputs, ValuesMixin, ServiceErrors, for
     corrected (farm/water/again.py): what was entered for that one is offered, its own point among them all."""
 
     rare = ('ph_scale', 'notes')
+    whole = ('phosphate_unit',)     # the wrong one is a threefold error in a dose
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     point = forms.ChoiceField(label=_('Sampling point'))
@@ -647,6 +648,8 @@ class CalculatorForm(forms.Form):
     (farm/water/deffeyes.py; the bug document, WQ-30 on). A measured value has its parameter's label, range
     and precision. `point` is where the values were taken from (a unit or a loop, or none: entered by hand) and
     `loaded` the point they were last filled in from (farm/water/views.py, the calculator)."""
+
+    whole = ('phosphate_p_mg_l',)       # in the wrong unit every recipe and dose is wrong
 
     point = forms.CharField(label=_('Values from'), required=False, widget=forms.Select(attrs={'data-autosubmit': ''}))
     loaded = forms.CharField(required=False, widget=forms.HiddenInput)
